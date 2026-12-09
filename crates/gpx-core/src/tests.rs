@@ -2164,3 +2164,135 @@ fn slow_drive_and_walk_around_long_stay_are_kept() {
         );
     }
 }
+
+const RICH_GPX: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Garmin" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+  <metadata><name>Sabah</name><desc>Kuşlarla dolu &amp; sisli</desc><author><name>Ayşe</name></author><time>2024-05-01T07:00:00Z</time></metadata>
+  <wpt lat="41.0" lon="29.0"><name>Çeşme</name><sym>Water Source</sym><desc>soğuk</desc></wpt>
+  <wpt lat="41.004" lon="29.004"><name>Tepe</name><sym>Summit</sym></wpt>
+  <trk><name>Sabah</name><desc>Orman yolu</desc><type>hiking</type><extensions><gpxx:TrackExtension xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"><gpxx:DisplayColor>Red</gpxx:DisplayColor></gpxx:TrackExtension></extensions>
+    <trkseg>
+      <trkpt lat="41.0" lon="29.0"><ele>10</ele><time>2024-05-01T08:00:00Z</time><sat>7</sat><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>120</gpxtpx:hr><gpxtpx:speed>1.4</gpxtpx:speed></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="41.001" lon="29.001"><ele>11</ele><time>2024-05-01T08:01:00Z</time><hdop>0.9</hdop></trkpt>
+      <trkpt lat="41.002" lon="29.002"><ele>12</ele><time>2024-05-01T08:02:00Z</time><sat>9</sat></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="41.003" lon="29.003"><ele>13</ele><time>2024-05-01T08:10:00Z</time><sat>8</sat></trkpt>
+      <trkpt lat="41.004" lon="29.004"><ele>14</ele><time>2024-05-01T08:11:00Z</time><sat>6</sat></trkpt>
+    </trkseg>
+  </trk>
+</gpx>"#;
+
+#[test]
+fn trim_and_split_keep_the_original_fields() {
+    let g = parse::parse_gpx(RICH_GPX.as_bytes()).unwrap();
+    // Kırpma: 2. noktadan 4. noktaya (iki segmente yayılır).
+    let new = ops::trim(&g, 1, 3).unwrap();
+    let out = keep::slice(RICH_GPX, 1, 3, &new).expect("özgün metinden kırpılmalı");
+    for s in [
+        "<desc>Kuşlarla dolu &amp; sisli</desc>",
+        "<author><name>Ayşe</name></author>",
+        "<desc>Orman yolu</desc>",
+        "<type>hiking</type>",
+        "<gpxx:DisplayColor>Red</gpxx:DisplayColor>",
+        "<hdop>0.9</hdop>",
+        "<sat>9</sat>",
+        "<sat>8</sat>",
+        "xmlns:gpxtpx",
+        "<name>Sabah (kırpılmış)</name>",
+        "<time>2024-05-01T08:01:00Z</time></metadata>",
+    ] {
+        assert!(out.contains(s), "{s} yok:\n{out}");
+    }
+    // Aralık dışındaki noktalar ve işaret noktası gitti.
+    for s in ["<sat>7</sat>", "<sat>6</sat>", "Çeşme", "<gpxtpx:hr>"] {
+        assert!(!out.contains(s), "{s} kalmamalıydı:\n{out}");
+    }
+    let back = parse::parse_gpx(out.as_bytes()).unwrap();
+    assert_eq!(back.tracks, new.tracks);
+    assert_eq!(back.tracks[0].segments.len(), 2);
+    assert_eq!(back.waypoints, new.waypoints);
+    assert_eq!(back.name.as_deref(), Some("Sabah (kırpılmış)"));
+
+    // Bölme: iki parça da kendi noktalarını ve alanlarını taşır.
+    let (a, b) = ops::split(&g, 2).unwrap();
+    let oa = keep::slice(RICH_GPX, 0, 2, &a).unwrap();
+    let ob = keep::slice(RICH_GPX, 2, 4, &b).unwrap();
+    assert!(oa.contains("<gpxtpx:hr>120</gpxtpx:hr>") && oa.contains("<sat>9</sat>"));
+    assert!(!oa.contains("<sat>8</sat>") && oa.contains("Çeşme") && !oa.contains("Summit"));
+    assert!(ob.contains("<sat>9</sat>") && ob.contains("<sat>6</sat>") && ob.contains("Summit"));
+    assert!(ob.contains("<name>Sabah (2. kısım)</name>") && ob.contains("<type>hiking</type>"));
+    assert_eq!(parse::parse_gpx(ob.as_bytes()).unwrap().tracks, b.tracks);
+
+    // BOM'lu ve CRLF satır sonlu dosya (Windows'ta kaydedilmiş).
+    let bom = format!("\u{feff}{}", RICH_GPX.replace('\n', "\r\n"));
+    let out = keep::slice(&bom, 1, 3, &new).expect("BOM'lu dosya da korunmalı");
+    assert!(out.contains("<hdop>0.9</hdop>") && !out.starts_with('\u{feff}'));
+}
+
+#[test]
+fn merge_keeps_the_original_fields() {
+    // İkinci dosya aynı uzantı için başka önek kullanır ve daha erken başlar.
+    let other = r#"<?xml version="1.0"?>
+<gpx version="1.1" creator="Strava" xmlns="http://www.topografix.com/GPX/1/1" xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+ <trk>
+  <type>cycling</type>
+  <trkseg>
+   <trkpt lat="40.0" lon="28.0"><time>2024-04-30T08:00:00Z</time><extensions><ns3:TrackPointExtension><ns3:cad>80</ns3:cad></ns3:TrackPointExtension></extensions></trkpt>
+   <trkpt lat="40.001" lon="28.001"><time>2024-04-30T08:01:00Z</time></trkpt>
+  </trkseg>
+ </trk>
+</gpx>"#;
+    let parts = vec![
+        parse::parse_gpx(RICH_GPX.as_bytes()).unwrap(),
+        parse::parse_gpx(other.as_bytes()).unwrap(),
+    ];
+    let order = ops::merge_order(&parts);
+    assert_eq!(order, vec![1, 0]);
+    let texts: Vec<&str> = order.iter().map(|&i| [RICH_GPX, other][i]).collect();
+    let new = ops::merge(parts, Some("Hafta sonu".into()));
+    let out = keep::merge(&texts, &new).expect("özgün metinlerden birleşmeli");
+    for s in [
+        "xmlns:ns3=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"",
+        "<ns3:cad>80</ns3:cad>",
+        "<type>cycling</type>",
+        "<gpxtpx:hr>120</gpxtpx:hr>",
+        "<desc>Orman yolu</desc>",
+        "<sym>Summit</sym>",
+        "<hdop>0.9</hdop>",
+        "<name>Hafta sonu</name>",
+    ] {
+        assert!(out.contains(s), "{s} yok:\n{out}");
+    }
+    let back = parse::parse_gpx(out.as_bytes()).unwrap();
+    assert_eq!(back.tracks, new.tracks);
+    assert_eq!(back.tracks[0].segments[0][0].cad, Some(80.0));
+
+    // Aynı önek iki farklı adrese bağlıysa birleştirilemez: baştan yazılır.
+    let clash = other.replace(
+        "xmlns:ns3=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"",
+        "xmlns:ns3=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\" xmlns:gpxtpx=\"urn:baska\"",
+    );
+    let parts = vec![
+        parse::parse_gpx(RICH_GPX.as_bytes()).unwrap(),
+        parse::parse_gpx(clash.as_bytes()).unwrap(),
+    ];
+    let new = ops::merge(parts, None);
+    assert!(keep::merge(&[clash.as_str(), RICH_GPX], &new).is_none());
+}
+
+#[test]
+fn keep_falls_back_when_structure_differs() {
+    // Yalnızca rota: ops rotayı ize çevirir, özgün metinden kurulamaz.
+    let route = r#"<gpx version="1.1"><rte><name>Plan</name><rtept lat="41" lon="29"/><rtept lat="41.1" lon="29.1"/><rtept lat="41.2" lon="29.2"/></rte></gpx>"#;
+    let g = parse::parse_gpx(route.as_bytes()).unwrap();
+    let new = ops::trim(&g, 0, 1).unwrap();
+    assert!(keep::slice(route, 0, 1, &new).is_none());
+    // GPX 1.0: ad ve zaman kökte.
+    let v10 = r#"<gpx version="1.0"><name>Eski</name><time>2020-01-01T00:00:00Z</time><trk><trkseg><trkpt lat="41" lon="29"><time>2020-01-01T10:00:00Z</time><course>90</course></trkpt><trkpt lat="41.1" lon="29.1"><time>2020-01-01T10:01:00Z</time><course>91</course></trkpt></trkseg></trk></gpx>"#;
+    let g = parse::parse_gpx(v10.as_bytes()).unwrap();
+    let new = ops::trim(&g, 1, 1).unwrap();
+    let out = keep::slice(v10, 1, 1, &new).expect("GPX 1.0 de korunmalı");
+    assert!(out.contains("<course>91</course>") && !out.contains("<course>90</course>"));
+    assert!(out.contains("<name>Eski (kırpılmış)</name>"), "{out}");
+}

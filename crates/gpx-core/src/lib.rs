@@ -11,6 +11,7 @@ pub mod dem;
 mod detail;
 pub mod formats;
 pub mod google;
+pub mod keep;
 pub mod ops;
 pub mod parse;
 pub mod patch;

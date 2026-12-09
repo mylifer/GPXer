@@ -9,16 +9,21 @@ use tauri::{AppHandle, Manager};
 /// Yeni oluşturulan kaydı kütüphaneye yazıp özetler; kaynağın türü ve
 /// etiketleri yeni kayda geçer. İçeriği kütüphanede zaten varsa yazılan
 /// dosya silinir.
+///
+/// `kept`: özgün dosyalardan kurulmuş metin ([`gpx_core::keep`]); yoksa kayıt
+/// baştan yazılır.
 fn store_new(
     app: &AppHandle,
     gpx: &gpx_core::parse::Gpx,
+    kept: Option<String>,
     fallback: &str,
     inherit: &FileMeta,
 ) -> LoadResult {
     let library = app.state::<Library>();
     let cfg = app.state::<SettingsStore>().stats();
     let name = gpx.name.clone().unwrap_or_else(|| fallback.to_owned());
-    let p = match library.write_new(&name, &gpx_core::write::write_gpx(gpx)) {
+    let text = kept.unwrap_or_else(|| gpx_core::write::write_gpx(gpx));
+    let p = match library.write_new(&name, &text) {
         Ok(p) => p,
         Err(e) => {
             return LoadResult::Error {
@@ -47,6 +52,15 @@ fn store_new(
     }
     res
 }
+/// GPX kaydının özgün metni (başka biçimlerde `None`).
+fn gpx_text(path: &str) -> Option<String> {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gpx"))
+        .then(|| std::fs::read_to_string(path).ok())
+        .flatten()
+}
+
 /// Seçilen aralığı yeni bir kayıt olarak kütüphaneye ekler. Aralık grafikteki
 /// (hazırlanmış) sıralarla gelir; ham dosyadan kesilir.
 #[tauri::command]
@@ -65,8 +79,9 @@ pub(crate) async fn trim_file(
         let (a, b) = (raw_index(&p, start)?, raw_index(&p, end.min(p.len() - 1))?);
         let raw = read_raw(&app, &path)?;
         let out = gpx_core::ops::trim(&raw, a, b).ok_or("Geçersiz aralık")?;
+        let kept = gpx_text(&path).and_then(|t| gpx_core::keep::slice(&t, a, b, &out));
         let meta = app.state::<MetaStore>().get(&path);
-        Ok(store_new(&app, &out, "Kırpılmış iz", &meta))
+        Ok(store_new(&app, &out, kept, "Kırpılmış iz", &meta))
     })
     .await?
 }
@@ -84,10 +99,22 @@ pub(crate) async fn split_file(
         let at = raw_index(&p, at)?;
         let raw = read_raw(&app, &path)?;
         let (a, b) = gpx_core::ops::split(&raw, at).ok_or("Bu noktadan bölünemez")?;
+        let text = gpx_text(&path);
+        let last = gpx_core::primary_segments(&raw)
+            .iter()
+            .map(|s| s.len())
+            .sum::<usize>()
+            .saturating_sub(1);
+        let ka = text
+            .as_deref()
+            .and_then(|t| gpx_core::keep::slice(t, 0, at, &a));
+        let kb = text
+            .as_deref()
+            .and_then(|t| gpx_core::keep::slice(t, at, last, &b));
         let meta = app.state::<MetaStore>().get(&path);
         Ok(vec![
-            store_new(&app, &a, "1. kısım", &meta),
-            store_new(&app, &b, "2. kısım", &meta),
+            store_new(&app, &a, ka, "1. kısım", &meta),
+            store_new(&app, &b, kb, "2. kısım", &meta),
         ])
     })
     .await?
@@ -124,8 +151,17 @@ pub(crate) async fn merge_files(
                 a
             },
         };
+        // Özgün metinler birleştirme sırasıyla; biri GPX değilse baştan yazılır.
+        let texts: Option<Vec<String>> = gpx_core::ops::merge_order(&parts)
+            .into_iter()
+            .map(|i| gpx_text(&paths[i]))
+            .collect();
         let merged = gpx_core::ops::merge(parts, Some(name.clone()));
-        Ok(store_new(&app, &merged, &name, &inherit))
+        let kept = texts.and_then(|t| {
+            let t: Vec<&str> = t.iter().map(String::as_str).collect();
+            gpx_core::keep::merge(&t, &merged)
+        });
+        Ok(store_new(&app, &merged, kept, &name, &inherit))
     })
     .await?
 }
@@ -139,7 +175,7 @@ pub(crate) async fn add_gpx_record(
 ) -> Result<LoadResult, String> {
     run_blocking(move || {
         let parsed = gpx_core::parse::parse_gpx(gpx.as_bytes()).map_err(|e| e.to_string())?;
-        Ok(store_new(&app, &parsed, &name, &FileMeta::default()))
+        Ok(store_new(&app, &parsed, None, &name, &FileMeta::default()))
     })
     .await?
 }

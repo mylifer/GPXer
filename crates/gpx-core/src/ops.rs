@@ -121,19 +121,30 @@ pub fn split(gpx: &Gpx, at: usize) -> Option<(Gpx, Gpx)> {
     ))
 }
 
+fn merge_start(g: &Gpx) -> Option<i64> {
+    primary_segments(g)
+        .iter()
+        .flat_map(|s| s.iter())
+        .find_map(|p| p.time)
+        .or(g.time)
+}
+
+/// [`merge`]'ün kayıtları birleştirdiği sıra (başlangıç zamanına göre;
+/// zamansızlar sonda).
+pub fn merge_order(parts: &[Gpx]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..parts.len()).collect();
+    order.sort_by_key(|&i| merge_start(&parts[i]).unwrap_or(i64::MAX));
+    order
+}
+
 /// Kayıtları başlangıç zamanına göre sıralayıp tek dosyada birleştirir; her
 /// kaydın her izi ayrı bir iz (trk) olarak, adıyla korunur (adsız izler
 /// kaydın adını alır). İzli kayıtların rotaları da taşınır.
-pub fn merge(mut parts: Vec<Gpx>, name: Option<String>) -> Gpx {
-    let start = |g: &Gpx| {
-        primary_segments(g)
-            .iter()
-            .flat_map(|s| s.iter())
-            .find_map(|p| p.time)
-            .or(g.time)
-    };
-    parts.sort_by_key(|g| start(g).unwrap_or(i64::MAX));
-    let time = parts.iter().filter_map(start).min();
+pub fn merge(parts: Vec<Gpx>, name: Option<String>) -> Gpx {
+    let order = merge_order(&parts);
+    let mut slots: Vec<Option<Gpx>> = parts.into_iter().map(Some).collect();
+    let parts: Vec<Gpx> = order.iter().filter_map(|&i| slots[i].take()).collect();
+    let time = parts.iter().filter_map(merge_start).min();
     let mut out = Gpx {
         name,
         time,
