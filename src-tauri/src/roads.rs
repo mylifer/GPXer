@@ -108,17 +108,17 @@ pub(crate) fn itinerary(
     };
     let mut samples: Vec<Sample> = Vec::new();
     let mut last = f64::NEG_INFINITY;
-    for i in 0..n {
+    for (i, &dist) in d.dist.iter().enumerate() {
         // Boşluğun (uçuş, sinyal kaybı) iki ucu da örneklenir.
-        if d.dist[i] - last >= STEP_M
+        if dist - last >= STEP_M
             || i == n - 1
             || gap.contains(&i)
             || (i > 0 && gap.contains(&(i - 1)))
         {
             let f = fine(&mut tile, at(i));
             let empty = Locality::default();
-            samples.push((i, d.dist[i], locate(&f, &empty, at(i), false).0));
-            last = d.dist[i];
+            samples.push((i, dist, locate(&f, &empty, at(i), false).0));
+            last = dist;
         }
     }
     let mut segs = segments(&samples);
