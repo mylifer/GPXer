@@ -60,6 +60,7 @@ const DEFAULTS: Record<string, Handler> = {
   search_streets_offline: () => [],
   search_places_online: () => [],
   "plugin:dialog|ask": () => true,
+  list_trash: () => [],
 };
 
 export const test = base.extend<AppOptions & { mock: Record<string, Handler>; app: Page; errors: string[] }>({

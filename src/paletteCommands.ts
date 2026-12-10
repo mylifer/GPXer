@@ -56,6 +56,7 @@ export function paletteCommands(x: PaletteContext): Command[] {
   add("İşlem", "day", "Gün akışı", () => x.setDialog("day"), undefined, "zaman çizelgesi timeline");
   add("İşlem", "goto", "Tarihe git (neredeydim?)", x.openGoTo, "G");
   add("İşlem", "mileage", "Kilometre defteri…", () => x.setDialog("mileage"), undefined, "iş yolculuk km masraf yakıt vergi");
+  add("İşlem", "trash", "Çöp kutusu…", () => x.setDialog("trash"), undefined, "silinen geri getir geri al eşitleme sil");
   add("İşlem", "advanced-search", "Gelişmiş arama…", () => x.setDialog("search"), undefined, "filtre mesafe km hafta sonu kişi etiket");
   for (const s of x.prefs.savedSearches)
     add("Kayıtlı arama", `saved:${s.name}`, `Kayıtlı arama: ${s.name}`, () => x.up({ filters: s.filters }), undefined, "filtre");

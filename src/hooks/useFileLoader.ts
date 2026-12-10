@@ -501,26 +501,35 @@ export function useFileLoader({
     return () => clearTimeout(t);
   }, [undo]);
 
+  /** Çöp kutusundaki kayıtları geri getirip listeye ekler; getirilen sayısını döndürür. */
+  const restoreItems = useCallback(
+    async (items: TrashItem[]): Promise<number> => {
+      let restored: string[];
+      try {
+        restored = await restoreFiles(items);
+      } catch (e) {
+        fail(String(e));
+        return 0;
+      }
+      metaChanged();
+      // Geri getirme kullanıcının isteği: kaldırılanlar listesinden de çıkarılsınlar.
+      await openPaths(restored, { quiet: true, silent: true, noFit: true, noSelect: restored.length !== 1, explicit: true });
+      // Bu arada yeniden içe aktarılanlar ikinci kez getirilmez.
+      const skipped = items.length - restored.length;
+      say(
+        `${fmtNumber(restored.length)} kayıt geri getirildi.` +
+          (skipped > 0 ? ` ${fmtNumber(skipped)} kayıt zaten kütüphanede olduğu için atlandı.` : ""),
+      );
+      return restored.length;
+    },
+    [openPaths, say, fail],
+  );
+
   const doUndo = useCallback(async () => {
     if (!undo) return;
     setUndo(null);
-    let restored: string[];
-    try {
-      restored = await restoreFiles(undo.items);
-    } catch (e) {
-      fail(String(e));
-      return;
-    }
-    metaChanged();
-    // Geri getirme kullanıcının isteği: kaldırılanlar listesinden de çıkarılsınlar.
-    await openPaths(restored, { quiet: true, silent: true, noFit: true, noSelect: restored.length !== 1, explicit: true });
-    // Bu arada yeniden içe aktarılanlar ikinci kez getirilmez.
-    const skipped = undo.items.length - restored.length;
-    say(
-      `${fmtNumber(restored.length)} kayıt geri getirildi.` +
-        (skipped > 0 ? ` ${fmtNumber(skipped)} kayıt zaten kütüphanede olduğu için atlandı.` : ""),
-    );
-  }, [undo, openPaths, say, fail]);
+    await restoreItems(undo.items);
+  }, [undo, restoreItems]);
 
   const closeAll = useCallback(async () => {
     const all = filesRef.current.map((f) => f.summary.path);
@@ -556,6 +565,7 @@ export function useFileLoader({
     setWatchOffer,
     undo,
     doUndo,
+    restoreItems,
     openPaths,
     addResults,
     pickFiles,

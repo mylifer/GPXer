@@ -1081,6 +1081,16 @@ export const EN: Record<string, string> = {
   "Parola (isteğe bağlı)": "Password (optional)",
   "Boş: şifresiz": "Empty: not encrypted",
   "Otomatik yedek parolası": "Automatic backup password",
+  "Çöp kutusu": "Trash",
+  "Çöp kutusu…": "Trash…",
+  "Çöp kutusu boş.": "The trash is empty.",
+  "Geri getir": "Restore",
+  "Kalıcı olarak sil": "Delete permanently",
+  "Tümünü seç": "Select all",
+  Tarihsiz: "Undated",
+  "Silindiği an": "Deleted",
+  "Silinen kayıtlar, eşitlemede başka bir cihazda silinenler de dahil, 30 gün burada tutulur. Geri getirilen kayıt bilgileriyle (etiket, not, ekler) listeye döner ve eşitlemede öbür cihazlara da geri gönderilir.":
+    "Deleted recordings, including those deleted on another device during sync, are kept here for 30 days. A restored recording returns to the list with its details (tags, note, documents) and is sent back to your other devices on the next sync.",
 };
 
 /** Değişken içeren iletiler: `{0}`, `{1}`… yer tutucuları (İngilizcede sırası
@@ -1179,6 +1189,9 @@ export const EN_T: [string, string][] = [
   ["Bu kayıt zaten kütüphanede: {0}", "This recording is already in the library: {0}"],
   ["{0} açılıyor…", "Opening {0}…"],
   ["{0} kayıt geri getirildi.", "{0} recordings restored."],
+  ["{0} kayıt kalıcı olarak silindi.", "{0} recordings permanently deleted."],
+  ["{0} kayıt kalıcı olarak silinsin mi? Bu işlem geri alınamaz.", "Permanently delete {0} recordings? This cannot be undone."],
+  ["{0} seçilsin", "Select {0}"],
   ["Kütüphanedeki {0} kaydın tamamı kaldırılsın mı? Orijinal dosyalarınız etkilenmez; hemen ardından “Geri al” ile geri getirebilirsiniz.", "Remove all {0} recordings in the library? Your original files are not affected; you can restore them right away with “Undo”."],
   ["Fotoğraflar okunamadı: {0}", "Could not read photos: {0}"],
   ["Yerin adı “{0}” olarak değiştirildi.", "Place renamed to “{0}”."],

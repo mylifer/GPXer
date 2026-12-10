@@ -287,6 +287,55 @@ async fn restore_files(app: AppHandle, items: Vec<TrashItem>) -> Result<Vec<Stri
     .await
 }
 
+/// Çöp kutusundaki bir kayıt, listede tanınsın diye özetiyle.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TrashRecord {
+    #[serde(flatten)]
+    entry: library::TrashEntry,
+    name: Option<String>,
+    start: Option<i64>,
+    distance_m: Option<f64>,
+}
+
+/// Çöp kutusundaki kayıtlar (son 30 günde silinenler; eşitlemede silinenler dahil).
+#[tauri::command]
+async fn list_trash(app: AppHandle) -> Result<Vec<TrashRecord>, String> {
+    run_blocking(move || {
+        let cfg = app.state::<SettingsStore>().stats();
+        app.state::<Library>()
+            .trash_list()
+            .into_iter()
+            .map(|entry| {
+                let s = gpx_core::load_summary(Path::new(&entry.item.trashed), &cfg).ok();
+                TrashRecord {
+                    name: s.as_ref().and_then(|s| s.name.clone()),
+                    start: s.as_ref().and_then(|s| s.stats.start_time),
+                    distance_m: s.as_ref().map(|s| s.stats.distance_m),
+                    entry,
+                }
+            })
+            .collect()
+    })
+    .await
+}
+
+/// Çöp kutusundaki kayıtları kalıcı olarak siler; silinen sayısını döndürür.
+#[tauri::command]
+async fn purge_trash_files(app: AppHandle, paths: Vec<String>) -> Result<usize, String> {
+    run_blocking(move || {
+        let gone = app.state::<Library>().purge(&paths);
+        let meta = app.state::<MetaStore>();
+        for p in &gone {
+            if let Err(e) = meta.set(p, FileMeta::default()) {
+                eprintln!("Kayıt bilgileri silinemedi: {e}");
+            }
+        }
+        gone.len()
+    })
+    .await
+}
+
 #[tauri::command]
 async fn load_detail(app: AppHandle, path: String) -> Result<Detail, String> {
     run_blocking(move || {
@@ -585,6 +634,8 @@ pub fn run() {
             library_files,
             remove_files,
             restore_files,
+            list_trash,
+            purge_trash_files,
             flush_cache,
             range_stats,
             edit::trim_file,

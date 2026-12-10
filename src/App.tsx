@@ -30,6 +30,7 @@ import { HelpDialog } from "./components/HelpDialog";
 import { GoToDialog } from "./components/GoToDialog";
 import { AdvancedSearch } from "./components/AdvancedSearch";
 import { MileageDialog } from "./components/MileageDialog";
+import { TrashDialog } from "./components/TrashDialog";
 import { DuplicatesDialog } from "./components/DuplicatesDialog";
 import { findDuplicates } from "./duplicates";
 import { useRegions } from "./hooks/useRegions";
@@ -155,6 +156,7 @@ export default function App() {
     setWatchOffer,
     undo,
     doUndo,
+    restoreItems,
     openPaths,
     addResults,
     pickFiles,
@@ -519,6 +521,7 @@ export default function App() {
     export_png: exportPng,
     export_gpx: exportSelectedGpx,
     merge: openMerge,
+    trash: () => setDialog("trash"),
     help: () => setDialog("help"),
   });
 
@@ -1268,6 +1271,7 @@ export default function App() {
           onClose={() => setRouteModal(null)}
         />
       )}
+      {dialog === "trash" && <TrashDialog onRestore={restoreItems} fail={fail} say={say} onClose={() => setDialog(null)} />}
       {dialog === "duplicates" && (
         <DuplicatesDialog
           groups={duplicateGroups}

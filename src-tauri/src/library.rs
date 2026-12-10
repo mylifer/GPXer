@@ -76,6 +76,17 @@ impl SummaryError {
     }
 }
 
+/// Çöp kutusundaki bir dosya.
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashEntry {
+    #[serde(flatten)]
+    pub item: TrashItem,
+    /// Silindiği an (Unix ms).
+    pub deleted_at: i64,
+    pub size: u64,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashItem {
@@ -1028,6 +1039,43 @@ impl Library {
             self.save_dismissed(&map);
         }
         out
+    }
+
+    /// Çöp kutusundaki kayıtlar, en son silinen başta.
+    pub fn trash_list(&self) -> Vec<TrashEntry> {
+        let mut out: Vec<TrashEntry> = std::fs::read_dir(&self.trash_dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let file = e.file_name().to_string_lossy().into_owned();
+                let (stamp, name) = file.split_once('-')?;
+                let deleted_at = stamp.parse::<i64>().ok()?;
+                let meta = e.metadata().ok().filter(|m| m.is_file())?;
+                Some(TrashEntry {
+                    item: TrashItem {
+                        original: self.dir.join(name).to_string_lossy().into_owned(),
+                        trashed: e.path().to_string_lossy().into_owned(),
+                    },
+                    deleted_at,
+                    size: meta.len(),
+                })
+            })
+            .collect();
+        out.sort_by_key(|e| std::cmp::Reverse(e.deleted_at));
+        out
+    }
+
+    /// Çöp kutusundaki dosyaları kalıcı olarak siler; silinenleri döndürür.
+    pub fn purge(&self, paths: &[String]) -> Vec<String> {
+        paths
+            .iter()
+            .filter(|p| {
+                let p = Path::new(p);
+                p.parent() == Some(self.trash_dir.as_path()) && std::fs::remove_file(p).is_ok()
+            })
+            .cloned()
+            .collect()
     }
 
     fn purge_trash(&self, before_ms: i64) {

@@ -75,6 +75,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
     .build(app)?;
     let merge = MenuItemBuilder::with_id("merge", l("Seçilenleri Birleştir…", "Merge Selected…"))
         .build(app)?;
+    let trash = MenuItemBuilder::with_id("trash", l("Çöp Kutusu…", "Trash…")).build(app)?;
     let palette = MenuItemBuilder::with_id("palette", l("Komut Paleti…", "Command Palette…"))
         .accelerator("CmdOrCtrl+K")
         .build(app)?;
@@ -89,6 +90,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
         .separator()
         .item(&merge)
         .separator()
+        .item(&trash)
         .item(&close_all);
     if !cfg!(target_os = "macos") {
         file = file

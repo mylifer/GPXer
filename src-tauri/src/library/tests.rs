@@ -623,3 +623,39 @@ fn cache_scale_measure() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn trash_is_listed_restored_and_purged() {
+    let root = temp_root("trashlist");
+    let lib = Library::open(&root).unwrap();
+    let a = lib.write_new("a", &track("41.0")).unwrap();
+    let b = lib.write_new("b", &track("42.0")).unwrap();
+    let (a, b) = (
+        a.to_string_lossy().into_owned(),
+        b.to_string_lossy().into_owned(),
+    );
+    let items = lib.trash(&[a.clone(), b.clone()]).unwrap();
+    assert_eq!(items.len(), 2);
+    // Liste geri getirmenin istediği bilgiyi (eski yol) verir.
+    let list = lib.trash_list();
+    assert_eq!(list.len(), 2);
+    for e in &list {
+        assert!(items.contains(&e.item), "{:?}", e.item);
+        assert!(e.deleted_at > 0 && e.size > 0);
+    }
+    let first = list.iter().find(|e| e.item.original == a).unwrap();
+    let restored = lib.restore(std::slice::from_ref(&first.item));
+    assert_eq!(restored.len(), 1);
+    assert!(Path::new(&restored[0].1).exists());
+    // Kalıcı silme yalnızca çöp kutusundaki dosyalara dokunur.
+    let rest: Vec<String> = lib
+        .trash_list()
+        .into_iter()
+        .map(|e| e.item.trashed)
+        .collect();
+    assert_eq!(rest.len(), 1);
+    let gone = lib.purge(&[rest[0].clone(), restored[0].1.clone()]);
+    assert_eq!(gone, rest);
+    assert!(lib.trash_list().is_empty());
+    assert!(Path::new(&restored[0].1).exists());
+}

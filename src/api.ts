@@ -225,6 +225,17 @@ export const loadDetail = (path: string) => invoke<Detail>("load_detail", { path
 export const libraryFiles = () => invoke<string[]>("library_files");
 export const removeFiles = (paths: string[]) => invoke<TrashItem[]>("remove_files", { paths });
 export const restoreFiles = (items: TrashItem[]) => invoke<string[]>("restore_files", { items });
+/** Çöp kutusundaki bir kayıt (son 30 günde silinen; eşitlemede silinenler dahil). */
+export interface TrashRecord extends TrashItem {
+  /** Silindiği an (Unix ms). */
+  deletedAt: number;
+  size: number;
+  name: string | null;
+  start: number | null;
+  distanceM: number | null;
+}
+export const listTrash = () => invoke<TrashRecord[]>("list_trash");
+export const purgeTrashFiles = (paths: string[]) => invoke<number>("purge_trash_files", { paths });
 export const takePendingPaths = () => invoke<string[]>("take_pending_paths");
 export const rangeStats = (path: string, start: number, end: number) =>
   invoke<Stats>("range_stats", { path, start, end });
