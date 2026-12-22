@@ -746,6 +746,8 @@ export const EN: Record<string, string> = {
   "Eşitleme kapalı.": "Sync is off.",
   "Öbür cihazlardan da sil": "Delete on other devices too",
   "Belgeyi kaldır": "Remove document",
+  "(silinmiş yer)": "(deleted place)",
+  "En az km, en çok km'den büyük: hiçbir kayıt uymaz.": "Min km is greater than max km: no recording can match.",
   "Dosyanın özgün yapısı korunamadı: nokta açıklaması ve simge gibi ek bilgiler düştü. Önceki hali “Düzeltmeyi geri al” ile döner.":
     "The file's original structure could not be kept: extras such as point descriptions and symbols were dropped. “Undo correction” brings the previous version back.",
   "Yerler dosyası açılışta okunamadı; gizlilik bölgeleri bilinmediği için dışa aktarılmadı. Yerleri geri yükleyip yeniden deneyin.":

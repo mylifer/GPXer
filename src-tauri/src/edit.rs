@@ -1,9 +1,10 @@
 //! Kırpma, bölme ve birleştirme: sonuçlar yeni kayıt olarak kütüphaneye eklenir.
 
 use crate::library::{Library, LoadResult};
-use crate::meta::{FileMeta, MetaStore};
+use crate::meta::{FileMeta, MetaStore, Pin};
 use crate::settings::SettingsStore;
 use crate::{prepared, raw_index, read_raw, run_blocking};
+use gpx_core::parse::{Gpx, Point};
 use tauri::{AppHandle, Manager};
 
 /// Yeni oluşturulan kaydı kütüphaneye yazıp özetler; kaynağın türü ve
@@ -66,6 +67,29 @@ fn store_new(
     }
     res
 }
+/// Bölünen kaydın harita notlarını iki parçaya dağıtır; her not tek parçada
+/// kalır. Tam bölme anındaki not ilk parçaya, zamansız not yakınından geçen
+/// parçaya gider.
+fn split_pins(pins: &[Pin], a: &Gpx, b: &Gpx) -> (Vec<Pin>, Vec<Pin>) {
+    let points = |g: &Gpx| gpx_core::primary_segments(g).concat();
+    let (a, b) = (points(a), points(b));
+    let end = a.iter().filter_map(|p| p.time).max();
+    let near = |pts: &[Point], n: &Pin| {
+        let at = Point {
+            lat: n.lat,
+            lon: n.lon,
+            ..Point::default()
+        };
+        pts.iter()
+            .map(|p| gpx_core::haversine_m(p, &at))
+            .fold(f64::INFINITY, f64::min)
+    };
+    pins.iter().cloned().partition(|n| match (n.time, end) {
+        (Some(t), Some(end)) => t <= end,
+        _ => near(&a, n) <= near(&b, n),
+    })
+}
+
 /// GPX kaydının özgün metni (başka biçimlerde `None`).
 fn gpx_text(path: &str) -> Option<String> {
     std::path::Path::new(path)
@@ -126,9 +150,14 @@ pub(crate) async fn split_file(
             .as_deref()
             .and_then(|t| gpx_core::keep::slice(t, at, last, &b));
         let meta = app.state::<MetaStore>().get(&path);
+        let (pa, pb) = split_pins(&meta.pins, &a, &b);
+        let with = |pins| FileMeta {
+            pins,
+            ..meta.clone()
+        };
         Ok(vec![
-            store_new(&app, &a, ka, "1. kısım", &meta),
-            store_new(&app, &b, kb, "2. kısım", &meta),
+            store_new(&app, &a, ka, "1. kısım", &with(pa)),
+            store_new(&app, &b, kb, "2. kısım", &with(pb)),
         ])
     })
     .await?
@@ -209,4 +238,45 @@ pub(crate) async fn add_gpx_record(
 pub(crate) async fn time_zone_at(lon: f64, lat: f64) -> Result<Option<String>, String> {
     // İlk çağrıda dilim veritabanı kurulur; arayüz donmasın diye ayrı iş parçacığında.
     crate::run_blocking(move || crate::geo::time_zone_at(lon, lat)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_pin_goes_to_one_half() {
+        let half = |from: i64| Gpx {
+            tracks: vec![gpx_core::parse::Track {
+                name: None,
+                segments: vec![(from..from + 3)
+                    .map(|k| Point {
+                        lat: 41.0 + k as f64 * 0.01,
+                        lon: 29.0,
+                        time: Some(1_700_000_000_000 + k * 1000),
+                        ..Point::default()
+                    })
+                    .collect()],
+            }],
+            ..Gpx::default()
+        };
+        let pin = |text: &str, k: i64, timed: bool| Pin {
+            lat: 41.0 + k as f64 * 0.01,
+            lon: 29.0,
+            time: timed.then_some(1_700_000_000_000 + k * 1000),
+            text: text.into(),
+        };
+        // Bölme noktası (k = 2) iki parçada da vardır.
+        let pins = [
+            pin("baş", 0, true),
+            pin("tam yerinde", 2, true),
+            pin("son", 4, true),
+            pin("zamansız son", 4, false),
+            pin("zamansız baş", 0, false),
+        ];
+        let (a, b) = split_pins(&pins, &half(0), &half(2));
+        let names = |v: &[Pin]| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&a), ["baş", "tam yerinde", "zamansız baş"]);
+        assert_eq!(names(&b), ["son", "zamansız son"]);
+    }
 }

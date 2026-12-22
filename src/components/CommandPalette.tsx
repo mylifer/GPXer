@@ -14,11 +14,24 @@ export interface Command {
 
 const LIMIT = 60;
 
+/** Palet açılırken odakta olan öğe: paletten açılan pencere kapanınca (ya da
+ * palet kapanınca) odak oraya döner. */
+let opener: Element | null = null;
+export const paletteOpener = () => opener;
+
 /** Ctrl/⌘+K: tüm işlemler ve kayıtlar tek arama kutusundan. */
 export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose(): void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const list = useRef<HTMLUListElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [from] = useState(() => (opener = document.activeElement));
+  useEffect(() => {
+    const el = box.current;
+    return () => {
+      if (!el?.isConnected && document.activeElement === document.body && from instanceof HTMLElement && from.isConnected) from.focus();
+    };
+  }, [from]);
   const shown = useMemo(() => {
     const words = searchKey(q).split(/\s+/).filter(Boolean);
     if (!words.length) return commands.filter((c) => c.group !== "Kayıt").slice(0, LIMIT);
@@ -46,7 +59,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
   };
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-label="Komut paleti" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} className="palette" role="dialog" aria-label="Komut paleti" onMouseDown={(e) => e.stopPropagation()}>
         <input
           autoFocus
           value={q}

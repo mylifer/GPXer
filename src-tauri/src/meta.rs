@@ -205,6 +205,7 @@ impl MetaStore {
         let mut next = map.clone();
         for (path, mut m) in items {
             m.tags = clean_tags(m.tags);
+            m.people = clean_tags(m.people);
             if m.is_empty() {
                 next.remove(&path);
             } else {

@@ -81,7 +81,8 @@ function weekday(t: number, tz: string | undefined): number {
   return WEEKDAY[f.format(t)] ?? 0;
 }
 
-const fold = (s: string) => s.toLocaleLowerCase("tr-TR");
+/** Etiketler büyük/küçük harf ayırmadan karşılaştırılır. */
+export const fold = (s: string) => s.toLocaleLowerCase("tr-TR");
 
 /** Kayıt kurala uyuyor mu. */
 export function ruleMatches(r: TagRule, s: FileSummary, places: readonly NamedPlace[]): boolean {

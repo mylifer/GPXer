@@ -47,9 +47,17 @@ function nextDay(day: string): string {
 
 /** Kısa, kararlı kimlik (aynı kayıt yeniden aktarılınca takvim günceller). */
 function uid(s: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-  return `${h.toString(16)}-${s.length}@gpxer`;
+  // İki ayrı 32 bitlik karma: binlerce kayıtta tek karma çakışabilir ve
+  // takvim iki kaydı aynı etkinlik sayardı.
+  let a = 2166136261;
+  let b = 0x9747b28c;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+    b = (b ^ (b >>> 15)) >>> 0;
+  }
+  return `${a.toString(16)}${b.toString(16).padStart(8, "0")}-${s.length}@gpxer`;
 }
 
 export function icsFor(

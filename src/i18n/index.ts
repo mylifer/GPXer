@@ -3,6 +3,7 @@
  * öznitelikler), tuval ve dosya içerikleri `t()` ile. Kullanıcı içeriği
  * (kayıt adları, notlar) sözlükte olmadığı için değişmez. */
 import { EN, EN_T } from "./en";
+import { endsWithOne, singularTemplate, singularUnit } from "./plural";
 
 export type Lang = "tr" | "en";
 export const LANG_KEY = "gpxer.lang";
@@ -60,7 +61,7 @@ function lookup(text: string): string | null {
       const vals: string[] = [];
       t.order.forEach((n, i) => (vals[n] = m[i + 1]));
       // Değerler de çevrilebilir (ör. "Altlık: Uydu").
-      out = t.en.replace(/\{(\d+)\}/g, (_, n) => {
+      out = singularTemplate(t.en, vals).replace(/\{(\d+)\}/g, (_, n) => {
         const v = vals[Number(n)] ?? "";
         return v.trim() ? t_(v) : v;
       });
@@ -86,6 +87,9 @@ export function t(s: string): string {
   return t_(s);
 }
 
+/** Dilden bağımsız İngilizcesi (testler için). */
+export const translate = (s: string) => t_(s);
+
 function t_(s: string): string {
   const r = lookup(s);
   if (r == null) return s;
@@ -98,13 +102,35 @@ function t_(s: string): string {
 const ATTRS = ["title", "placeholder", "aria-label", "alt"];
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE"]);
 
+/** Sayısı komşu düğümde duran birimlerin çoğul hali ("5" + " days"). React
+ * sayı değişince yalnızca sayının düğümünü yeniler: birim buradan düzeltilir. */
+const units = new WeakMap<Node, string>();
+function fixUnit(n: Node | null | undefined) {
+  const many = n && units.get(n);
+  if (!n || !many) return;
+  const one = singularUnit(many);
+  if (one == null || (n.nodeValue !== many && n.nodeValue !== one)) {
+    units.delete(n);
+    return;
+  }
+  const want = endsWithOne(n.previousSibling?.textContent ?? "") ? one : many;
+  if (n.nodeValue !== want) n.nodeValue = want;
+}
+
 function translateNode(n: Node) {
   if (n.nodeType === Node.TEXT_NODE) {
     const p = n.parentElement;
     if (!p || SKIP.has(p.tagName) || p.isContentEditable || p.closest("[data-no-i18n]")) return;
     const v = n.nodeValue ?? "";
     const r = t(v);
-    if (r !== v) n.nodeValue = r;
+    if (r !== v) {
+      n.nodeValue = r;
+      if (singularUnit(r) != null) units.set(n, r);
+    }
+    fixUnit(n);
+    fixUnit(n.nextSibling);
+    // Sayı kendi öğesinde: <strong>1</strong> gün.
+    if (!n.nextSibling) fixUnit(p.nextSibling);
     return;
   }
   if (n.nodeType !== Node.ELEMENT_NODE) return;

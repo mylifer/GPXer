@@ -1,28 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { fmtNumber } from "../format";
 import { resetFilters, type Filters, type SavedSearch } from "../prefs";
 import { ACTIVITIES } from "../types";
+import { KmInput } from "./KmInput";
 import { Modal } from "./Modal";
-
-const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
-
-/** Kilometre kutusu: yazılan metin saklanır ("2," yazılırken 2'ye dönmesin). */
-function KmInput({ value, onChange, label }: { value: number; onChange(v: number): void; label: string }) {
-  const [text, setText] = useState(value ? String(value).replace(".", ",") : "");
-  // Dışarıdan değişince (sıfırlama) metin yenilenir.
-  useEffect(() => setText((t) => (num(t) === value ? t : value ? String(value).replace(".", ",") : "")), [value]);
-  return (
-    <input
-      inputMode="decimal"
-      value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        onChange(num(e.target.value));
-      }}
-      aria-label={label}
-    />
-  );
-}
 
 /** Bütün arama ölçütleri bir arada; aramayı adlandırıp saklama. */
 export function AdvancedSearch({

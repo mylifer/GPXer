@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { paletteOpener } from "./CommandPalette";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -27,7 +28,11 @@ export function Modal({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // Açılıştan önce odaktaki öğe: çocuk efektleri odağı taşımadan, ilk çizimde yakalanır.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const [opener] = useState(() => {
+    const a = document.activeElement;
+    // Paletten açıldıysa palet kapanmıştır: ondan önceki öğe.
+    return (a?.closest(".palette") ? paletteOpener() : a) as HTMLElement | null;
+  });
 
   // Odak yönetimi: açılışta içeri al, kapanışta önceki öğeye geri ver.
   useEffect(() => {

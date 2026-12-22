@@ -84,3 +84,45 @@ test("açılışta okunamayan veri dosyası bildirilir", async ({ app, mock }) =
   await app.reload();
   await expect(app.getByText(/Yer imleri bozuk/)).toBeVisible();
 });
+
+test("paletten açılan pencere kapanınca odak eski yerine döner", async ({ app }) => {
+  const search = app.getByRole("button", { name: /Gelişmiş arama/ }).first();
+  await search.focus();
+  await openPalette(app, "Ayarlar");
+  await expect(app.getByRole("dialog", { name: "Ayarlar" })).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+});
+
+test("etiket kuralları: ondalıklı km, ters aralık uyarısı; yarım kural saklanmaz", async ({ app }) => {
+  const saved = () => app.evaluate(() => Object.values(localStorage).join("\n"));
+  await openPalette(app, "Etiket kuralları");
+  await app.getByRole("button", { name: "Kural ekle" }).click();
+  await app.getByPlaceholder("ör. işe gidiş").pressSequentially("yarim-etiket");
+  expect(await saved()).not.toContain("yarim-etiket");
+  const min = app.getByLabel("En az km");
+  await min.pressSequentially("0,5");
+  await expect(min).toHaveValue("0,5");
+  await expect.poll(saved).toContain("yarim-etiket");
+  await app.getByLabel("En çok km").fill("0,2");
+  await expect(app.getByText("hiçbir kayıt uymaz")).toBeVisible();
+  await app.keyboard.press("Escape");
+  await expect.poll(saved).toContain('"maxKm":0.2');
+});
+
+test.describe("İngilizce", () => {
+  test.use({ en: true });
+  test("sayı 1 iken tekil, değişince çoğul", async ({ app }) => {
+    // Sayı ile birim ayrı düğümlerde: yalnızca sayı yenilenir.
+    const shown = app.locator(".sidebar, aside").getByText(/recordings? shown/);
+    const filter = async (weekday: string) => {
+      await app.getByRole("button", { name: /Advanced search/ }).first().click();
+      await app.locator(".adv-search select").first().selectOption(weekday);
+      await app.locator(".adv-search button[type=submit]").click();
+    };
+    await filter("weekend");
+    await expect(shown).toHaveText(/(^|\D)1 recording shown/);
+    await filter("");
+    await expect(shown).toHaveText(/\d+ recordings shown/);
+  });
+});

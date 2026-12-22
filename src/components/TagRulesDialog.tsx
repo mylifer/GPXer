@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FileMeta, NamedPlace } from "../api";
 import type { FileEntry } from "../types";
 import { ACTIVITIES } from "../types";
 import { fmtNumber } from "../format";
-import { isEmptyRule, newRule, ruleMatches, type TagRule } from "../tagRules";
+import { fold, isEmptyRule, newRule, ruleMatches, type TagRule } from "../tagRules";
+import { KmInput } from "./KmInput";
 import { Modal } from "./Modal";
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -21,21 +22,34 @@ interface Props {
 
 /** Otomatik etiket kuralları: koşullara uyan kayıtlara etiket eklenir. Yeni
  * gelen kayıtlara kendiliğinden, eskilere "Uygula" ile. */
-export function TagRulesDialog({ rules, onChange, files, places, meta, allTags, onApply, onClose }: Props) {
+export function TagRulesDialog({ rules: saved, onChange: save, files, places, meta, allTags, onApply, onClose }: Props) {
   const [busy, setBusy] = useState(false);
+  // Yazılmakta olan kural saklanmaz: bu sırada gelen kayda yarım etiket
+  // ("işe gi") eklenmesin. Kutudan çıkınca ya da pencere kapanınca saklanır.
+  const [rules, onChange] = useState(saved);
+  const draft = useRef({ rules, saved, save });
+  draft.current = { rules, saved: draft.current.saved, save };
+  const [commit] = useState(() => () => {
+    const d = draft.current;
+    if (d.rules === d.saved) return;
+    d.saved = d.rules;
+    d.save(d.rules);
+  });
+  useEffect(() => commit, [commit]);
   const set = (id: string, patch: Partial<TagRule>) => onChange(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const counts = useMemo(
     () =>
       new Map(
         rules.map((r) => {
           const hit = files.filter((f) => ruleMatches(r, f.summary, places));
-          const missing = hit.filter((f) => !(meta[f.summary.path]?.tags ?? []).includes(r.tag.trim())).length;
+          const missing = hit.filter((f) => !(meta[f.summary.path]?.tags ?? []).some((x) => fold(x) === fold(r.tag.trim()))).length;
           return [r.id, { hit: hit.length, missing }];
         }),
       ),
     [rules, files, places, meta],
   );
   const run = async (use: TagRule[]) => {
+    commit();
     setBusy(true);
     try {
       await onApply(use);
@@ -49,6 +63,7 @@ export function TagRulesDialog({ rules, onChange, files, places, meta, allTags, 
       {label}
       <select value={value} onChange={(e) => on(e.target.value)}>
         <option value="">Herhangi bir yer</option>
+        {value && !places.some((p) => p.id === value) && <option value={value}>(silinmiş yer)</option>}
         {sorted.map((p) => (
           <option key={p.id} value={p.id} data-no-i18n>
             {p.name}
@@ -71,7 +86,7 @@ export function TagRulesDialog({ rules, onChange, files, places, meta, allTags, 
         ))}
       </datalist>
       {rules.length === 0 && <p className="muted">Henüz kural yok.</p>}
-      <div className="rule-list">
+      <div className="rule-list" onBlur={commit}>
         {rules.map((r) => {
           const c = counts.get(r.id) ?? { hit: 0, missing: 0 };
           const empty = isEmptyRule(r);
@@ -111,11 +126,11 @@ export function TagRulesDialog({ rules, onChange, files, places, meta, allTags, 
                 </span>
                 <label>
                   En az km
-                  <input type="number" min={0} value={r.minKm || ""} onChange={(e) => set(r.id, { minKm: Math.max(0, Number(e.target.value) || 0) })} />
+                  <KmInput value={r.minKm} onChange={(minKm) => set(r.id, { minKm })} />
                 </label>
                 <label>
                   En çok km
-                  <input type="number" min={0} value={r.maxKm || ""} onChange={(e) => set(r.id, { maxKm: Math.max(0, Number(e.target.value) || 0) })} />
+                  <KmInput value={r.maxKm} onChange={(maxKm) => set(r.id, { maxKm })} />
                 </label>
                 <label>
                   Geçtiği yer
@@ -128,6 +143,8 @@ export function TagRulesDialog({ rules, onChange, files, places, meta, allTags, 
                     ? "Etiket yazın."
                     : empty
                       ? "En az bir koşul seçin."
+                      : r.maxKm > 0 && r.minKm > r.maxKm
+                        ? "En az km, en çok km'den büyük: hiçbir kayıt uymaz."
                       : `${fmtNumber(c.hit)} kayıt uyuyor, ${fmtNumber(c.missing)} kayıtta etiket eksik.`}
                 </span>
                 <span className="spacer" />
