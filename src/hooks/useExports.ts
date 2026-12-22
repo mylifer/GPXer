@@ -6,6 +6,8 @@ import type { MapHandle } from "../components/MapView";
 import type { FileEntry } from "../types";
 import { fmtNumber } from "../format";
 import { csvFor } from "../csv";
+import { icsFor } from "../ics";
+import { detectTrips } from "../trips";
 import { formatOf } from "../lib/paths";
 
 /** Bu sayıdan çok kayıt tek dosyaya aktarılacaksa onay sorulur. */
@@ -60,6 +62,29 @@ export function useExports({
       if (!path) return;
       await writeTextFile(path, csvFor(list, meta));
       say(`${fmtNumber(list.length)} kaydın özeti kaydedildi.`);
+    } catch (e) {
+      fail(String(e));
+    }
+  }, [multi, shown, say, fail, meta, filesRef]);
+
+  /** Kayıtlar (ve içerdikleri geziler) takvim dosyası olarak. */
+  const exportIcs = useCallback(async () => {
+    const list = multi.size > 1 ? selectedEntries(multi, shown, filesRef.current) : shown;
+    if (list.length === 0) return;
+    try {
+      const path = await pickSavePath("gpxer-takvim.ics", [{ name: "iCalendar", extensions: ["ics"] }]);
+      if (!path) return;
+      const paths = new Set(list.map((f) => f.summary.path));
+      const trips = detectTrips(filesRef.current.map((f) => f.summary)).filter((t) => t.paths.some((p) => paths.has(p)));
+      await writeTextFile(
+        path,
+        icsFor(
+          list.map((f) => f.summary),
+          meta,
+          trips,
+        ),
+      );
+      say(`${fmtNumber(list.length)} kayıt takvim dosyasına aktarıldı.`);
     } catch (e) {
       fail(String(e));
     }
@@ -140,5 +165,5 @@ export function useExports({
     [exportPaths, shown, multi, filesRef],
   );
 
-  return { exportCsv, exportPng, exportSelectedGpx, exportFiltered, exportMulti };
+  return { exportCsv, exportIcs, exportPng, exportSelectedGpx, exportFiltered, exportMulti };
 }

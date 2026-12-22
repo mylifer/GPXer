@@ -61,6 +61,11 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
     )
     .accelerator("CmdOrCtrl+E")
     .build(app)?;
+    let export_ics = MenuItemBuilder::with_id(
+        "export_ics",
+        l("Takvime Aktar (.ics)…", "Export to Calendar (.ics)…"),
+    )
+    .build(app)?;
     let export_png = MenuItemBuilder::with_id(
         "export_png",
         l("Harita Görüntüsünü Kaydet (PNG)…", "Save Map Image (PNG)…"),
@@ -88,6 +93,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
         .separator()
         .item(&export_gpx)
         .item(&export_csv)
+        .item(&export_ics)
         .item(&export_png)
         .separator()
         .item(&merge)

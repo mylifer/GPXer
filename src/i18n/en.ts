@@ -368,6 +368,7 @@ export const EN: Record<string, string> = {
   "Adı değiştir": "Rename",
   "Gece kalınan yerleri listele": "List overnight stays",
   Konaklama: "Overnight stays",
+  "Takvime aktar (.ics)…": "Export to calendar (.ics)…",
   "Gün doğumu / batımı": "Sunrise / sunset",
   Karanlıkta: "In the dark",
   "Kaydın başladığı yerde ve gün": "Where and when the recording starts",
@@ -1162,6 +1163,7 @@ export const EN_T: [string, string][] = [
   ["Kayıt kapsamı: {0} günün {1} gününde kayıt var (%{2})", "Coverage: recordings on {1} of {0} days ({2}%)"],
   ["Kayıtlı arama: {0}", "Saved search: {0}"],
   ["{0} kayıt uyuyor.", "{0} recordings match."],
+  ["{0} kayıt takvim dosyasına aktarıldı.", "{0} recordings exported to a calendar file."],
   [
     "Seçilen {0} uzunluğundaki parçadan aynı yönde geçilen bütün kayıtlar. Süre, parçanın başına ve sonuna en yakın olunan anlar arasındadır (yoldaki duraklamalar dahil).",
     "All recordings that pass the selected {0} section in the same direction. The time runs between the moments closest to its start and end (stops on the way included).",

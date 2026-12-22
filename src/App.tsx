@@ -257,7 +257,7 @@ export default function App() {
 
   // ---------- Dışa aktarma, düzenleme, gezinme ----------
 
-  const { exportCsv, exportPng, exportSelectedGpx, exportFiltered, exportMulti } = useExports({
+  const { exportCsv, exportIcs, exportPng, exportSelectedGpx, exportFiltered, exportMulti } = useExports({
     multi,
     shown,
     meta,
@@ -524,6 +524,7 @@ export default function App() {
     summary: () => setDialog("summary"),
     settings: () => setDialog("settings"),
     export_csv: exportCsv,
+    export_ics: exportIcs,
     export_png: exportPng,
     export_gpx: exportSelectedGpx,
     merge: openMerge,
@@ -593,6 +594,7 @@ export default function App() {
             fitAll,
             exportPng,
             exportCsv,
+            exportIcs,
             backup,
             restore,
             openArchive: () =>
@@ -633,6 +635,7 @@ export default function App() {
     restore,
     downloadArea,
     exportCsv,
+    exportIcs,
     exportPng,
     exportSelectedGpx,
     fitAll,

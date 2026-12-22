@@ -19,6 +19,7 @@ export interface PaletteContext {
   fitAll(): void;
   exportPng(): void;
   exportCsv(): void;
+  exportIcs(): void;
   backup(): void;
   openArchive(): void;
   restore(): void;
@@ -70,6 +71,7 @@ export function paletteCommands(x: PaletteContext): Command[] {
   add("İşlem", "fit", "Tümüne yakınlaştır", x.fitAll, `${MOD}+0`);
   add("İşlem", "png", "Harita görüntüsünü kaydet (PNG)", x.exportPng, `${MOD}+Shift+E`);
   add("İşlem", "csv", "Özet tablosunu dışa aktar (CSV)", x.exportCsv, `${MOD}+E`);
+  add("İşlem", "ics", "Takvime aktar (.ics)…", x.exportIcs, undefined, "takvim ical google outlook etkinlik");
   add("İşlem", "backup", "Yedek al…", x.backup, undefined, "zip parola");
   if (x.sync) add("İşlem", "sync", "Şimdi eşitle", x.sync, undefined, "drive icloud dropbox onedrive bulut");
   add("İşlem", "restore", "Yedekten geri yükle…", x.restore);
