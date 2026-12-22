@@ -42,7 +42,7 @@ export function useTagRules({
         try {
           const changed = await addTag(paths, tag);
           setMetaState((prev) => ({ ...prev, ...changed }));
-          n += paths.length;
+          n += Object.keys(changed).length;
         } catch (e) {
           fail(String(e));
         }
@@ -55,11 +55,14 @@ export function useTagRules({
   // Açılıştaki kayıtlar "görülmüş" sayılır; sonra gelenlere kurallar uygulanır.
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (initialLoad.current || loading) return;
-    if (!seen.current) {
-      seen.current = new Set(files.map((f) => f.summary.path));
+    // Açılış sürerken gelen her kayıt görülmüş sayılır (açılışın bittiği
+    // ayrıca bir çizim tetiklemeyebilir; sonraki ilk içe aktarma kaçmasın).
+    seen.current ??= new Set();
+    if (initialLoad.current) {
+      for (const f of files) seen.current.add(f.summary.path);
       return;
     }
+    if (loading) return;
     const fresh = files.filter((f) => !seen.current!.has(f.summary.path));
     if (fresh.length === 0) return;
     for (const f of fresh) seen.current.add(f.summary.path);

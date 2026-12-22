@@ -69,7 +69,15 @@ const weekdayFmt = new Map<string, Intl.DateTimeFormat>();
 function weekday(t: number, tz: string | undefined): number {
   const k = tz ?? "";
   let f = weekdayFmt.get(k);
-  if (!f) weekdayFmt.set(k, (f = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz })));
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz });
+    } catch {
+      // Tanınmayan saat dilimi (eski WebView'un ICU'su): bilgisayarınki.
+      f = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+    }
+    weekdayFmt.set(k, f);
+  }
   return WEEKDAY[f.format(t)] ?? 0;
 }
 
@@ -109,7 +117,8 @@ export function tagsToAdd(
   for (const r of rules) {
     const tag = r.tag.trim();
     for (const s of list) {
-      if (tagsOf(s.path).includes(tag) || !ruleMatches(r, s, places)) continue;
+      // Etiketler büyük/küçük harf ayırmadan tekildir (arka uçtaki gibi).
+      if (tagsOf(s.path).some((x) => fold(x) === fold(tag)) || !ruleMatches(r, s, places)) continue;
       const l = out.get(tag) ?? [];
       if (!l.includes(s.path)) l.push(s.path);
       out.set(tag, l);

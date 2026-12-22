@@ -41,4 +41,15 @@ describe("güneş", () => {
     expect(Math.abs(s.m - 60_000)).toBeLessThanOrEqual(3000);
     expect(Math.abs(s.ms - 3_600_000)).toBeLessThanOrEqual(180_000);
   });
+
+  it("kayıt boşluğu (gece molası) karanlıkta geçen süreye sayılmaz", () => {
+    // 23:00 ve 04:00 (İstanbul) arası boşluk.
+    const ts = ["2024-06-21T20:00:00Z", "2024-06-21T20:01:00Z", "2024-06-22T01:00:00Z", "2024-06-22T01:01:00Z"].map(Date.parse);
+    const d = { time: ts, lat: Array(4).fill(IST.lat), lon: Array(4).fill(IST.lon), dist: [0, 1000, 1000, 2000], gapAfter: [1] } as unknown as Detail;
+    expect(darkRuns(d)).toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
+    expect(darkStats(d).ms).toBe(120_000);
+  });
 });

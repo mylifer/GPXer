@@ -11,6 +11,7 @@ import {
   fmtSpeed,
   monthLabel,
   tzOf,
+  fastDayKey,
 } from "../format";
 import { periodRange } from "./DateRange";
 import { dayBuckets, dayIn, dedupedDays, dedupedTotals, rangeShare } from "../days";
@@ -202,7 +203,7 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
     () =>
       darkDistance(
         files.map((f) => f.summary),
-        from || to ? (t) => dayIn(dayKey(t), from, to) : undefined,
+        from || to ? (t, s) => dayIn(fastDayKey(t, tzOf(s)), from, to) : undefined,
       ),
     [files, from, to, tzMode],
   );

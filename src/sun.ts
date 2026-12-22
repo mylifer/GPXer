@@ -26,8 +26,15 @@ export const isDark = (t: number, lat: number, lon: number) => sunAltitude(t, la
 /** Ayrıntıdaki karanlık nokta aralıkları (örnek sıraları, uçlar dahil). */
 export function darkRuns(d: Detail): [number, number][] {
   const out: [number, number][] = [];
+  // Kayıt boşluğunda (gece duraklaması gibi) aralık kesilir: aradaki süre
+  // ve atlama karanlıkta gidilmiş sayılmaz.
+  const gaps = new Set(d.gapAfter ?? []);
   let start = -1;
   for (let i = 0; i < d.time.length; i++) {
+    if (start >= 0 && gaps.has(i - 1)) {
+      out.push([start, i - 1]);
+      start = -1;
+    }
     const t = d.time[i];
     const dark = t != null && isDark(t, d.lat[i], d.lon[i]);
     if (dark && start < 0) start = i;
@@ -53,7 +60,7 @@ export function darkStats(d: Detail): { m: number; ms: number } {
 }
 
 /** Kayıtların karanlıkta geçen mesafesi (özet çizgilerinden, yaklaşık). */
-export function darkDistance(list: readonly FileSummary[], inWin?: (t: number) => boolean): number {
+export function darkDistance(list: readonly FileSummary[], inWin?: (t: number, s: FileSummary) => boolean): number {
   let m = 0;
   for (const s of list) {
     s.lines.forEach((line, li) => {
@@ -69,7 +76,7 @@ export function darkDistance(list: readonly FileSummary[], inWin?: (t: number) =
         const wasDark = prevDark;
         prevDark = darkAt(i);
         const t0 = times[i - 1];
-        if (!wasDark || !prevDark || t0 == null || (inWin && !inWin(t0))) continue;
+        if (!wasDark || !prevDark || t0 == null || (inWin && !inWin(t0, s))) continue;
         const [a, b] = [line[i - 1], line[i]];
         const c = Math.cos(((a[1] + b[1]) / 2) * RAD);
         m += Math.hypot((b[0] - a[0]) * 111_320 * c, (b[1] - a[1]) * 110_574);

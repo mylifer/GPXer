@@ -98,8 +98,12 @@ export function segmentPasses(list: readonly FileSummary[], seg: P[], radiusM = 
   for (const s of list) {
     const bb = s.stats.bbox;
     if (!s.times.length || (bb && !(inBox(bb, a) && inBox(bb, b)))) continue;
-    s.lines.forEach((line, li) => {
-      const times = s.times[li] ?? [];
+    // Çizgiler (kayıt boşluklarında bölünmüş: tünel, sinyal kaybı) uç uca:
+    // parça bir boşluğun iki yanına düşse de geçiş bulunur; sapma sınırı
+    // boşluktaki atlamayı da sayar.
+    const line: P[] = s.lines.flat();
+    const times = s.lines.flatMap((l, li) => (s.times[li] ? s.times[li] : l.map(() => null)));
+    (() => {
       if (line.length < 2) return;
       const cum = cumulative(line);
       let from = 0;
@@ -127,7 +131,7 @@ export function segmentPasses(list: readonly FileSummary[], seg: P[], radiusM = 
         out.push({ path: s.path, start: start.t, end: end.t, durationMs: end.t - start.t });
         from = Math.max(from, Math.floor(end.pos) + 1);
       }
-    });
+    })();
   }
   return out.sort((x, y) => y.start - x.start);
 }

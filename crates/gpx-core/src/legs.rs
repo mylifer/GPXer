@@ -103,7 +103,12 @@ pub fn detect_legs(pieces: &[&[Point]], activity: Activity) -> Vec<Leg> {
             };
             // Parçalar arası kısa boşlukta aynı tür sürüyorsa tek bölüm.
             match out.last_mut() {
-                Some(prev) if prev.mode == leg.mode && leg.start - prev.end <= 10 * 60_000 => {
+                // Zaman sırası bozuk parçalar (dosyada geriye giden) birleşmez.
+                Some(prev)
+                    if prev.mode == leg.mode
+                        && leg.start >= prev.end
+                        && leg.start - prev.end <= 10 * 60_000 =>
+                {
                     prev.end = leg.end;
                     prev.distance_m = ((prev.distance_m + leg.distance_m) * 10.0).round() / 10.0;
                 }
@@ -183,55 +188,93 @@ fn label_runs(speed: &[f64], rules: &Rules) -> Vec<Run> {
 }
 
 /// Zayıf bölümleri (en kısası önce) komşusunun türüne çevirip birleştirir.
-fn merge_weak(mut runs: Vec<Run>, t: &[i64], d: &[f64], rules: &Rules) -> Vec<Run> {
+/// Bağlı liste ve öncelik kuyruğuyla: her birleştirmede yalnızca değişen
+/// bölümler yeniden değerlendirilir (O(R log R)).
+fn merge_weak(runs: Vec<Run>, t: &[i64], d: &[f64], rules: &Rules) -> Vec<Run> {
+    use std::cmp::Reverse;
+    use std::collections::BinaryHeap;
+    let n = runs.len();
+    if n < 2 {
+        return runs;
+    }
     let last = t.len() - 1;
-    loop {
-        if runs.len() < 2 {
-            return runs;
+    let mut runs = runs;
+    let mut prev: Vec<Option<usize>> = (0..n).map(|k| k.checked_sub(1)).collect();
+    let mut next: Vec<Option<usize>> = (0..n).map(|k| (k + 1 < n).then_some(k + 1)).collect();
+    let mut alive = vec![true; n];
+    let mut ver = vec![0u32; n];
+    let mut count = n;
+    let span = |k: usize, runs: &[Run], next: &[Option<usize>]| {
+        let b = next[k].map_or(last, |j| runs[j].a);
+        (t[b] - t[runs[k].a], d[b] - d[runs[k].a])
+    };
+    let weak = |k: usize, runs: &[Run], next: &[Option<usize>]| {
+        let (ms, m) = span(k, runs, next);
+        match runs[k].mode {
+            Mode::Foot => ms < 180_000 || m < 150.0,
+            _ => ms < 90_000 || m < 400.0 || runs[k].peak < rules.fast_peak,
         }
-        let span = |k: usize, runs: &[Run]| {
-            let b = runs.get(k + 1).map_or(last, |n| n.a);
-            (t[b] - t[runs[k].a], d[b] - d[runs[k].a])
-        };
-        let weak = |k: usize, runs: &[Run]| {
-            let (ms, m) = span(k, runs);
-            match runs[k].mode {
-                Mode::Foot => ms < 180_000 || m < 150.0,
-                _ => ms < 90_000 || m < 400.0 || runs[k].peak < rules.fast_peak,
-            }
-        };
-        let Some(k) = (0..runs.len())
-            .filter(|&k| weak(k, &runs))
-            .min_by_key(|&k| span(k, &runs).0)
-        else {
-            return runs;
-        };
+    };
+    // (süre, başlangıç): en kısa, eşitlikte en önceki.
+    let mut heap = BinaryHeap::new();
+    for k in 0..n {
+        if weak(k, &runs, &next) {
+            heap.push(Reverse((span(k, &runs, &next).0, runs[k].a, ver[k], k)));
+        }
+    }
+    while let Some(Reverse((_, _, v, k))) = heap.pop() {
+        if count < 2 {
+            break;
+        }
+        if !alive[k] || ver[k] != v {
+            continue;
+        }
         // Komşulardan uzun olanın türü.
-        let prev = k.checked_sub(1).map(|j| (span(j, &runs).0, runs[j].mode));
-        let next = runs
-            .get(k + 1)
-            .map(|_| (span(k + 1, &runs).0, runs[k + 1].mode));
-        let mode = match (prev, next) {
-            (Some(p), Some(n)) => {
-                if p.0 >= n.0 {
+        let p = prev[k].map(|j| (span(j, &runs, &next).0, runs[j].mode));
+        let q = next[k].map(|j| (span(j, &runs, &next).0, runs[j].mode));
+        let mode = match (p, q) {
+            (Some(p), Some(q)) => {
+                if p.0 >= q.0 {
                     p.1
                 } else {
-                    n.1
+                    q.1
                 }
             }
             (Some(p), None) => p.1,
-            (None, Some(n)) => n.1,
-            (None, None) => return runs,
+            (None, Some(q)) => q.1,
+            (None, None) => break,
         };
         runs[k].mode = mode;
-        // Aynı türden komşular birleşir.
-        let mut merged: Vec<Run> = Vec::with_capacity(runs.len());
-        for r in runs {
-            match merged.last_mut() {
-                Some(m) if m.mode == r.mode => m.peak = m.peak.max(r.peak),
-                _ => merged.push(r),
+        // Aynı türden komşular birleşir (soldaki kalır).
+        let mut cur = k;
+        if let Some(j) = prev[cur].filter(|&j| runs[j].mode == mode) {
+            runs[j].peak = runs[j].peak.max(runs[cur].peak);
+            next[j] = next[cur];
+            if let Some(x) = next[cur] {
+                prev[x] = Some(j);
+            }
+            alive[cur] = false;
+            count -= 1;
+            cur = j;
+        }
+        if let Some(j) = next[cur].filter(|&j| runs[j].mode == mode) {
+            runs[cur].peak = runs[cur].peak.max(runs[j].peak);
+            next[cur] = next[j];
+            if let Some(x) = next[j] {
+                prev[x] = Some(cur);
+            }
+            alive[j] = false;
+            count -= 1;
+        }
+        for x in [Some(cur), prev[cur], next[cur]].into_iter().flatten() {
+            ver[x] += 1;
+            if weak(x, &runs, &next) {
+                heap.push(Reverse((span(x, &runs, &next).0, runs[x].a, ver[x], x)));
             }
         }
-        runs = merged;
     }
+    runs.into_iter()
+        .zip(alive)
+        .filter_map(|(r, a)| a.then_some(r))
+        .collect()
 }

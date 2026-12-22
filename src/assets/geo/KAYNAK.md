@@ -11,6 +11,8 @@
   ("ili", "eyaleti" gibi ekler atıldı), `en` İngilizce ad, `cc` ISO alfa-2.
 - `tr-ilceler.geojson`: Türkiye ilçe sınırları, geoBoundaries TUR ADM2 (2021,
   OpenStreetMap / osm-boundaries.com kaynaklı; © OpenStreetMap katkıcıları,
-  ODbL). mapshaper ile %8'e sadeleştirildi, koordinatlar 0,001°'ye yuvarlandı;
-  `il` ilçenin iç noktasının düştüğü il (`tr-iller.geojson`), "X merkez"
-  adları "Merkez" yapıldı, İngilizce/ASCII kalan birkaç ad düzeltildi.
+  ODbL). mapshaper ile %8'e sadeleştirildi, koordinatlar 0,001°'ye yuvarlandı.
+  Adlar ve iller resmî ilçe listesine (turkey-neighbourhoods 4.0.3, MIT; 973
+  ilçe) göre düzeltildi: `il` önce ilçenin iç noktasının düştüğü il, liste
+  başka il diyorsa listedeki; "X merkez" adları "Merkez" (Denizli'de
+  Merkezefendi); Kütahya merkez olarak etiketli parçalardan Gediz ayrıldı.

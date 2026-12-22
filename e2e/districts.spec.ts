@@ -7,7 +7,7 @@ test("ilçeler: gezilenler sayılır, gidilmemişler yakından uzağa listelenir
   await app.keyboard.press("Enter");
   const dlg = app.locator(".modal", { hasText: "Gezilen ilçeler" });
   // Örnek kayıtlar İstanbul, Kocaeli, Ankara, Eskişehir ve Muğla'dan geçer.
-  await expect(dlg.locator(".chart-title")).toHaveText(/Gezilen ilçeler: \d+ \/ 972/);
+  await expect(dlg.locator(".chart-title")).toHaveText(/Gezilen ilçeler: \d+ \/ 973/);
   const n = Number((await dlg.locator(".chart-title").innerText()).match(/: (\d+)/)![1]);
   expect(n).toBeGreaterThan(10);
 

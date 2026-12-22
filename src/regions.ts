@@ -96,6 +96,9 @@ interface RegionIndex {
   /** ~1 km'lik hücrelerin sonucu (deniz dahil): aynı yerden geçen kayıtlar
    * ve hiçbir bölgeye düşmeyen noktalar yeniden denenmez. */
   memo: Map<number, Region | null>;
+  /** Önbellek hücresi ve seyreltme ölçeği (1/derece): iller ve eyaletler
+   * için ~1 km, şehir içinde birkaç yüz metrelik ilçeler için ~100 m. */
+  q: number;
 }
 const cellOf = (lon: number, lat: number) => (Math.floor(lat) + 90) * 360 + Math.floor(lon) + 180;
 
@@ -132,7 +135,7 @@ function regionsOf(fc: ProvinceFC): RegionIndex {
             if (!list) grid.set(c, [g]);
             else if (list[list.length - 1] !== g) list.push(g);
           }
-    r = { regions, grid, memo: new Map() };
+    r = { regions, grid, memo: new Map(), q: fc.features.some((f) => "ilce" in f.properties) ? 1000 : 100 };
     regionCache.set(fc, r);
   }
   return r;
@@ -167,7 +170,7 @@ function regionAt(lon: number, lat: number, ix: RegionIndex, hint?: Region | nul
   };
   const cands = ix.grid.get(cellOf(lon, lat));
   if (!cands) return null;
-  const m = Math.round(lat * 100) * 40_000 + Math.round(lon * 100);
+  const m = Math.round(lat * ix.q) * 400 * ix.q + Math.round(lon * ix.q);
   const known = ix.memo.get(m);
   if (known !== undefined) return known;
   // Ardışık noktalar çoğunlukla aynı bölgededir: önce bir öncekine bakılır.
@@ -197,7 +200,7 @@ function provinceDaysOf(s: FileSummary, fc: ProvinceFC): Map<string, Map<string,
       const t = times?.[j] ?? s.stats.startTime;
       const day = t != null ? fastDayKey(t, zone) : "";
       // Seyreltme: yakın nokta atlanır, ama gün değişince yeni gün kaydedilsin diye denenir.
-      if (last && day === lastDay && Math.abs(lon - last[0]) < 0.01 && Math.abs(lat - last[1]) < 0.008 && j < line.length - 1) return;
+      if (last && day === lastDay && Math.abs(lon - last[0]) < 1 / ix.q && Math.abs(lat - last[1]) < 0.8 / ix.q && j < line.length - 1) return;
       last = [lon, lat];
       const r = regionAt(lon, lat, ix, hint);
       if (!r) return;

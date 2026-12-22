@@ -7,7 +7,7 @@ import { dayKey, fmtDistance, fmtDuration, tzOf } from "./format";
 import type { Trip } from "./trips";
 
 /** Metin değerinde ters bölü, noktalı virgül, virgül ve satır sonu kaçırılır. */
-export const icsEscape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+export const icsEscape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 
 /** Satırlar 75 baytta katlanır (UTF-8 karakterleri bölünmeden). */
 export function foldLine(line: string): string {

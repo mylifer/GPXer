@@ -104,7 +104,7 @@ export function unwrapLines(lines: Line[], bbox: [number, number, number, number
 /** Ayrıntıdaki ize en yakın yer: iki nokta arasına izdüşümle; zaman ve konum
  * ara değerlenir. Boşluklar (kayıt kopukluğu) dikkate alınmaz. */
 export function nearestOnTrack(
-  d: { lat: number[]; lon: number[]; time: (number | null)[] },
+  d: { lat: number[]; lon: number[]; time: (number | null)[]; gapAfter?: number[] },
   lon: number,
   lat: number,
 ): { lon: number; lat: number; time: number | null; distM: number } | null {
@@ -113,8 +113,10 @@ export function nearestOnTrack(
   const kx = 111_320 * Math.cos((lat * Math.PI) / 180);
   const ky = 110_574;
   let best: { lon: number; lat: number; time: number | null; distM: number } | null = null;
+  // Kayıt boşluğunun iki ucu arası gidilmemiş yoldur: yalnızca uç noktalar.
+  const gaps = new Set(d.gapAfter ?? []);
   for (let i = 0; i < n; i++) {
-    const j = Math.min(i + 1, n - 1);
+    const j = gaps.has(i) ? i : Math.min(i + 1, n - 1);
     const ax = (d.lon[i] - lon) * kx;
     const ay = (d.lat[i] - lat) * ky;
     const dx = (d.lon[j] - d.lon[i]) * kx;
@@ -128,7 +130,7 @@ export function nearestOnTrack(
     best = {
       lon: d.lon[i] + (d.lon[j] - d.lon[i]) * f,
       lat: d.lat[i] + (d.lat[j] - d.lat[i]) * f,
-      time: ta != null && tb != null ? Math.round(ta + (tb - ta) * f) : ta,
+      time: ta != null && tb != null ? Math.round(ta + (tb - ta) * f) : f < 0.5 ? (ta ?? tb) : (tb ?? ta),
       distM: dist,
     };
   }

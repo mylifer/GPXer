@@ -2379,3 +2379,33 @@ fn legs_keep_runs_and_rides_whole() {
     let timeless: Vec<Point> = run.iter().map(|p| Point { time: None, ..*p }).collect();
     assert!(detect_legs(&[&timeless], Activity::Unknown).is_empty());
 }
+
+#[test]
+fn legs_stay_ordered_and_fast_on_odd_input() {
+    use crate::legs::detect_legs;
+    // Dosyada zamanı geriye giden parçalar: bölüm sonu başından önce olmaz.
+    let late: Vec<Point> = north_track(&[(600, 1.3)])
+        .into_iter()
+        .map(|p| Point {
+            time: p.time.map(|t| t + 10_000_000),
+            ..p
+        })
+        .collect();
+    let early = north_track(&[(600, 1.3)]);
+    for l in detect_legs(&[&late, &early], Activity::Unknown) {
+        assert!(l.end > l.start, "{l:?}");
+    }
+    // Her bölümün zayıf olduğu seyrek, iniş çıkışlı kayıt: birleştirme
+    // kare zamanlı olmasın (eskiden 200 bin noktada ~23 sn).
+    let mut y = 0.0;
+    let sparse: Vec<Point> = (0..60_000i64)
+        .map(|k| {
+            y += if (k / 2) % 2 == 0 { 100.0 } else { 900.0 };
+            pt(41.0 + y / 111_195.0, 29.0, k * 60)
+        })
+        .collect();
+    let t0 = std::time::Instant::now();
+    let legs = detect_legs(&[&sparse], Activity::Unknown);
+    assert!(!legs.is_empty());
+    assert!(t0.elapsed().as_secs_f64() < 5.0, "{:?}", t0.elapsed());
+}

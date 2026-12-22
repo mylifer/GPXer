@@ -50,6 +50,21 @@ describe("tekrarlanan yol geçişleri", () => {
     expect(pathLength(seg)).toBeCloseTo(2000, -1);
   });
 
+  it("kayıt boşluğunun iki yanına düşen parça da bulunur", () => {
+    const whole = rec("/h", along(-500, 2500), 5_000_000);
+    // 1000 m'de bölünmüş çizgi (tünel): ikinci yarı 5 dk sonra.
+    const k = whole.lines[0].findIndex((p) => p[0] >= pt(1000)[0]);
+    const t = whole.times[0];
+    const split = {
+      ...whole,
+      lines: [whole.lines[0].slice(0, k), whole.lines[0].slice(k)],
+      times: [t.slice(0, k), t.slice(k).map((x) => (x == null ? x : x + 300_000))],
+    } as FileSummary;
+    const res = segmentPasses([split], seg);
+    expect(res).toHaveLength(1);
+    expect(res[0].durationMs).toBeCloseTo(500_000, -3);
+  });
+
   it("zamansız ya da uzaktaki kayıtlar atlanır", () => {
     const far = rec("/f", along(-500, 2500, 5000), 0);
     const timeless = { ...rec("/g", along(-500, 2500), 0), times: [] };

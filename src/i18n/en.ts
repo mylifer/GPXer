@@ -206,6 +206,7 @@ export const EN: Record<string, string> = {
   "Kayıtlarda uçuş bulunamadı (300 km/sa üstü, 100 km'den uzun boşluk)":
     "No flights found in the recordings (gaps over 300 km/h and longer than 100 km)",
   "✈ Uçuşlar": "✈ Flights",
+  Uçuşlar: "Flights",
   "Seçili kayıtta nokta kaydedilmemiş aralıkları (uçuş, sinyal kaybı) kesik çizgiyle göster":
     "Show unrecorded intervals of the selected recording (flight, signal loss) as dashed lines",
   Boşluklar: "Gaps",
@@ -383,6 +384,8 @@ export const EN: Record<string, string> = {
   buradasınız: "you are here",
   "Gösterilen kayıtlara göre (tarih filtresi uygulanmaz). Uzaklık ilçe sınırına kuş uçuşu. İlçe sınırları geoBoundaries, © OpenStreetMap katkıcıları.": "Based on the listed recordings (date filter not applied). Distance is straight-line to the district border. District borders: geoBoundaries, © OpenStreetMap contributors.",
   "Notu sil": "Delete note",
+  not: "notes",
+  "Hesaplanıyor…": "Calculating…",
   "📍 Seçili kayda not ekle…": "📍 Add a note to the selected recording…",
   "Harita notu ekle": "Add map note",
   "Harita notunu düzenle": "Edit map note",
@@ -1188,7 +1191,6 @@ export const EN_T: [string, string][] = [
   ["Gezilen ilçeler: {0} / {1}", "Districts visited: {0} / {1}"],
   ["İlk {0} ilçe gösteriliyor; ötekiler için arayın.", "Showing the first {0} districts; search for the rest."],
   ["Not · {0}", "Note · {0}"],
-  ["{0} not", "{0} notes"],
   ["{0} kayıt takvim dosyasına aktarıldı.", "{0} recordings exported to a calendar file."],
   [
     "Seçilen {0} uzunluğundaki parçadan aynı yönde geçilen bütün kayıtlar. Süre, parçanın başına ve sonuna en yakın olunan anlar arasındadır (yoldaki duraklamalar dahil).",
@@ -1220,6 +1222,8 @@ export const EN_T: [string, string][] = [
   ["Yedekten {0} kayıt eklendi.", "{0} recordings added from the backup."],
   ["Kopya kayıtlar ({0})", "Duplicate recordings ({0})"],
   ["Altlık: {0}", "Basemap: {0}"],
+  ["{0}: aç", "{0}: turn on"],
+  ["{0}: kapat", "{0}: turn off"],
   ["Yakınlaştır: {0}", "Zoom: {0}"],
   ["Ad (ör. Ev, İş) · {0}, {1}", "Name (e.g. Home, Work) · {0}, {1}"],
   ["{0} kaydı birleştir", "Merge {0} recordings"],

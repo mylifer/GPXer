@@ -151,7 +151,16 @@ pub(crate) async fn merge_files(
         let metas: Vec<FileMeta> = paths.iter().map(|p| store.get(p)).collect();
         let first = metas.first().and_then(|m| m.activity);
         let inherit = FileMeta {
-            pins: metas.iter().flat_map(|m| m.pins.clone()).collect(),
+            pins: {
+                // Bölünüp yeniden birleştirilen kayıtta aynı not iki kez olmasın.
+                let mut a: Vec<crate::meta::Pin> = Vec::new();
+                for x in metas.iter().flat_map(|m| m.pins.iter()) {
+                    if !a.contains(x) {
+                        a.push(x.clone());
+                    }
+                }
+                a
+            },
             tags: metas.iter().flat_map(|m| m.tags.clone()).collect(),
             note: String::new(),
             activity: first.filter(|_| metas.iter().all(|m| m.activity == first)),

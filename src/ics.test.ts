@@ -38,6 +38,7 @@ describe("ics", () => {
 
   it("kaçış, katlama, zaman", () => {
     expect(icsEscape("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
+    expect(icsEscape("a\rb\r\nc")).toBe("a\\nb\\nc");
     const long = "DESCRIPTION:" + "ğ".repeat(60);
     const folded = foldLine(long);
     expect(folded.replace(/\r\n /g, "")).toBe(long);

@@ -49,6 +49,14 @@ describe("etiket kuralları", () => {
     expect([...add]).toEqual([["işe gidiş", ["/a.gpx", "/c.gpx"]]]);
   });
 
+  it("etiket büyük/küçük harf ayırmadan karşılaştırılır; tanınmayan saat dilimi çökertmez", () => {
+    const r = { ...newRule("İşe gidiş"), from: "ev" };
+    const add = tagsToAdd([r], [monday], places, () => ["işe gidiş"]);
+    expect(add.size).toBe(0);
+    const odd = { ...monday, timeZone: "Bogus/Zone" } as FileSummary;
+    expect(() => ruleMatches({ ...newRule("x"), days: [1, 2, 3, 4, 5, 6, 7] }, odd, places)).not.toThrow();
+  });
+
   it("bozuk kayıtlı kurallar ayıklanır", () => {
     const ok = sanitizeRules([{ id: "x", tag: "t", days: [1, 9, "a"], minKm: -3, activity: "boat" }, { tag: 3 }, null]);
     expect(ok).toHaveLength(1);

@@ -20,6 +20,11 @@ pub struct FileMeta {
     /// dosya adları.
     pub attachments: Vec<String>,
     /// Kayıttaki bir noktaya bağlı harita notları ("burada mola verdik").
+    /// Boşken yazılmaz: eşitlemenin özetleri (ve eski sürümlerin yazdığı
+    /// taban özetleri) notsuz kayıtlarda değişmesin; yoksa yükseltmeden
+    /// sonraki ilk eşitlemede her kayıt "yerelde değişmiş" sayılıp öteki
+    /// cihazdaki düzenlemelerin üzerine yazılırdı.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pins: Vec<Pin>,
 }
 
@@ -334,6 +339,27 @@ mod tests {
         let again = MetaStore::open(&root);
         assert_eq!(again.get("b").tags, vec!["iş"]);
         assert_eq!(again.get("a").tags, vec!["İş"]);
+    }
+
+    #[test]
+    fn empty_pins_keep_the_old_serialization() {
+        // Eşitleme özetleri notsuz kayıtlarda eski sürümlerinkiyle aynı kalmalı.
+        let m = FileMeta {
+            tags: vec!["iş".into()],
+            ..Default::default()
+        };
+        let json = serde_json::to_string(&m).unwrap();
+        assert!(!json.contains("pins"), "{json}");
+        let back: FileMeta = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, m);
+        let with = FileMeta {
+            pins: vec![Pin {
+                text: "mola".into(),
+                ..Default::default()
+            }],
+            ..m
+        };
+        assert!(serde_json::to_string(&with).unwrap().contains("pins"));
     }
 
     #[test]
