@@ -1,6 +1,6 @@
 [package]
 name = "gpxer"
-version = "0.9.44"
+version = "0.9.45"
 description = "GPX görüntüleyici"
 edition = "2021"
 
