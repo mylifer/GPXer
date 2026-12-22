@@ -7,7 +7,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { FileEntry } from "../types";
 import { tzOf } from "../format";
 import { STYLE, addOverlayLayers, type BaseLayer } from "../map/style";
-import { boundsOf, type DateWindow } from "../map/geojson";
+import { boundsOf, nearLon, type DateWindow } from "../map/geojson";
 import type { MapRefs, MapViewProps } from "../map/context";
 import { installInteractions } from "../map/interactions";
 import { useAreaSelect, useBaseLayerSwitch, useDetailLayers, useBookmarkMarkers, useCustomLayers, useEditPoint, useExplorerLayer, usePlanLayer, useRegionLayers, useRoutePins, useTerrain, useTrackLayers } from "../map/useMapLayers";
@@ -136,8 +136,10 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
     fitPoints(pts) {
       const map = mapRef.current;
       if (!map || pts.length === 0) return;
+      // Sıralı noktalar: ±180°'yi geçen aralık dünyayı kaplamasın.
+      let prev = pts[0][0];
       const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
-      for (const p of pts) b.extend(p);
+      for (const [lon, lat] of pts) b.extend([(prev = nearLon(lon, prev)), lat]);
       map.fitBounds(b, { padding: padding(80), maxZoom: 17, duration: 600 });
     },
     centerOn(pt, minZoom = 13) {

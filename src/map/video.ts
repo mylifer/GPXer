@@ -2,6 +2,7 @@ import * as maplibregl from "maplibre-gl";
 import type { Detail } from "../api";
 import { fmtDistance, fmtTimestamp } from "../format";
 import { EMPTY } from "./geojson";
+import { nearLon } from "../geo";
 import { setData } from "./context";
 import { maskCanvas, type Zone } from "../privacy";
 
@@ -57,7 +58,12 @@ export async function recordTrip(map: maplibregl.Map, d: Detail, o: VideoOptions
     clock.push(clock[k - 1] + Math.min(Math.max(0, dt), cap));
   }
   const total = clock[clock.length - 1] || 1;
-  const coords = idx.map((i) => [d.lon[i], d.lat[i]] as [number, number]);
+  // ±180°'yi geçen iz dünyanın öbür ucundan dolanmasın: boylamlar sürekli.
+  let prev = d.lon[0];
+  const coords = idx.map((i) => {
+    prev = nearLon(d.lon[i], prev);
+    return [prev, d.lat[i]] as [number, number];
+  });
 
   const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
   map.fitBounds(bounds, { padding: o.padding, duration: 0, maxZoom: 15 });
