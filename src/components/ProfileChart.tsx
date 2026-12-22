@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { darkRuns } from "../sun";
 import { usePrefersDark } from "../hooks/usePrefersDark";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
@@ -75,6 +76,9 @@ export function ProfileChart({ detail, color, metrics, xAxis, tz, hoverIdx, rang
     }
 
     const axisColor = cssVar("--text-muted");
+    // Gün batımından doğumuna kadarki kısımlar gölgeli (güneş konumundan).
+    const night = darkRuns(detail);
+    const nightFill = dark ? "rgba(140,160,255,0.10)" : "rgba(40,50,110,0.09)";
     const gridColor = cssVar("--grid");
     const rows: HTMLDivElement[] = [];
     const created: uPlot[] = [];
@@ -140,6 +144,20 @@ export function ProfileChart({ detail, color, metrics, xAxis, tz, hoverIdx, rang
           points: { size: 7, fill: stroke },
         },
         hooks: {
+          drawClear: [
+            (u) => {
+              if (!night.length) return;
+              const ctx = u.ctx;
+              ctx.save();
+              ctx.fillStyle = nightFill;
+              for (const [a, b] of night) {
+                const x0 = u.valToPos(x[a], "x", true);
+                const x1 = u.valToPos(x[b], "x", true);
+                ctx.fillRect(x0, u.bbox.top, Math.max(1, x1 - x0), u.bbox.height);
+              }
+              ctx.restore();
+            },
+          ],
           setCursor: [
             (u) => {
               if (syncing.current) return;

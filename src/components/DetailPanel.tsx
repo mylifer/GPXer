@@ -23,6 +23,7 @@ import { nightsOf, type Night } from "../nights";
 import { recordRoads, venuesAt, type Venue, type Detail, type FileMeta, type FileSummary, type NamedPlace, type RewriteKind, type RoadSeg, type Stats, type Stop } from "../api";
 import { namedPlaceAt } from "../places";
 import { MODE_META, isMixed, legRange } from "../legs";
+import { darkStats, sunTimes } from "../sun";
 import type { Leg, Mode } from "../api";
 import { venueIcon } from "../venues";
 import { METRICS, PALETTE, placeLabel, type FileEntry } from "../types";
@@ -280,6 +281,31 @@ function LegList({ legs, tz, detail, onRange }: { legs: Leg[]; tz: string | unde
         </ul>
       )}
     </div>
+  );
+}
+
+/** Başlangıç yerinde gün doğumu ve batımı; kaydın karanlıkta geçen kısmı. */
+function SunStats({ detail, start, at, tz }: { detail: Detail; start: number; at: [number, number]; tz: string | undefined }) {
+  const dark = useMemo(() => darkStats(detail), [detail]);
+  const sun = useMemo(() => sunTimes(start, at[1], at[0]), [start, at]);
+  const hm = (t: number | null) => (t == null ? "—" : fmtTime(t, tz).slice(0, 5));
+  return (
+    <>
+      <div className="stat" title="Kaydın başladığı yerde ve gün">
+        <span>Gün doğumu / batımı</span>
+        <strong>
+          ☀ {hm(sun.rise)} · 🌙 {hm(sun.set)}
+        </strong>
+      </div>
+      {dark.m > 0 && (
+        <div className="stat" title="Gün batımından doğumuna kadar gidilen (grafikte gölgeli)">
+          <span>Karanlıkta</span>
+          <strong>
+            {fmtDistance(dark.m)} · {fmtDuration(dark.ms)}
+          </strong>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -781,6 +807,7 @@ export function DetailPanel(p: Props) {
           {nights.length > 0 && <NightList nights={nights} tz={tz} onFocusPoint={p.onFocusPoint} />}
           <RouteList path={s.path} detail={d} onRange={p.onRange} onFocusPoint={p.onFocusPoint} />
           {s.stats.startTime != null && <WeatherList path={s.path} detail={d} tz={tz} />}
+          {d && s.stats.startTime != null && s.start && <SunStats detail={d} start={s.stats.startTime} at={s.start} tz={tz} />}
           {s.activity === "car" && st.distanceM > 0 && (() => {
             const u = fuelFor(st.distanceM, p.fuel);
             return (
