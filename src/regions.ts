@@ -5,6 +5,7 @@ import { fastDayKey, tzOf } from "./format";
 import provincesUrl from "./assets/geo/tr-iller.geojson?url";
 import countriesUrl from "./assets/geo/ulkeler.geojson?url";
 import worldUrl from "./assets/geo/bolgeler.geojson?url";
+import districtsUrl from "./assets/geo/tr-ilceler.geojson?url";
 import { lang } from "./i18n";
 
 /** Bir bölge (il, eyalet…) ve sınır kutusu: nokta testinden önce hızlı eleme. */
@@ -47,6 +48,25 @@ export function loadWorldRegions(): Promise<ProvinceFC> {
     features: [...tr.features, ...world.features],
   }));
   return worldP;
+}
+
+/** Türkiye ilçeleri; `name` "İlçe, İl" (ilçe adları iller arasında
+ * tekrarlandığından, ör. "Merkez"), `ilce` ve `il` ayrıca. */
+export type DistrictFC = FeatureCollection<MultiPolygon, { name: string; ilce: string; il: string }>;
+let districtsP: Promise<DistrictFC> | null = null;
+export function loadDistricts(): Promise<DistrictFC> {
+  districtsP ??= fetch(districtsUrl)
+    .then((r) => r.json() as Promise<FeatureCollection<MultiPolygon, { name: string; il: string }>>)
+    .then((fc) => ({
+      type: "FeatureCollection",
+      features: fc.features.map((f) => ({ ...f, properties: { name: `${f.properties.name}, ${f.properties.il}`, ilce: f.properties.name, il: f.properties.il } })),
+    }));
+  return districtsP;
+}
+
+export type RegionSet = "tr" | "world" | "district";
+export function regionSet(set: RegionSet): Promise<ProvinceFC> {
+  return set === "district" ? loadDistricts() : set === "world" ? loadWorldRegions() : loadProvinces();
 }
 
 /** Bölgenin ülkesi (Türkiye illerinde `cc` yazılı değil). */

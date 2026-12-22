@@ -56,6 +56,7 @@ export function paletteCommands(x: PaletteContext): Command[] {
   add("İşlem", "settings", "Ayarlar", () => x.setDialog("settings"), `${MOD}+,`, "yakıt hedef katman gizlilik yedek");
   add("İşlem", "day", "Gün akışı", () => x.setDialog("day"), undefined, "zaman çizelgesi timeline");
   add("İşlem", "goto", "Tarihe git (neredeydim?)", x.openGoTo, "G");
+  add("İşlem", "districts", "İlçeler (gidilmemişler yakından uzağa)…", () => x.setDialog("districts"), undefined, "ilçe gezilen gidilmemiş keşfet yakın");
   add("İşlem", "mileage", "Kilometre defteri…", () => x.setDialog("mileage"), undefined, "iş yolculuk km masraf yakıt vergi");
   add("İşlem", "tagRules", "Etiket kuralları…", () => x.setDialog("tagRules"), undefined, "otomatik etiket kural işe gidiş");
   add("İşlem", "trash", "Çöp kutusu…", () => x.setDialog("trash"), undefined, "silinen geri getir geri al eşitleme sil");

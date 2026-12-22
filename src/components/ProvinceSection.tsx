@@ -18,7 +18,7 @@ function Chips({ visits }: { visits: ProvinceVisit[] }) {
 }
 
 /** Özet'te gezilen Türkiye illeri ve öteki ülkelerin bölgeleri: ilk giriş tarihi sırasıyla. */
-export function ProvinceSection({ files, from, to }: { files: FileEntry[]; from: string; to: string }) {
+export function ProvinceSection({ files, from, to, onDistricts }: { files: FileEntry[]; from: string; to: string; onDistricts?(): void }) {
   const r = useRegions(files, from, to, true);
   if (!r) return null;
   const v = r.provinceVisits;
@@ -36,6 +36,11 @@ export function ProvinceSection({ files, from, to }: { files: FileEntry[]; from:
           </div>
           <Chips visits={v} />
         </>
+      )}
+      {onDistricts && (
+        <button className="btn small" onClick={onDistricts}>
+          İlçeler: gezilenler ve en yakın gidilmemişler…
+        </button>
       )}
       {r.abroad.length > 0 && (
         <>

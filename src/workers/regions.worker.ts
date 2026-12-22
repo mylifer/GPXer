@@ -4,11 +4,11 @@
  * binlerce kayıtta bile takılmaz. */
 import type { FileSummary } from "../api";
 import { setTzMode, type TzMode } from "../format";
-import { loadProvinces, loadWorldRegions, visitedProvinces } from "../regions";
+import { regionSet, visitedProvinces, type RegionSet } from "../regions";
 
 export type RegionsRequest =
   | { type: "put"; items: FileSummary[] }
-  | { type: "compute"; id: number; paths: string[]; world: boolean; from: string; to: string; tzMode: TzMode };
+  | { type: "compute"; id: number; paths: string[]; set: RegionSet; from: string; to: string; tzMode: TzMode };
 
 const files = new Map<string, FileSummary>();
 
@@ -20,7 +20,7 @@ self.onmessage = async (e: MessageEvent<RegionsRequest>) => {
   }
   try {
     setTzMode(m.tzMode);
-    const fc = await (m.world ? loadWorldRegions() : loadProvinces());
+    const fc = await regionSet(m.set);
     const list = m.paths.map((p) => files.get(p)).filter((s): s is FileSummary => s != null);
     self.postMessage({ id: m.id, visits: visitedProvinces(list, fc, m.from, m.to) });
   } catch (err) {

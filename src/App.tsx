@@ -61,6 +61,7 @@ import { ModernMapToolbar } from "./ui/ModernMapToolbar";
 import { MapSearch } from "./components/MapSearch";
 import { StreetsDialog } from "./components/StreetsDialog";
 import { HereDialog } from "./components/HereDialog";
+import { DistrictsDialog } from "./components/DistrictsDialog";
 import { MapLegends } from "./components/MapLegends";
 import { OnThisDayCard } from "./components/OnThisDay";
 import { Toasts } from "./components/Toasts";
@@ -535,6 +536,7 @@ export default function App() {
     merge: openMerge,
     trash: () => setDialog("trash"),
     tag_rules: () => setDialog("tagRules"),
+    districts: () => setDialog("districts"),
     help: () => setDialog("help"),
   });
 
@@ -1061,6 +1063,7 @@ export default function App() {
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
       {dialog === "summary" && (
         <SummaryPanel
+          onDistricts={() => setDialog("districts")}
           notes={journal.days}
           files={shown}
           meta={meta}
@@ -1341,6 +1344,19 @@ export default function App() {
             selectAndZoom(p);
           }}
           onClose={() => setSegQuery(null)}
+        />
+      )}
+      {dialog === "districts" && (
+        <DistrictsDialog
+          files={shown}
+          places={places}
+          center={() => mapRef.current?.center() ?? null}
+          onShow={(d) => {
+            setDialog(null);
+            const [x0, y0, x1, y1] = d.bbox;
+            mapRef.current?.showPlace({ lat: (y0 + y1) / 2, lon: (x0 + x1) / 2, bbox: d.bbox, zoom: 10, label: `${d.ilce}, ${d.il}` });
+          }}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "tagRules" && (

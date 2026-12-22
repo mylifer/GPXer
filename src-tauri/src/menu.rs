@@ -46,6 +46,8 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
     let summary = MenuItemBuilder::with_id("summary", l("Özet…", "Summary…"))
         .accelerator("CmdOrCtrl+I")
         .build(app)?;
+    let districts =
+        MenuItemBuilder::with_id("districts", l("İlçeler…", "Districts…")).build(app)?;
     let heatmap = MenuItemBuilder::with_id("toggle_heatmap", l("Isı Haritası", "Heatmap"))
         .accelerator("CmdOrCtrl+Shift+H")
         .build(app)?;
@@ -126,6 +128,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
         .item(&heatmap)
         .separator()
         .item(&summary)
+        .item(&districts)
         .item(&palette)
         .build()?;
 

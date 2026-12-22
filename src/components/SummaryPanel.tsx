@@ -74,6 +74,8 @@ function niceMax(v: number): number {
 }
 
 interface Props {
+  /** İlçeler penceresini açar. */
+  onDistricts?(): void;
   files: FileEntry[];
   /** Kenar çubuğundaki tarih filtresi ("" = sınırsız). */
   from: string;
@@ -102,7 +104,7 @@ interface Props {
   coverageFill?: CoverageFill;
 }
 
-export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes, onRoute, onActivity, onClose, places, onFlight, tzMode, onSaveImage, fuel, goals, meta, onPerson, photos, coverageFill }: Props) {
+export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes, onRoute, onActivity, onClose, places, onFlight, tzMode, onSaveImage, fuel, goals, meta, onPerson, photos, coverageFill, onDistricts }: Props) {
   const [period, setPeriod] = useState<Period>("month");
   const [measure, setMeasure] = useState<Measure>("distance");
   const [hover, setHover] = useState<number | null>(null);
@@ -630,7 +632,7 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
           </div>
         )}
 
-        <ProvinceSection files={files} from={from} to={to} />
+        <ProvinceSection files={files} from={from} to={to} onDistricts={onDistricts} />
 
         {meta && onPerson && (
           <PeopleSection

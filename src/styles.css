@@ -3095,3 +3095,43 @@ table.coverage th {
 .pin-note:hover {
   transform: scale(1.15);
 }
+
+/* İlçeler */
+.districts-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0 6px;
+}
+.districts-bar label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.districts-bar input {
+  flex: 1;
+  min-width: 160px;
+}
+.district-list {
+  margin: 0;
+  padding: 0 0 0 2.4em;
+  max-height: 50vh;
+  overflow: auto;
+}
+.district-list li {
+  border-bottom: 1px solid var(--border);
+}
+.district-list button.link {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 2px;
+  text-align: left;
+}
+.district-dist {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

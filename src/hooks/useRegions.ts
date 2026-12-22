@@ -86,7 +86,7 @@ export function useRegions(files: FileEntry[], from: string, to: string, on: boo
     let live = true;
     visitedRegions(
       files.map((f) => f.summary),
-      useWorld,
+      useWorld ? "world" : "tr",
       from,
       to,
     )

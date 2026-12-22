@@ -2,7 +2,7 @@
  * workers/regions.worker.ts). İşçi kullanılamazsa aynı hesap burada yapılır. */
 import type { FileSummary } from "./api";
 import { getTzMode } from "./format";
-import { loadProvinces, loadWorldRegions, visitedProvinces, type ProvinceVisit } from "./regions";
+import { regionSet, visitedProvinces, type ProvinceVisit, type RegionSet } from "./regions";
 import type { RegionsRequest } from "./workers/regions.worker";
 
 let worker: Worker | null | undefined;
@@ -38,14 +38,16 @@ function getWorker(): Worker | null {
 const slim = (s: FileSummary) =>
   ({ path: s.path, lines: s.lines, times: s.times, timeZone: s.timeZone, stats: { startTime: s.stats.startTime } }) as FileSummary;
 
-async function local(files: FileSummary[], world: boolean, from: string, to: string) {
-  return visitedProvinces(files, await (world ? loadWorldRegions() : loadProvinces()), from, to);
+async function local(files: FileSummary[], set: RegionSet, from: string, to: string) {
+  return visitedProvinces(files, await regionSet(set), from, to);
 }
 
 /** Gösterilen kayıtlarda geçilen il ve bölgeler (adlar Türkçe; anahtar `ülke|ad`). */
-export function visitedRegions(files: FileSummary[], world: boolean, from: string, to: string): Promise<ProvinceVisit[]> {
+/** `set`: "tr" Türkiye illeri, "world" illerle birlikte öteki ülkelerin
+ * bölgeleri, "district" Türkiye ilçeleri. */
+export function visitedRegions(files: FileSummary[], set: RegionSet, from: string, to: string): Promise<ProvinceVisit[]> {
   const w = getWorker();
-  if (!w) return local(files, world, from, to);
+  if (!w) return local(files, set, from, to);
   const items = files.filter((s) => sent.get(s.path) !== s);
   if (items.length) {
     for (const s of items) sent.set(s.path, s);
@@ -54,6 +56,6 @@ export function visitedRegions(files: FileSummary[], world: boolean, from: strin
   const id = ++seq;
   return new Promise<ProvinceVisit[]>((ok, fail) => {
     waiting.set(id, { ok, fail });
-    w.postMessage({ type: "compute", id, paths: files.map((s) => s.path), world, from, to, tzMode: getTzMode() } satisfies RegionsRequest);
-  }).catch(() => local(files, world, from, to));
+    w.postMessage({ type: "compute", id, paths: files.map((s) => s.path), set, from, to, tzMode: getTzMode() } satisfies RegionsRequest);
+  }).catch(() => local(files, set, from, to));
 }
