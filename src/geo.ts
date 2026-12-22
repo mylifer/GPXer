@@ -100,3 +100,37 @@ export function unwrapLines(lines: Line[], bbox: [number, number, number, number
   unwrapCache.set(lines, res);
   return res;
 }
+
+/** Ayrıntıdaki ize en yakın yer: iki nokta arasına izdüşümle; zaman ve konum
+ * ara değerlenir. Boşluklar (kayıt kopukluğu) dikkate alınmaz. */
+export function nearestOnTrack(
+  d: { lat: number[]; lon: number[]; time: (number | null)[] },
+  lon: number,
+  lat: number,
+): { lon: number; lat: number; time: number | null; distM: number } | null {
+  const n = d.lat.length;
+  if (n === 0) return null;
+  const kx = 111_320 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110_574;
+  let best: { lon: number; lat: number; time: number | null; distM: number } | null = null;
+  for (let i = 0; i < n; i++) {
+    const j = Math.min(i + 1, n - 1);
+    const ax = (d.lon[i] - lon) * kx;
+    const ay = (d.lat[i] - lat) * ky;
+    const dx = (d.lon[j] - d.lon[i]) * kx;
+    const dy = (d.lat[j] - d.lat[i]) * ky;
+    const len2 = dx * dx + dy * dy;
+    const f = len2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    const dist = Math.hypot(ax + f * dx, ay + f * dy);
+    if (best && dist >= best.distM) continue;
+    const ta = d.time[i];
+    const tb = d.time[j];
+    best = {
+      lon: d.lon[i] + (d.lon[j] - d.lon[i]) * f,
+      lat: d.lat[i] + (d.lat[j] - d.lat[i]) * f,
+      time: ta != null && tb != null ? Math.round(ta + (tb - ta) * f) : ta,
+      distM: dist,
+    };
+  }
+  return best;
+}

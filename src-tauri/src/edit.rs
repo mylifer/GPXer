@@ -33,12 +33,26 @@ fn store_new(
         }
     };
     let path = p.to_string_lossy().into_owned();
+    // Harita notlarından yalnızca yeni kaydın zaman aralığına düşenler geçer.
+    let (lo, hi) = gpx
+        .tracks
+        .iter()
+        .chain(&gpx.routes)
+        .flat_map(|t| t.segments.iter().flatten())
+        .filter_map(|q| q.time)
+        .fold((i64::MAX, i64::MIN), |(a, b), t| (a.min(t), b.max(t)));
     let meta = FileMeta {
         tags: inherit.tags.clone(),
         note: String::new(),
         activity: inherit.activity,
         people: inherit.people.clone(),
         attachments: inherit.attachments.clone(),
+        pins: inherit
+            .pins
+            .iter()
+            .filter(|n| n.time.is_none_or(|t| lo <= t && t <= hi))
+            .cloned()
+            .collect(),
     };
     if meta != FileMeta::default() {
         if let Err(e) = app.state::<MetaStore>().set(&path, meta) {
@@ -137,6 +151,7 @@ pub(crate) async fn merge_files(
         let metas: Vec<FileMeta> = paths.iter().map(|p| store.get(p)).collect();
         let first = metas.first().and_then(|m| m.activity);
         let inherit = FileMeta {
+            pins: metas.iter().flat_map(|m| m.pins.clone()).collect(),
             tags: metas.iter().flat_map(|m| m.tags.clone()).collect(),
             note: String::new(),
             activity: first.filter(|_| metas.iter().all(|m| m.activity == first)),

@@ -13,6 +13,7 @@ import { installInteractions } from "../map/interactions";
 import { useAreaSelect, useBaseLayerSwitch, useDetailLayers, useBookmarkMarkers, useCustomLayers, useEditPoint, useExplorerLayer, usePlanLayer, useRegionLayers, useRoutePins, useTerrain, useTrackLayers } from "../map/useMapLayers";
 import { usePhotoMarkers } from "../map/usePhotoMarkers";
 import { MapContextMenu } from "../map/MapContextMenu";
+import { usePinMarkers } from "../map/usePinMarkers";
 import { recordTrip, type VideoOptions } from "../map/video";
 import { installTileCache, transformRequest, visibleTileUrls } from "../map/offline";
 import { maskCanvas } from "../privacy";
@@ -244,6 +245,7 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
   useDetailLayers(refs, { detail, trackColorBy, legs: selSummary?.legs, dark, range, hoverIdx, followCursor, cursors, win, zone });
   useBaseLayerSwitch(refs, baseLayer, vectorState);
   usePhotoMarkers(refs, photos);
+  usePinMarkers(refs, props.pins);
   useRegionLayers(refs, props.regions);
   useTerrain(refs, props.terrain);
   useCustomLayers(refs, props.customLayers);
@@ -272,6 +274,7 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
         onRoutePoint={(w, p) => live.current.onRoutePoint(w, p)}
         onBookmarkHere={(p) => live.current.onBookmarkHere(p)}
         onVisitsHere={(p, m) => live.current.onVisitsHere(p, m)}
+        onPinHere={props.onPinHere ? (p, m) => live.current.onPinHere?.(p, m) : undefined}
       />
     </>
   );

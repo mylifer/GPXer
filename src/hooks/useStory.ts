@@ -1,5 +1,5 @@
 import { useCallback, type RefObject } from "react";
-import { loadDetail, photoThumb, pickSavePath, writeBase64File, writeTextFile, type Detail, type FileSummary, type NamedPlace } from "../api";
+import { loadDetail, photoThumb, pickSavePath, writeBase64File, writeTextFile, type Detail, type FileSummary, type NamedPlace, type Pin } from "../api";
 import type { MapHandle } from "../components/MapView";
 import { nightsOf } from "../nights";
 import { inZone, type Zone } from "../privacy";
@@ -18,9 +18,12 @@ export function useStory({
   zones,
   mapRef,
   notes,
+  pinsOf,
   say,
   fail,
 }: {
+  /** Kaydın harita notları. */
+  pinsOf(path: string): Pin[];
   /** Günlük notları (gezi hikâyesinde gün gün). */
   notes: Record<string, string>;
   selectedEntry: FileEntry | null | undefined;
@@ -50,7 +53,9 @@ export function useStory({
             }),
           )
         ).filter((x): x is StoryPhoto => !!x);
-        const html = storyHtml({ s, detail: d, mapPng: mapPng ?? null, nights: nightsOf(s, places), photos, notes });
+        // Gizlilik bölgesindeki notlar paylaşılan sayfaya girmez.
+        const pins = entries.flatMap((e) => pinsOf(e.summary.path)).filter((p) => !inZone([p.lon, p.lat], zones));
+        const html = storyHtml({ s, detail: d, mapPng: mapPng ?? null, nights: nightsOf(s, places), photos, notes, pins });
         const stem = (s.name || s.fileName).replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_");
         const path = await pickSavePath(`${stem}.html`, [{ name: "HTML", extensions: ["html"] }]);
         if (!path) return;
@@ -60,7 +65,7 @@ export function useStory({
         fail(`Gezi hikâyesi oluşturulamadı: ${e}`);
       }
     },
-    [mapRef, placedPhotos, places, zones, notes, say, fail],
+    [mapRef, placedPhotos, places, zones, notes, pinsOf, say, fail],
   );
   const makeStory = useCallback(() => {
     if (selectedEntry) void write([selectedEntry], selectedEntry.summary, detail);

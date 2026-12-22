@@ -1,4 +1,4 @@
-import type { Detail, FileSummary } from "./api";
+import type { Detail, FileSummary, Pin } from "./api";
 import { lang, t } from "./i18n";
 import { dayBuckets } from "./days";
 import {
@@ -31,6 +31,8 @@ export interface StoryInput {
   photos: StoryPhoto[];
   /** Günlük notları (gün → metin). */
   notes?: Record<string, string>;
+  /** Kayda bağlı harita notları. */
+  pins?: Pin[];
 }
 
 const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -66,7 +68,7 @@ function profileSvg(d: Detail): string {
 }
 
 /** Kaydın paylaşılabilir tek sayfalık hikâyesi (dışa bağımlılığı olmayan HTML). */
-export function storyHtml({ s, detail, mapPng, nights, photos, notes = {} }: StoryInput): string {
+export function storyHtml({ s, detail, mapPng, nights, photos, notes = {}, pins = [] }: StoryInput): string {
   const tz = tzOf(s);
   const st = s.stats;
   const title = s.name || s.fileName;
@@ -92,6 +94,10 @@ export function storyHtml({ s, detail, mapPng, nights, photos, notes = {} }: Sto
     .join("");
   // Tek günlük kayıtta not başlığın altında.
   const singleNote = days.length === 1 && notes[days[0].day] ? `<p class="note">📝 ${esc(notes[days[0].day])}</p>` : "";
+  const pinHtml = [...pins]
+    .sort((a, b) => (a.time ?? 0) - (b.time ?? 0))
+    .map((p) => `<li>📍 ${p.time != null ? `<span class="when">${esc(`${fmtDate(p.time, tz)} ${fmtTime(p.time, tz).slice(0, 5)}`)}</span> ` : ""}${esc(p.text)}</li>`)
+    .join("");
   const photoHtml = photos
     .map(
       (p) =>
@@ -118,6 +124,8 @@ table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:
 td{padding:8px 10px;border-bottom:1px solid var(--border)}tr:last-child td{border-bottom:0}
 .profile{width:100%;height:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px}
 .profile text{fill:var(--muted);font-size:12px}
+.pins{list-style:none;padding:0;margin:0;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.pins li{padding:8px 12px;border-bottom:1px solid var(--border)}.pins li:last-child{border-bottom:0}.pins .when{color:var(--muted)}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 figure{margin:0;background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden}
 figure img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}figcaption{padding:6px 10px;color:var(--muted);font-size:.85rem}
@@ -134,6 +142,7 @@ ${detail ? (() => {
     const svg = profileSvg(detail);
     return svg ? `<h2>${t("Yükseklik")}</h2>${svg}` : "";
   })() : ""}
+${pins.length ? `<h2>${t("Notlar")}</h2><ul class="pins">${pinHtml}</ul>` : ""}
 ${photos.length ? `<h2>${t("Fotoğraflar")}</h2><div class="photos">${photoHtml}</div>` : ""}
 <footer>${t("GPXer ile oluşturuldu")}${days.length ? ` · ${esc(dayRangeTr(days[0].day, days[days.length - 1].day))}` : ""}</footer>
 </main></body></html>`;

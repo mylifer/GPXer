@@ -84,6 +84,11 @@ export interface MapViewProps {
   onBookmark(b: import("../api").Bookmark): void;
   /** Sağ tık menüsünden “Buraya yer imi koy”. */
   onBookmarkHere(lonLat: [number, number]): void;
+  /** Seçili kaydın harita notları ve not ekleme (kayıt seçili değilse yok). */
+  pins?: import("../api").Pin[];
+  /** `pxM`: haritanın bir pikseli kaç metre. */
+  onPinHere?(lonLat: [number, number], pxM: number): void;
+  onPinClick?(index: number): void;
   /** "Burada ne zaman bulundum?" penceresi. */
   onVisitsHere(lonLat: [number, number], pxM: number): void;
   /** Kullanıcının eklediği harita katmanları. */

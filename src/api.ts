@@ -107,6 +107,15 @@ export interface Stop {
   durationMs: number;
 }
 
+/** Kayda bağlı harita notu. */
+export interface Pin {
+  lat: number;
+  lon: number;
+  /** Noktanın zamanı (Unix ms); zamansız kayıtta null. */
+  time: number | null;
+  text: string;
+}
+
 export interface FileMeta {
   tags: string[];
   note: string;
@@ -115,6 +124,8 @@ export interface FileMeta {
   people?: string[];
   /** İliştirilen belgeler (ekler klasöründeki adlar: "<zaman>-<ad>"). */
   attachments?: string[];
+  /** Kayıttaki noktalara bağlı harita notları. */
+  pins?: Pin[];
 }
 
 export interface Detail {

@@ -16,8 +16,10 @@ import {
   timeZoneAt,
   type LoadResult,
   type RewriteKind,
+  type Pin,
   exportOpenArchive,
 } from "./api";
+import { nearestOnTrack } from "./geo";
 import type { MapHandle } from "./components/MapView";
 import { Sidebar as ClassicSidebar } from "./components/Sidebar";
 import { UpdateNotice } from "./components/UpdateNotice";
@@ -63,7 +65,7 @@ import { MapLegends } from "./components/MapLegends";
 import { OnThisDayCard } from "./components/OnThisDay";
 import { Toasts } from "./components/Toasts";
 import type { Route } from "./routes";
-import { fmtDistance, fmtElevation, fmtNumber, isoOf, isoToTr, tzOf } from "./format";
+import { fmtDateTime, fmtDistance, fmtElevation, fmtNumber, isoOf, isoToTr, tzOf } from "./format";
 import { photoDay, photoTrips, tripGpx } from "./photos";
 import { createIdxStore } from "./lib/idxStore";
 import type { Dialog } from "./hooks/dialog";
@@ -134,6 +136,8 @@ export default function App() {
   const [rewriting, setRewriting] = useState<{ path: string; kind: RewriteKind } | null>(null);
   const [areaMode, setAreaMode] = useState(false);
   const [compare, setCompare] = useState<[string, string] | null>(null);
+  /** Düzenlenen harita notu (index null: yeni). */
+  const [pinEdit, setPinEdit] = useState<{ path: string; index: number | null; pin: Pin } | null>(null);
   /** Geçişleri listelenen parça. */
   const [segQuery, setSegQuery] = useState<{ seg: [number, number][]; path: string } | null>(null);
   const [routeModal, setRouteModal] = useState<Route | null>(null);
@@ -459,7 +463,8 @@ export default function App() {
     }
   }, [allPhotos, prefs.photoOffsetH, addResults, say, fail]);
   // ---------- Gezi hikâyesi, görüntü kaydetme ----------
-  const { makeStory, makeTripStory, saveImage } = useStory({ selectedEntry, detail, placedPhotos, places, zones, mapRef, notes: journal.days, say, fail });
+  const pinsOf = useCallback((p: string) => meta[p]?.pins ?? [], [meta]);
+  const { makeStory, makeTripStory, saveImage } = useStory({ selectedEntry, detail, placedPhotos, places, zones, mapRef, notes: journal.days, pinsOf, say, fail });
   // ---------- Yedek ve geri yükleme ----------
   const { pwAsk, setPwAsk, backup, restore } = useBackup({ addResults, refreshMeta, setPlacesState, setDialog, say, fail });
   // ---------- Cihazlar arası eşitleme ----------
@@ -796,6 +801,25 @@ export default function App() {
             bookmarks={prefs.bookmarksLayer ? bookmarks.marks : null}
             onBookmark={(b) => setEditMark({ mark: b, isNew: false })}
             onVisitsHere={(p, pxM) => setHere({ at: p, pxM })}
+            pins={selected ? meta[selected]?.pins : undefined}
+            onPinClick={(i) => {
+              const pin = selected ? meta[selected]?.pins?.[i] : undefined;
+              if (selected && pin) setPinEdit({ path: selected, index: i, pin });
+            }}
+            onPinHere={
+              selectedEntry
+                ? ([lon, lat], pxM) => {
+                    // Not izin en yakın yerine bağlanır; zamanı iki nokta arasından.
+                    const at = detail ? nearestOnTrack(detail, lon, lat) : null;
+                    // Yakınlık ekrana göre: iz çizgisinin birkaç piksel yanı.
+                    if (!at || at.distM > Math.max(100, 25 * pxM)) {
+                      say("Notu eklemek için seçili kaydın izinin üzerine sağ tıklayın.");
+                      return;
+                    }
+                    setPinEdit({ path: selectedEntry.summary.path, index: null, pin: { lat: at.lat, lon: at.lon, time: at.time, text: "" } });
+                  }
+                : undefined
+            }
             onBookmarkHere={([lon, lat]) =>
               setEditMark({ mark: { id: `y${Date.now().toString(36)}`, name: "", note: "", lat, lon, wish: false, created: Date.now() }, isNew: true })
             }
@@ -1253,6 +1277,22 @@ export default function App() {
           summaryOf={summaryOf}
           onGo={goTo}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {pinEdit && (
+        <PromptModal
+          title={pinEdit.index == null ? "Harita notu ekle" : "Harita notunu düzenle"}
+          label={pinEdit.pin.time != null ? `Not · ${fmtDateTime(pinEdit.pin.time, selectedEntry ? tzOf(selectedEntry.summary) : undefined)}` : "Not"}
+          initial={pinEdit.pin.text}
+          okLabel="Kaydet"
+          onOk={(text) => {
+            const { path, index, pin } = pinEdit;
+            const cur = meta[path]?.pins ?? [];
+            const pins = index == null ? [...cur, { ...pin, text }] : cur.map((p, i) => (i === index ? { ...p, text } : p));
+            setPinEdit(null);
+            void updateMeta(path, { ...(meta[path] ?? { tags: [], note: "", activity: null }), pins });
+          }}
+          onClose={() => setPinEdit(null)}
         />
       )}
       {namePrompt && (

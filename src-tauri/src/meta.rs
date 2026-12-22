@@ -19,6 +19,19 @@ pub struct FileMeta {
     /// İliştirilen belgeler (bilet, fatura, ses kaydı…): ekler klasöründeki
     /// dosya adları.
     pub attachments: Vec<String>,
+    /// Kayıttaki bir noktaya bağlı harita notları ("burada mola verdik").
+    pub pins: Vec<Pin>,
+}
+
+/// Kayda bağlı harita notu.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Pin {
+    pub lat: f64,
+    pub lon: f64,
+    /// Noktanın zamanı (Unix ms); zamansız kayıtta yok.
+    pub time: Option<i64>,
+    pub text: String,
 }
 
 impl FileMeta {
@@ -28,6 +41,7 @@ impl FileMeta {
             && self.activity.is_none()
             && self.people.is_empty()
             && self.attachments.is_empty()
+            && self.pins.is_empty()
     }
 }
 
@@ -128,6 +142,11 @@ impl MetaStore {
             for a in add.attachments {
                 if !m.attachments.contains(&a) {
                     m.attachments.push(a);
+                }
+            }
+            for n in add.pins {
+                if !m.pins.contains(&n) {
+                    m.pins.push(n);
                 }
             }
             if m.note.trim().is_empty() {
@@ -343,6 +362,12 @@ mod tests {
                         activity: Some(Activity::Walk),
                         people: vec!["Ayşe".into()],
                         attachments: vec!["1-bilet.pdf".into()],
+                        pins: vec![Pin {
+                            lat: 41.0,
+                            lon: 29.0,
+                            time: Some(1),
+                            text: "mola".into(),
+                        }],
                     },
                 ),
                 (
@@ -361,6 +386,11 @@ mod tests {
         assert_eq!(a.activity, Some(Activity::Walk));
         assert_eq!(a.people, vec!["Ayşe"]);
         assert_eq!(a.attachments, vec!["1-bilet.pdf"]);
+        assert_eq!(a.pins.len(), 1);
+        assert_eq!(a.pins[0].text, "mola");
+        // Aynı yedek yeniden birleştirilince not çoğalmaz.
+        m.merge_many(vec![("a".into(), a.clone())]).unwrap();
+        assert_eq!(m.get("a").pins.len(), 1);
         assert_eq!(MetaStore::open(&root).get("b").note, "yeni");
     }
 }

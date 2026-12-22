@@ -36,7 +36,10 @@ export function MapContextMenu({
   onRoutePoint,
   onBookmarkHere,
   onVisitsHere,
+  onPinHere,
 }: {
+  /** Seçili kayda harita notu (kayıt seçili değilse yok). */
+  onPinHere?(lonLat: [number, number], pxM: number): void;
   map: maplibregl.Map | null;
   onInfo(msg: string): void;
   /** Güzergâh aramasının başlangıç (A) ya da varış (B) noktası. */
@@ -137,6 +140,17 @@ export function MapContextMenu({
       >
         📌 Buraya yer imi koy…
       </button>
+      {onPinHere && (
+        <button
+          role="menuitem"
+          onClick={() => {
+            setSpot(null);
+            onPinHere([spot.lon, spot.lat], (156_543.03 * Math.cos((spot.lat * Math.PI) / 180)) / 2 ** (map?.getZoom() ?? 14));
+          }}
+        >
+          📍 Seçili kayda not ekle…
+        </button>
+      )}
       <button
         role="menuitem"
         onClick={() => {

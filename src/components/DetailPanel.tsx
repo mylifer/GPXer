@@ -24,7 +24,7 @@ import { recordRoads, venuesAt, type Venue, type Detail, type FileMeta, type Fil
 import { namedPlaceAt } from "../places";
 import { MODE_META, isMixed, legRange } from "../legs";
 import { darkStats, sunTimes } from "../sun";
-import type { Leg, Mode } from "../api";
+import type { Leg, Mode, Pin } from "../api";
 import { venueIcon } from "../venues";
 import { METRICS, PALETTE, placeLabel, type FileEntry } from "../types";
 import { MetaEditor } from "./MetaEditor";
@@ -278,6 +278,45 @@ function LegList({ legs, tz, detail, onRange }: { legs: Leg[]; tz: string | unde
               </li>
             );
           })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Kayda bağlı harita notları: zamanla sıralı; düzenlenir, silinir. */
+function PinList({
+  pins,
+  tz,
+  onFocusPoint,
+  onChange,
+}: {
+  pins: Pin[];
+  tz: string | undefined;
+  onFocusPoint(lonLat: [number, number]): void;
+  onChange(pins: Pin[]): void;
+}) {
+  const [open, setOpen] = useState(true);
+  const order = pins.map((pin, i) => ({ pin, i })).sort((a, b) => (a.pin.time ?? 0) - (b.pin.time ?? 0));
+  return (
+    <div className="stop-list pin-list">
+      <button className="stat stat-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} title="Haritaya eklenen notlar (haritada sağ tıklayarak eklenir)">
+        <span>Notlar {open ? "▾" : "▸"}</span>
+        <strong>{fmtNumber(pins.length)} not</strong>
+      </button>
+      {open && (
+        <ul>
+          {order.map(({ pin, i }) => (
+            <li key={`${i}-${pin.lat}-${pin.lon}`}>
+              <button className="link" onClick={() => onFocusPoint([pin.lon, pin.lat])} title="Haritada göster">
+                <span className="stop-time">📍 {pin.time != null ? fmtTime(pin.time, tz).slice(0, 5) : ""}</span>
+                <strong className="stop-name" data-no-i18n>
+                  {pin.text}
+                </strong>
+              </button>
+              <IconBtn icon={<IconX size={14} />} glyph="×" label="Notu sil" onClick={() => onChange(pins.filter((_, k) => k !== i))} />
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -804,6 +843,14 @@ export function DetailPanel(p: Props) {
             />
           )}
           {isMixed(s.legs) && <LegList legs={s.legs} tz={tz} detail={d} onRange={p.onRange} />}
+          {(p.meta.pins?.length ?? 0) > 0 && (
+            <PinList
+              pins={p.meta.pins!}
+              tz={tz}
+              onFocusPoint={p.onFocusPoint}
+              onChange={(pins) => p.onMeta({ ...p.meta, pins })}
+            />
+          )}
           {nights.length > 0 && <NightList nights={nights} tz={tz} onFocusPoint={p.onFocusPoint} />}
           <RouteList path={s.path} detail={d} onRange={p.onRange} onFocusPoint={p.onFocusPoint} />
           {s.stats.startTime != null && <WeatherList path={s.path} detail={d} tz={tz} />}
