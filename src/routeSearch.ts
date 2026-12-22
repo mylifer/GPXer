@@ -1,5 +1,6 @@
 import type { FileSummary } from "./api";
 import { metersBetween } from "./geo";
+import { segDist } from "./here";
 
 export interface Leg {
   path: string;
@@ -26,8 +27,7 @@ export function legsBetween(
     let prev: [number, number] | null = null;
     s.lines.forEach((line, li) => {
       const times = s.times[li];
-      line.forEach((p, i) => {
-        const t = times?.[i];
+      const visit = (p: [number, number], t: number | null | undefined) => {
         if (prev) distSinceLeave += metersBetween(prev, p);
         prev = p;
         if (t == null) return;
@@ -38,6 +38,20 @@ export function legsBetween(
           out.push({ path: s.path, leave, arrive: t, distanceM: distSinceLeave });
           leave = null;
         }
+      };
+      line.forEach((p, i) => {
+        // İz sadeleştirilmiştir: düz yolda A ya da B iki nokta arasında kalabilir.
+        // Uçları uzakta olan ama yakından geçen bölüme en yakın nokta eklenir.
+        const q = line[i - 1];
+        const t0 = times?.[i - 1];
+        const t1 = times?.[i];
+        if (q && t0 != null && t1 != null)
+          [a, b]
+            .map((c) => segDist(c[0], c[1], q, p))
+            .filter((x) => x.d <= radiusM && x.f > 0 && x.f < 1)
+            .sort((x, y) => x.f - y.f)
+            .forEach(({ f }) => visit([q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f], t0 + (t1 - t0) * f));
+        visit(p, t1);
       });
     });
   }

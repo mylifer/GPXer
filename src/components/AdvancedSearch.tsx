@@ -1,8 +1,28 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { fmtNumber } from "../format";
 import { resetFilters, type Filters, type SavedSearch } from "../prefs";
 import { ACTIVITIES } from "../types";
 import { Modal } from "./Modal";
+
+const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
+
+/** Kilometre kutusu: yazılan metin saklanır ("2," yazılırken 2'ye dönmesin). */
+function KmInput({ value, onChange, label }: { value: number; onChange(v: number): void; label: string }) {
+  const [text, setText] = useState(value ? String(value).replace(".", ",") : "");
+  // Dışarıdan değişince (sıfırlama) metin yenilenir.
+  useEffect(() => setText((t) => (num(t) === value ? t : value ? String(value).replace(".", ",") : "")), [value]);
+  return (
+    <input
+      inputMode="decimal"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(num(e.target.value));
+      }}
+      aria-label={label}
+    />
+  );
+}
 
 /** Bütün arama ölçütleri bir arada; aramayı adlandırıp saklama. */
 export function AdvancedSearch({
@@ -28,7 +48,6 @@ export function AdvancedSearch({
   const [f, setF] = useState<Filters>(filters);
   const [name, setName] = useState("");
   const set = (patch: Partial<Filters>) => setF((x) => ({ ...x, ...patch }));
-  const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
   // Sayım binlerce kayıtta yavaş olabilir: yazma ertelenmiş değere göre sayılır.
   const deferred = useDeferredValue(f);
   const n = useMemo(() => count(deferred), [count, deferred]);
@@ -103,11 +122,11 @@ export function AdvancedSearch({
         <div className="adv-row">
           <label className="field">
             <span>En az (km)</span>
-            <input inputMode="decimal" value={f.minKm || ""} onChange={(e) => set({ minKm: num(e.target.value) })} aria-label="En az km" />
+            <KmInput value={f.minKm} onChange={(minKm) => set({ minKm })} label="En az km" />
           </label>
           <label className="field">
             <span>En çok (km)</span>
-            <input inputMode="decimal" value={f.maxKm || ""} onChange={(e) => set({ maxKm: num(e.target.value) })} aria-label="En çok km" />
+            <KmInput value={f.maxKm} onChange={(maxKm) => set({ maxKm })} label="En çok km" />
           </label>
           <label className="check">
             <input type="checkbox" checked={f.overlap} onChange={(e) => set({ overlap: e.target.checked })} />

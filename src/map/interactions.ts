@@ -1,5 +1,6 @@
 /** Haritadaki fare etkileşimleri: tıklama (seçim, duraklamaya ad verme,
  * üst üste binen izlerden seçim) ve üzerine gelince açılan bilgi kutuları. */
+import { t } from "../i18n";
 import * as maplibregl from "maplibre-gl";
 import { streetLine } from "./streetAt";
 import { namedPlaceAt } from "../places";
@@ -79,10 +80,10 @@ export function installInteractions(map: maplibregl.Map, r: MapRefs) {
     }
     const wp = map.queryRenderedFeatures(hitBox(e.point, 4), { layers: ["waypoints"] })[0];
     if (wp) {
-      const name = String(wp.properties?.name || "Nokta");
+      const name = String(wp.properties?.name || t("Nokta"));
       new maplibregl.Popup({ closeButton: false })
         .setLngLat((wp.geometry as GeoJSON.Point).coordinates as [number, number])
-        .setHTML(`<strong>${escapeHtml(name)}</strong>`)
+        .setHTML(`<strong data-no-i18n>${escapeHtml(name)}</strong>`)
         .addTo(map);
       return;
     }

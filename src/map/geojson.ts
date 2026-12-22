@@ -214,11 +214,13 @@ export function stopsGeoJSON(entry: FileEntry | undefined, win: DateWindow | nul
 }
 
 /** Tüm kayıtların duraklamaları ~150 m'lik hücrelerde toplanır. */
-export function hotspotsGeoJSON(files: FileEntry[], places: NamedPlace[]): GeoJSON.FeatureCollection {
+export function hotspotsGeoJSON(files: FileEntry[], win: DateWindow | null, places: NamedPlace[]): GeoJSON.FeatureCollection {
   const cells = new Map<string, { lon: number; lat: number; n: number; dur: number; files: Set<string> }>();
   const size = 0.0015;
   for (const f of files) {
+    const zone = tzOf(f.summary);
     for (const st of f.summary.stops) {
+      if (win && !dayIn(fastDayKey(st.start, zone), win.from, win.to)) continue;
       const key = `${Math.round(st.lon / size)}:${Math.round(st.lat / size)}`;
       const c = cells.get(key) ?? { lon: 0, lat: 0, n: 0, dur: 0, files: new Set<string>() };
       c.lon += st.lon;

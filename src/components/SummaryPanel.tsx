@@ -97,6 +97,9 @@ interface Props {
   goals: Goals;
   /** Yıl kartını kaydet (kaydetme penceresi açılır). */
   onSaveImage(name: string, base64: string): void;
+  onError(message: string): void;
+  /** Filtresiz bütün kayıtlar (yıllık hedefler için). */
+  allFiles: FileEntry[];
   /** Kayıt bilgileri (birlikte olunan kişiler için). */
   meta?: Record<string, FileMeta>;
   onPerson?(name: string): void;
@@ -105,7 +108,7 @@ interface Props {
   coverageFill?: CoverageFill;
 }
 
-export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes, onRoute, onActivity, onClose, places, onFlight, tzMode, onSaveImage, fuel, goals, meta, onPerson, photos, coverageFill, onDistricts }: Props) {
+export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes, onRoute, onActivity, onClose, places, onFlight, tzMode, onSaveImage, onError, allFiles, fuel, goals, meta, onPerson, photos, coverageFill, onDistricts }: Props) {
   const [period, setPeriod] = useState<Period>("month");
   const [measure, setMeasure] = useState<Measure>("distance");
   const [hover, setHover] = useState<number | null>(null);
@@ -341,7 +344,7 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
             </div>
           )}
         </div>
-        <GoalsSection files={files} goals={goals} from={from} to={to} />
+        <GoalsSection files={allFiles} goals={goals} from={from} to={to} />
         <p className="muted small-note">
           Kenar çubuğundaki filtreye uyan {fmtNumber(files.length)} kayıt.
           {totals.partial > 0 &&
@@ -641,8 +644,12 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
             meta={meta}
             onPerson={onPerson}
             onAlbum={async (name, progress) => {
-              const pdf = await buildPersonAlbumPdf(files, name, notes ?? {}, meta, photos ?? [], zones, progress);
-              onSaveImage(`GPXer-${name}-albumu.pdf`, pdf);
+              try {
+                const pdf = await buildPersonAlbumPdf(files, name, notes ?? {}, meta, photos ?? [], zones, progress);
+                onSaveImage(`GPXer-${name}-albumu.pdf`, pdf);
+              } catch (e) {
+                onError(`Albüm hazırlanamadı: ${e}`);
+              }
             }}
           />
         )}
@@ -712,7 +719,7 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
           ))}
         </ul>
 
-        <YearCardSection files={files} from={from} onSave={onSaveImage} zones={zones} notes={notes} meta={meta} photos={photos} />
+        <YearCardSection files={files} from={from} onSave={onSaveImage} onError={onError} zones={zones} notes={notes} meta={meta} photos={photos} />
       </div>
     </Modal>
   );

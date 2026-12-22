@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileSummary, NamedPlace } from "./api";
-import { placeStats } from "./summary";
+import { placeStats, timeAtPlaces } from "./summary";
 import type { FileEntry } from "./types";
 
 const H = 3_600_000;
@@ -33,5 +33,16 @@ describe("placeStats", () => {
     const ist = r.cities.find((c) => c.name === "İstanbul")!;
     expect(ist.days).toBe(2);
     expect(ist.visits).toBe(2);
+  });
+
+  it("aynı yolculuğun kopyaları ziyareti ve süreyi ikiye katlamaz", () => {
+    const t = Date.UTC(2023, 4, 1, 8);
+    const home: NamedPlace = { id: "ev", name: "Ev", lat: 41, lon: 29, radiusM: 200 };
+    const s = (start: number) =>
+      ({ summary: { timeZone: "UTC", stats: { startTime: t }, hours: [], visits: [], stops: [{ lat: 41, lon: 29, start, durationMs: H }] } }) as unknown as FileEntry;
+    expect(placeStats([s(t), s(t + 60_000)], [home], "", "").named[0]).toMatchObject({ visits: 1, ms: H + 60_000 });
+    expect(timeAtPlaces([s(t), s(t)], [home], "", "").totals.get("ev")).toBe(H);
+    // Girdi (özet) değişmemiş olmalı.
+    expect(placeStats([s(t), s(t + 5 * H)], [home], "", "").named[0]).toMatchObject({ visits: 2, ms: 2 * H });
   });
 });

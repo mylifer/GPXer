@@ -48,6 +48,12 @@ export function useKeyboard({
   setPlaying: Dispatch<SetStateAction<boolean>>;
 }) {
   useEffect(() => {
+    // Açık menüde Esc yalnızca menüyü kapatır. Menü kendi işleyicisinde
+    // kapanabildiğinden açıklığı olaydan önce (yakalama evresinde) bakılır.
+    let menuOpen = false;
+    const before = (e: KeyboardEvent) => {
+      menuOpen = e.key === "Escape" && !!document.querySelector('[role="menu"], .mantine-Popover-dropdown');
+    };
     const onKey = (e: KeyboardEvent) => {
       // Durumda izlenmeyen pencereler (yer imi, parola, "Burada ne zaman") de sayılır.
       if (dialog || routeModal || modalOpen || e.defaultPrevented || document.querySelector(".modal-backdrop, .palette")) return;
@@ -55,7 +61,7 @@ export function useKeyboard({
       const el = e.target as HTMLElement;
       const tag = el.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || el.isContentEditable) return;
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !menuOpen) {
         if (areaMode) setAreaMode(false);
         else if (compare) setCompare(null);
         else if (range) setRange(null);
@@ -86,7 +92,11 @@ export function useKeyboard({
         }
       }
     };
+    window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [rows, selected, range, multi, detail, dialog, routeModal, modalOpen, areaMode, compare, pick]);
 }

@@ -31,3 +31,11 @@ describe("drivingHabits", () => {
     expect(Math.round(h.speedByHour[23]!)).toBe(90);
   });
 });
+
+it("aynı saatteki ayrı etkinlikler toplanır", () => {
+  const h = Date.UTC(2024, 4, 1, 8);
+  const rec = (path: string, a: number, b: number, m: number) =>
+    ({ path, timeZone: "UTC", hours: [[h, m, b - a]], stats: { startTime: a, endTime: b }, stops: [], gaps: [] }) as unknown as FileSummary;
+  const M = 60_000;
+  expect(drivingHabits([rec("r", h + 5 * M, h + 30 * M, 8_000), rec("k", h + 35 * M, h + 55 * M, 3_000)], "", "").totalM).toBe(11_000);
+});

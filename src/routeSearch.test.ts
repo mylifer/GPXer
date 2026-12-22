@@ -21,4 +21,14 @@ describe("legsBetween", () => {
     expect(Math.round(g.distanceM / 1000)).toBe(42);
     expect(legsBetween([there, back, loop], B, A, 1000).map((l) => l.path).sort()).toEqual(["donus", "tur"]);
   });
+
+  it("sadeleştirilmiş düz yolda A ve B iki nokta arasında kalsa da bulur", () => {
+    // Yalnızca uçları kalmış 60 dakikalık düz yol; A dörtte birinde, B dörtte üçünde.
+    const s = { path: "d", lines: [[[29, 41], [30, 41]]], times: [[0, 60 * M]] } as unknown as FileSummary;
+    const [leg, ...rest] = legsBetween([s], [29.25, 41], [29.75, 41], 500);
+    expect(rest).toEqual([]);
+    expect([Math.round(leg.leave / M), Math.round(leg.arrive / M)]).toEqual([15, 45]);
+    expect(Math.round(leg.distanceM / 1000)).toBe(42);
+    expect(legsBetween([s], [29.75, 41], [29.25, 41], 500)).toEqual([]);
+  });
 });

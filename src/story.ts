@@ -83,7 +83,12 @@ export function storyHtml({ s, detail, mapPng, nights, photos, notes = {}, pins 
     [t("Tırmanış"), fmtElevation(st.elevationGainM)],
     [t("En yüksek"), fmtElevation(st.maxEleM)],
   ];
-  const nightOn = (day: string) => nights.find((n) => dayKey(n.start, tz) === day);
+  // Gece yarısından sonra varılan yer, başladığı takvim günü değil önceki günün gecesidir.
+  const nightDay = (start: number) => {
+    const d = dayKey(start - 3 * 3_600_000, tz);
+    return days.length && d < days[0].day ? days[0].day : d;
+  };
+  const nightOn = (day: string) => nights.find((n) => nightDay(n.start) === day);
   const dayRows = days
     .map((d, i) => {
       const n = nightOn(d.day);

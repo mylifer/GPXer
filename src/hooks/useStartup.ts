@@ -7,6 +7,7 @@ import {
   getSettings,
   libraryFiles,
   readPhotos,
+  startupProblems,
   takePendingPaths,
   type FileMeta,
   type NamedPlace,
@@ -87,6 +88,9 @@ export function useStartup({
       const s = await getSettings().catch(() => null);
       if (done) return;
       if (s) setSettingsState(s);
+      startupProblems()
+        .then((list) => Array.isArray(list) && list.forEach((m) => fail(m)))
+        .catch(() => {});
       getMeta()
         .then(setMetaState)
         .catch(() => {});

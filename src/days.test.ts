@@ -144,4 +144,11 @@ describe("dedupedDays", () => {
     // Aynı bisiklet turunun kopyası yine bir kez.
     expect(dedupedTotals([bike, run, rec(h + 5 * 60_000, h + 25 * 60_000, 5_000)], "", "").distanceM).toBe(9_000);
   });
+
+  it("tarihsiz kayıt genel toplamda sayılır, dönem toplamına girmez", async () => {
+    const { dedupedTotals } = await import("./days");
+    const route = { path: "/r", stats: { startTime: null, distanceM: 7_000, movingMs: 0, elevationGainM: 50 } } as unknown as import("./api").FileSummary;
+    expect(dedupedTotals([route], "", "")).toEqual({ distanceM: 7_000, movingMs: 0, gainM: 50, days: 0 });
+    expect(dedupedTotals([route], "2024-01-01", "2024-12-31").distanceM).toBe(0);
+  });
 });

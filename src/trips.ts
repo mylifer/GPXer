@@ -124,6 +124,7 @@ export function detectTrips(list: FileSummary[]): Trip[] {
       trips.push({ key: `trip:${start}`, label: tripName(cur, homeFor(cur[0])), paths: cur.map((s) => s.path), start, end });
     }
     cur = [];
+    curEnd = -Infinity;
   };
   for (const s of dated) {
     const away = farthest(s, homeFor(s)).d >= AWAY_M;

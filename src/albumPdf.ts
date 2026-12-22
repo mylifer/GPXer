@@ -3,7 +3,7 @@ import { photoThumb } from "./api";
 import { albumData, albumMonths, drawAlbumPage, monthsOf, PAGE_H, PAGE_W, type AlbumMonth } from "./album";
 import { dedupedTotals } from "./days";
 import { fmtDistance, fmtNumber, isoOf, isoToTr } from "./format";
-import { t } from "./i18n";
+import { lang, t } from "./i18n";
 import type { PlacedPhoto } from "./photos";
 import { base64Bytes, bytesBase64, jpegPdf, type JpegPage } from "./pdf";
 import { maskLines, type Zone } from "./privacy";
@@ -116,7 +116,7 @@ export async function buildPersonAlbumPdf(
   const days = monthsOf(mine);
   const first = sums.map((s) => s.stats.startTime).filter((x): x is number => x != null);
   const last = sums.map((s) => s.stats.endTime ?? s.stats.startTime).filter((x): x is number => x != null);
-  const title = t(`${person} ile yolculuklar`);
+  const title = lang === "en" ? `Trips with ${person}` : `${person} ile yolculuklar`;
   const cover = (ctx: CanvasRenderingContext2D) => {
     coverBackground(ctx);
     const M = 90;

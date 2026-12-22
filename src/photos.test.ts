@@ -84,4 +84,17 @@ describe("photoTrips", () => {
     expect(gpx).toContain("<trkpt");
     expect(gpx).toContain("Deneme &#38; iz");
   });
+
+  it("mola sırasında çekilen fotoğraf duraklama yerine konur", () => {
+    // Düz yolda sadeleştirme molayı sildi: yalnızca iki uç nokta kaldı.
+    const s = summary("/k/mola.gpx", {
+      timeZone: "UTC",
+      lines: [[[29, 41], [29.2, 41]]],
+      times: [[START, START + 20 * 60_000]],
+      stops: [{ lat: 41, lon: 29.05, start: START + 5 * 60_000, durationMs: 10 * 60_000 }],
+      stats: { startTime: START, endTime: START + 20 * 60_000 },
+    });
+    const { placed } = placePhotos([photo({ time: START + 14 * 60_000 })], [s], 0);
+    expect(placed[0].lon).toBeCloseTo(29.05, 5);
+  });
 });

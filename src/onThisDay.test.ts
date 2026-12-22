@@ -35,4 +35,10 @@ describe("on this day", () => {
     expect(memoryText(m[0])).toBe("Bodrum → Marmaris · 160,0 km");
     expect(onThisDay([a, b, c, d], "2025-07-12")).toEqual([]);
   });
+
+  it("kopyaların mesafesi bir kez sayılır", () => {
+    const m = onThisDay([a, { ...a, summary: { ...a.summary, path: "kopya" } }], "2025-07-10");
+    expect(m[0].entries.length).toBe(2);
+    expect(m[0].distanceM).toBe(160_000);
+  });
 });

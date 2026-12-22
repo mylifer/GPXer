@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { FileSummary, NamedPlace } from "../api";
-import { dayTimeline } from "../dayTimeline";
-import { LOCALE, fmtDistance, fmtDuration, fmtTime, isoOf, isoToTr, trToIso, tzOf } from "../format";
+import { dayTimeline, dayZone } from "../dayTimeline";
+import { LOCALE, fmtDistance, fmtDuration, fmtTime, isoOf, isoToTr, trToIso } from "../format";
 import { Modal } from "./Modal";
 import { t } from "../i18n";
 
@@ -43,7 +43,7 @@ export function DayDialog({
     setText(isoToTr(d));
   };
   const items = useMemo(() => dayTimeline(files, day, places), [files, day, places]);
-  const tz = tzOf(files[0]);
+  const tz = dayZone(files, day);
   const prevData = [...daysWithData].reverse().find((d) => d < day);
   const nextData = daysWithData.find((d) => d > day);
   const total = items.reduce((a, x) => a + (x.kind === "move" ? x.distanceM : 0), 0);

@@ -183,12 +183,12 @@ function regionAt(lon: number, lat: number, ix: RegionIndex, hint?: Region | nul
 /** Kaydın geçtiği bölgeler: her bölgede bulunulan günler (yerel gün → o
  * gündeki ilk an); anahtar `ülke|ad`. Noktalar ~1 km seyreltilerek denenir
  * (sınırdaki birkaç yüz metre ihmal edilir). Zamansız kayıtta gün anahtarı boştur. */
-const dayCache = new WeakMap<FileSummary, { fc: ProvinceFC; v: Map<string, Map<string, number | null>> }>();
+const dayCache = new WeakMap<FileSummary, { fc: ProvinceFC; tz: string | undefined; v: Map<string, Map<string, number | null>> }>();
 function provinceDaysOf(s: FileSummary, fc: ProvinceFC): Map<string, Map<string, number | null>> {
   const hit = dayCache.get(s);
-  if (hit && hit.fc === fc) return hit.v;
-  const ix = regionsOf(fc);
   const zone = tzOf(s);
+  if (hit && hit.fc === fc && hit.tz === zone) return hit.v;
+  const ix = regionsOf(fc);
   const out = new Map<string, Map<string, number | null>>();
   let hint: Region | null = null;
   s.lines.forEach((line, i) => {
@@ -214,7 +214,7 @@ function provinceDaysOf(s: FileSummary, fc: ProvinceFC): Map<string, Map<string,
       if (prev === undefined || (t != null && (prev == null || t < prev))) days.set(day, t ?? null);
     });
   });
-  dayCache.set(s, { fc, v: out });
+  dayCache.set(s, { fc, tz: zone, v: out });
   return out;
 }
 

@@ -15,16 +15,14 @@ interface Props {
 /** Aynı yolculuğun kopyaları: hangilerinin tutulacağı seçilir, diğerleri
  * kütüphaneden kaldırılır (çöp kutusuna; geri alınabilir). */
 export function DuplicatesDialog({ groups, files, onOpen, onRemove, onClose }: Props) {
-  const [keep, setKeep] = useState(() => new Set(groups.flatMap((g) => g.keep)));
+  // Önerilenler tutulur; yalnızca elle değiştirilenler saklanır. Pencere
+  // açıkken gelen yeni gruplar da böylece önerileriyle başlar.
+  const [chosen, setChosen] = useState<Map<string, boolean>>(() => new Map());
+  const keep = new Set(groups.flatMap((g) => g.paths.filter((p) => chosen.get(p) ?? g.keep.includes(p))));
   const all = groups.flatMap((g) => g.paths).filter((p) => files.has(p));
   const drop = all.filter((p) => !keep.has(p));
   const toggle = (p: string) =>
-    setKeep((k) => {
-      const n = new Set(k);
-      if (n.has(p)) n.delete(p);
-      else n.add(p);
-      return n;
-    });
+    setChosen((c) => new Map(c).set(p, !keep.has(p)));
 
   return (
     <Modal title="Kopya kayıtlar" onClose={onClose} wide>

@@ -30,14 +30,15 @@ export function weatherPoints(d: Detail): { lat: number; lon: number; t: number 
   return out;
 }
 
-const cache = new Map<string, WeatherSample[]>();
-export async function weatherFor(key: string, d: Detail): Promise<WeatherSample[]> {
-  const hit = cache.get(key);
+/** Ayrıntı nesnesine göre: kayıt düzenlenince (yeni ayrıntı) yeniden sorulur. */
+const cache = new WeakMap<Detail, WeatherSample[]>();
+export async function weatherFor(d: Detail): Promise<WeatherSample[]> {
+  const hit = cache.get(d);
   if (hit) return hit;
   const pts = weatherPoints(d);
   if (!pts.length) throw new Error("Kayıtta zaman bilgisi yok");
   const w = await invoke<WeatherSample[]>("weather_at", { points: pts });
-  cache.set(key, w);
+  cache.set(d, w);
   return w;
 }
 

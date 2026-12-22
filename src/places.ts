@@ -35,3 +35,22 @@ export function namedPlaceAt(lon: number, lat: number, list: readonly NamedPlace
 export function newPlaceId(): string {
   return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
+
+/** Pencerede yapılan düzenlemeleri güncel listeye uygular: pencere açıkken
+ * başka yoldan (eşitleme, geri yükleme) gelen değişiklikler korunur.
+ * `opened`: pencere açıldığındaki liste. */
+export function mergeEdits<T extends { id: string }>(opened: T[], edited: T[], current: T[]): T[] {
+  const was = new Map(opened.map((x) => [x.id, JSON.stringify(x)]));
+  const now = new Map(edited.map((x) => [x.id, x]));
+  const have = new Set(current.map((x) => x.id));
+  const changed = (x: T) => was.get(x.id) !== JSON.stringify(x);
+  return [
+    ...current
+      .filter((x) => now.has(x.id) || !was.has(x.id))
+      .map((x) => {
+        const e = now.get(x.id);
+        return e && changed(e) ? e : x;
+      }),
+    ...edited.filter((x) => !have.has(x.id) && changed(x)),
+  ];
+}

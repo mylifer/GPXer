@@ -30,8 +30,9 @@ export function tilesOf(s: FileSummary): Set<number> {
       const [lon0, lat0] = line[i - 1];
       // Tarih değiştirme çizgisini geçen adım dünyayı dolaşmasın.
       if (Math.abs(lon - lon0) > 180) continue;
-      // Karonun yarısından kısa adımlarla ara noktalar.
-      const steps = Math.min(2000, Math.ceil(Math.max(Math.abs(lon - lon0), Math.abs(lat - lat0)) / (180 / N)));
+      // Karonun yarısından kısa adımlarla ara noktalar (karolar kutba doğru enlemde kısalır).
+      const cos = Math.max(0.05, Math.cos((Math.max(Math.abs(lat), Math.abs(lat0)) * Math.PI) / 180));
+      const steps = Math.min(2000, Math.ceil(Math.max(Math.abs(lon - lon0), Math.abs(lat - lat0) / cos) / (180 / N)));
       for (let k = 1; k < steps; k++) {
         const f = k / steps;
         out.add(key(tx(lon0 + (lon - lon0) * f), ty(lat0 + (lat - lat0) * f)));

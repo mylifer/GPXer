@@ -154,8 +154,9 @@ export function useFilteredFiles({
     for (const g of map.values()) {
       const t = dedupedTotals(
         g.items.map((f) => f.summary),
-        prefs.filters.from,
-        prefs.filters.to,
+        // Tarihsizler tarih filtresinde de (isteğe bağlı) gösterilir: tamamı sayılır.
+        g.key === "undated" ? "" : prefs.filters.from,
+        g.key === "undated" ? "" : prefs.filters.to,
       );
       g.distanceM = t.distanceM;
       g.movingMs = t.movingMs;

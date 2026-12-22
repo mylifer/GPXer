@@ -230,19 +230,50 @@ export interface DayTotal {
   gainM: number;
 }
 
+/** Saat saat (UTC) sayılacak kayıtlar: zamanları çakışanlardan (aynı yolculuğun
+ * kopyaları, konum geçmişi ile o günün kaydı) en çok mesafelisi; aynı saatte
+ * art arda yapılan ayrı etkinliklerin hepsi. En uzun mesafeli başta. */
+export function distinctHours(files: FileSummary[]): Map<number, { d: number; m: number; s: FileSummary }[]> {
+  const byHour = new Map<number, { d: number; m: number; s: FileSummary }[]>();
+  for (const s of files)
+    for (const [h, d, m] of Array.isArray(s.hours) ? s.hours : []) {
+      const list = byHour.get(h);
+      if (list) list.push({ d, m, s });
+      else byHour.set(h, [{ d, m, s }]);
+    }
+  // Kaydın zaman aralığı (bitiş yoksa son saatlik dilimin sonu).
+  const span = (s: FileSummary): [number, number] => {
+    const hs = Array.isArray(s.hours) ? s.hours : [];
+    const start = s.stats.startTime ?? hs[0]?.[0] ?? -Infinity;
+    const end = s.stats.endTime ?? (hs.length ? hs[hs.length - 1][0] + HOUR : Infinity);
+    return [start, Math.max(end, start + 1)];
+  };
+  const overlaps = (a: FileSummary, b: FileSummary) => {
+    const [a0, a1] = span(a);
+    const [b0, b1] = span(b);
+    return a0 < b1 && b0 < a1;
+  };
+  for (const [h, list] of byHour) {
+    if (list.length === 1) continue;
+    // En çok mesafeliden başlayarak, seçilenlerle zamanı çakışmayanlar eklenir.
+    list.sort((a, b) => b.d - a.d || b.m - a.m);
+    const chosen: typeof list = [];
+    for (const e of list) if (!chosen.some((c) => overlaps(c.s, e.s))) chosen.push(e);
+    byHour.set(h, chosen);
+  }
+  return byHour;
+}
+
 const dedupCache = new WeakMap<FileSummary[], { tz: string; days: Map<string, DayTotal> }>();
 
-/** Kayıtların gün gün toplamı, kopyalar bir kez sayılarak: aynı saatte
- * zamanları çakışan birden çok kayıt varsa (aynı yolculuğun kopyaları, konum
- * geçmişi ile o günün kaydı) o saat için en çok mesafelisi sayılır. Aynı
- * saatte art arda yapılan ayrı etkinlikler (08:05 bisiklet, 08:35 koşu)
- * çakışmadığı için ikisi de sayılır. Saatlik dökümü olmayan
- * (zamansız ya da eski önbellek) kayıtlar başladıkları güne olduğu gibi yazılır. */
+/** Kayıtların gün gün toplamı, kopyalar bir kez sayılarak (bkz.
+ * [`distinctHours`]). Saatlik dökümü olmayan
+ * (eski önbellek) kayıtlar başladıkları güne olduğu gibi yazılır; tarihsiz
+ * kayıtların günü yoktur (bkz. [`dedupedTotals`]). */
 export function dedupedDays(files: FileSummary[]): Map<string, DayTotal> {
   const tz = files.map(tzKey).join("|");
   const hit = dedupCache.get(files);
   if (hit && hit.tz === tz) return hit.days;
-  const byHour = new Map<number, { d: number; m: number; s: FileSummary }[]>();
   const days = new Map<string, DayTotal>();
   const add = (day: string, d: number, m: number, g: number) => {
     const x = days.get(day);
@@ -253,35 +284,10 @@ export function dedupedDays(files: FileSummary[]): Map<string, DayTotal> {
     } else days.set(day, { distanceM: d, movingMs: m, gainM: g });
   };
   for (const s of files) {
-    const hours = Array.isArray(s.hours) ? s.hours : [];
-    if (hours.length === 0) {
-      if (s.stats.startTime != null)
-        add(dayKey(s.stats.startTime, tzOf(s)), s.stats.distanceM, s.stats.movingMs ?? 0, s.stats.elevationGainM ?? 0);
-      continue;
-    }
-    for (const [h, d, m] of hours) {
-      const list = byHour.get(h);
-      if (list) list.push({ d, m, s });
-      else byHour.set(h, [{ d, m, s }]);
-    }
+    if (Array.isArray(s.hours) && s.hours.length) continue;
+    if (s.stats.startTime != null) add(dayKey(s.stats.startTime, tzOf(s)), s.stats.distanceM, s.stats.movingMs ?? 0, s.stats.elevationGainM ?? 0);
   }
-  // Kaydın zaman aralığı (bitiş yoksa son saatlik dilimin sonu).
-  const span = (s: FileSummary): [number, number] => {
-    const hs = Array.isArray(s.hours) ? s.hours : [];
-    const start = s.stats.startTime ?? hs[0]?.[0] ?? -Infinity;
-    const end = s.stats.endTime ?? (hs.length ? hs[hs.length - 1][0] + 3_600_000 : Infinity);
-    return [start, Math.max(end, start + 1)];
-  };
-  const overlaps = (a: FileSummary, b: FileSummary) => {
-    const [a0, a1] = span(a);
-    const [b0, b1] = span(b);
-    return a0 < b1 && b0 < a1;
-  };
-  for (const [h, list] of byHour) {
-    // En çok mesafeliden başlayarak, seçilenlerle zamanı çakışmayanlar eklenir.
-    list.sort((a, b) => b.d - a.d || b.m - a.m);
-    const chosen: typeof list = [];
-    for (const e of list) if (!chosen.some((c) => overlaps(c.s, e.s))) chosen.push(e);
+  for (const [h, chosen] of distinctHours(files)) {
     for (const { d, m, s } of chosen) {
       const total = s.stats.distanceM;
       const g = total > 0 ? ((s.stats.elevationGainM ?? 0) * d) / total : 0;
@@ -302,5 +308,14 @@ export function dedupedTotals(files: FileSummary[], from: string, to: string): D
     out.gainM += t.gainM;
     if (t.distanceM > 0 || t.movingMs > 0) out.days++;
   }
+  // Tarihsiz kayıtlar (rota, zamanı silinmiş iz) hiçbir güne düşmez: dönem
+  // toplamlarına girmez, ama bütün kayıtların toplamında yer alır.
+  if (!from && !to)
+    for (const { stats, hours } of files) {
+      if (stats.startTime != null || hours?.length) continue;
+      out.distanceM += stats.distanceM;
+      out.movingMs += stats.movingMs ?? 0;
+      out.gainM += stats.elevationGainM ?? 0;
+    }
   return out;
 }

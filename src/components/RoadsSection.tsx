@@ -12,7 +12,15 @@ export function RoadsSection({ files }: { files: FileEntry[] }) {
   const [st, setSt] = useState<RoadStats | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [all, setAll] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const stop = useRef(false);
+  // Pencere kapanınca hazırlık da durur (arkada indirmeyi sürdürmesin).
+  useEffect(() => {
+    stop.current = false;
+    return () => {
+      stop.current = true;
+    };
+  }, []);
   const paths = files.map((f) => f.summary.path);
   const key = paths.join("\n");
 
@@ -29,15 +37,20 @@ export function RoadsSection({ files }: { files: FileEntry[] }) {
 
   const prepare = async () => {
     stop.current = false;
+    setError(null);
+    let failed: string | null = null;
     // Hazır olmayanlar: istatistik hepsini saymadığı için tümü gönderilir; hazır olanlar arka uçta atlanır.
     setProgress({ done: 0, total: paths.length });
     for (let i = 0; i < paths.length && !stop.current; i += CHUNK) {
-      await prepareRoads(paths.slice(i, i + CHUNK)).catch(() => 0);
+      await prepareRoads(paths.slice(i, i + CHUNK)).catch((e) => {
+        failed = String(e);
+      });
       setProgress({ done: Math.min(paths.length, i + CHUNK), total: paths.length });
-      if ((i / CHUNK) % 10 === 9) setSt(await roadStats(paths).catch(() => null));
+      if ((i / CHUNK) % 10 === 9) await roadStats(paths).then(setSt, () => {});
     }
-    setSt(await roadStats(paths).catch(() => null));
+    await roadStats(paths).then(setSt, () => {});
     setProgress(null);
+    setError(failed);
   };
 
   if (!st || !paths.length) return null;
@@ -69,6 +82,7 @@ export function RoadsSection({ files }: { files: FileEntry[] }) {
           )}
         </div>
       )}
+      {error && !progress && <div className="error small-note">{`Bazı güzergâhlar çıkarılamadı: ${error}`}</div>}
       {st.roads.length > 0 && (
         <div className="table-wrap">
           <table className="data-table compact">

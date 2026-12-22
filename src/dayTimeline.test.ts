@@ -35,3 +35,36 @@ describe("dayTimeline", () => {
     setTzMode("local");
   });
 });
+
+describe("dayTimeline: saat dilimi ve ayrı etkinlikler", () => {
+  const rec = (path: string, zone: string, start: number, end: number, hours: [number, number, number][]) =>
+    ({ path, timeZone: zone, stats: { startTime: start, endTime: end }, stops: [], hours, visits: [], gaps: [] }) as unknown as FileSummary;
+  const moved = (items: ReturnType<typeof dayTimeline>) => items.reduce((a, x) => a + (x.kind === "move" ? x.distanceM : 0), 0);
+
+  it("günü, o gün kaydı olanın diliminde gösterir", () => {
+    setTzMode("record");
+    const ist = Date.UTC(2024, 4, 1, 6);
+    // Tokyo'da 10 Mayıs 03:00–05:00 = 9 Mayıs 18:00–20:00 UTC.
+    const tyo = Date.UTC(2024, 4, 9, 18);
+    const a = rec("a", "Europe/Istanbul", ist, ist + H, [[ist, 5_000, H]]);
+    const b = rec("b", "Asia/Tokyo", tyo, tyo + 2 * H, [[tyo, 5_000, H], [tyo + H, 5_000, H]]);
+    expect(Math.round(moved(dayTimeline([a, b], "2024-05-10", [])))).toBe(10_000);
+  });
+
+  it("aynı saatteki ayrı etkinlikler toplanır", () => {
+    setTzMode("record");
+    const h = Date.UTC(2024, 4, 1, 8);
+    const ride = rec("r", "UTC", h + 5 * M, h + 30 * M, [[h, 8_000, 25 * M]]);
+    const run = rec("k", "UTC", h + 35 * M, h + 55 * M, [[h, 3_000, 20 * M]]);
+    expect(Math.round(moved(dayTimeline([ride, run], "2024-05-01", [])))).toBe(11_000);
+  });
+
+  it("yarım saatlik dilimde gece yarısını aşan saat iki güne bölünür", () => {
+    setTzMode("record");
+    // Hindistan'da gece yarısı 18:30 UTC.
+    const h = Date.UTC(2024, 4, 1, 18);
+    const s = rec("in", "Asia/Kolkata", h, h + H, [[h, 10_000, H]]);
+    expect(Math.round(moved(dayTimeline([s], "2024-05-01", [])))).toBe(5_000);
+    expect(Math.round(moved(dayTimeline([s], "2024-05-02", [])))).toBe(5_000);
+  });
+});

@@ -69,24 +69,43 @@ export function visitedPlaces(files: FileEntry[], from: string, to: string) {
   return { years: out, firsts };
 }
 
+/** Adlandırılmış yerlerdeki duraklamalar; aynı yolculuğun kopyalarındaki
+ * çakışan duraklamalar tek sayılır. */
+function namedStops(files: FileEntry[], places: NamedPlace[]): { id: string; start: number; ms: number; zone: string | undefined }[] {
+  if (!places.length) return [];
+  const all = files
+    .flatMap((f) =>
+      f.summary.stops.flatMap((st) => {
+        const p = namedPlaceAt(st.lon, st.lat, places);
+        return p ? [{ id: p.id, start: st.start, ms: st.durationMs, zone: tzOf(f.summary) }] : [];
+      }),
+    )
+    .sort((a, b) => a.start - b.start);
+  const last = new Map<string, (typeof all)[number]>();
+  return all.filter((x) => {
+    const l = last.get(x.id);
+    if (l && x.start < l.start + l.ms) {
+      l.ms = Math.max(l.ms, x.start + x.ms - l.start);
+      return false;
+    }
+    last.set(x.id, x);
+    return true;
+  });
+}
+
 /** Adlandırılmış yerlerde ay ay geçen süre (duraklamalardan). */
 export function timeAtPlaces(files: FileEntry[], places: NamedPlace[], from: string, to: string) {
   const months = new Map<string, Map<string, number>>();
   const totals = new Map<string, number>();
   if (!places.length) return { months: [] as { key: string; by: Map<string, number> }[], totals };
-  for (const f of files) {
-    const zone = tzOf(f.summary);
-    for (const st of f.summary.stops) {
-      const p = namedPlaceAt(st.lon, st.lat, places);
-      if (!p) continue;
-      const day = fastDayKey(st.start, zone);
-      if (!dayIn(day, from, to)) continue;
-      const m = day.slice(0, 7);
-      let by = months.get(m);
-      if (!by) months.set(m, (by = new Map()));
-      by.set(p.id, (by.get(p.id) ?? 0) + st.durationMs);
-      totals.set(p.id, (totals.get(p.id) ?? 0) + st.durationMs);
-    }
+  for (const st of namedStops(files, places)) {
+    const day = fastDayKey(st.start, st.zone);
+    if (!dayIn(day, from, to)) continue;
+    const m = day.slice(0, 7);
+    let by = months.get(m);
+    if (!by) months.set(m, (by = new Map()));
+    by.set(st.id, (by.get(st.id) ?? 0) + st.ms);
+    totals.set(st.id, (totals.get(st.id) ?? 0) + st.ms);
   }
   return {
     months: [...months.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([key, by]) => ({ key, by })),
@@ -112,19 +131,14 @@ export interface PlaceStat {
  * (saat saat yer dökümünden), tüm yıllar boyunca. */
 export function placeStats(files: FileEntry[], places: NamedPlace[], from: string, to: string) {
   const named = new Map<string, { days: Set<string>; visits: number; ms: number }>();
-  for (const f of files) {
-    const zone = tzOf(f.summary);
-    for (const st of f.summary.stops) {
-      const p = places.length ? namedPlaceAt(st.lon, st.lat, places) : null;
-      if (!p) continue;
-      const day = fastDayKey(st.start, zone);
-      if (!dayIn(day, from, to)) continue;
-      const v = named.get(p.id) ?? { days: new Set<string>(), visits: 0, ms: 0 };
-      v.days.add(day);
-      v.visits++;
-      v.ms += st.durationMs;
-      named.set(p.id, v);
-    }
+  for (const st of namedStops(files, places)) {
+    const day = fastDayKey(st.start, st.zone);
+    if (!dayIn(day, from, to)) continue;
+    const v = named.get(st.id) ?? { days: new Set<string>(), visits: 0, ms: 0 };
+    v.days.add(day);
+    v.visits++;
+    v.ms += st.ms;
+    named.set(st.id, v);
   }
   const cities = new Map<string, { cc: string; name: string; days: Set<string> }>();
   for (const f of files) {

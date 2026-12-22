@@ -59,7 +59,6 @@ const DEFAULTS: Record<string, Handler> = {
   search_places_offline: () => [],
   search_streets_offline: () => [],
   search_places_online: () => [],
-  "plugin:dialog|ask": () => true,
   list_trash: () => [],
 };
 
@@ -128,6 +127,12 @@ export { expect };
 /** Arka uçtan gelmiş gibi bir olay gönderir (`listen` dinleyicilerine). */
 export const emit = (page: Page, event: string, payload: unknown) =>
   page.evaluate(([e, p]) => (window as unknown as { __emit(e: string, p: unknown): void }).__emit(e, p), [event, payload] as const);
+
+/** Onay penceresinin yanıtı (`ask` arka uçtan basılan düğmenin yazısını alır). */
+export const answer = (yes: boolean) => (a: Record<string, unknown>) => {
+  const [ok, cancel] = (a.buttons as { OkCancelCustom: string[] }).OkCancelCustom;
+  return yes ? ok : cancel;
+};
 
 /** Gecikmeli yanıt (çevrimiçi aramayı taklit eder). */
 export const later = <T>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms));

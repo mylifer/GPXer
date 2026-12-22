@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 /** "Geçmiş yıllarda bugün": bugünün ay ve gününde önceki yıllarda yapılmış
  * kayıtlar (çok günlük kayıtlarda o güne düşen bölüm de sayılır). */
-import { dayBuckets } from "./days";
+import { dayBuckets, dedupedDays } from "./days";
 import { fmtDistance } from "./format";
 import type { FileEntry } from "./types";
 
@@ -28,9 +28,10 @@ export function onThisDay(files: FileEntry[], today: string): Memory[] {
       let m = byDay.get(b.day);
       if (!m) byDay.set(b.day, (m = { years: year - y, day: b.day, entries: [], distanceM: 0 }));
       if (!m.entries.includes(f)) m.entries.push(f);
-      m.distanceM += b.distanceM;
     }
   }
+  // Aynı yolculuğun kopyaları mesafede bir kez sayılır.
+  for (const m of byDay.values()) m.distanceM = dedupedDays(m.entries.map((e) => e.summary)).get(m.day)?.distanceM ?? 0;
   return [...byDay.values()].sort((a, b) => a.years - b.years);
 }
 

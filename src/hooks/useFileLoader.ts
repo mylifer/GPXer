@@ -144,6 +144,8 @@ export function useFileLoader({
   const pick = useCallback((path: string | null) => {
     if (restoreSel.current !== undefined) restoreSel.current = KEEP_SELECTION;
     setSelected(path);
+    // Başka kayıt seçilince karşılaştırma görünümü kapanır (seçim arkasında kalırdı).
+    if (path !== null) setCompare(null);
   }, []);
 
   /** Dosya listesini değiştirir; yeniden yükleme sürüyorsa biriken yeni listeye de uygular. */

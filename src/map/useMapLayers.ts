@@ -182,9 +182,9 @@ export function useTrackLayers(
   useEffect(() => {
     whenReady((map) => {
       map.setLayoutProperty("hotspots", "visibility", stopsLayer ? "visible" : "none");
-      setData(map, "hotspots", stopsLayer ? hotspotsGeoJSON(files, places) : EMPTY);
+      setData(map, "hotspots", stopsLayer ? hotspotsGeoJSON(files, win, places) : EMPTY);
     });
-  }, [files, stopsLayer, places]);
+  }, [files, stopsLayer, win, places]);
 
   // Uçuş yayları (renk iz renginden).
   useEffect(() => {
@@ -240,9 +240,11 @@ export function useAreaSelect(r: MapRefs, areaMode: boolean, box: RefObject<HTML
       const s0 = start;
       start = null;
       if (Math.abs(end.x - s0.x) < 5 || Math.abs(end.y - s0.y) < 5) return;
-      const a = map.unproject([s0.x, s0.y]);
-      const b = map.unproject([end.x, end.y]);
-      live.current.onArea([Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)]);
+      // Harita döndürülmüş ya da eğilmiş olabilir: dört köşenin kutusu.
+      const c = [s0.x, end.x].flatMap((x) => [s0.y, end.y].map((y) => map.unproject([x, y])));
+      const lon = c.map((p) => p.lng);
+      const lat = c.map((p) => p.lat);
+      live.current.onArea([Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat)]);
     };
     canvas.addEventListener("mousedown", down);
     window.addEventListener("mousemove", move);

@@ -16,6 +16,11 @@ const tileY = (lat: number) => {
 const lonOf = (x: number) => (x / n) * 360 - 180;
 const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
 
+/** Kutuya değen karo sayısı (listeyi kurmadan: uzaktan bakışta milyonlarca olur). */
+export function countInBox([w, s, e, nn]: [number, number, number, number]): number {
+  return Math.max(0, tileX(e) - tileX(w) + 1) * Math.max(0, tileY(s) - tileY(nn) + 1);
+}
+
 /** Kutuya [batı, güney, doğu, kuzey] değen karolar. */
 export function tilesInBox([w, s, e, nn]: [number, number, number, number]): [number, number][] {
   const out: [number, number][] = [];

@@ -12,6 +12,7 @@ interface Props {
   /** Kenar çubuğundaki tarih filtresinin başı: kart önce o yılı gösterir. */
   from: string;
   onSave(name: string, base64: string): void;
+  onError(message: string): void;
   zones: Zone[];
   /** Albüm için: günlük notları, kayıt bilgileri ve haritadaki fotoğraflar. */
   notes?: Record<string, string>;
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /** Yılın özetini paylaşılabilir bir görüntü (PNG) olarak verir. */
-export function YearCardSection({ files, from, onSave, zones, notes = {}, meta = {}, photos = [] }: Props) {
+export function YearCardSection({ files, from, onSave, onError, zones, notes = {}, meta = {}, photos = [] }: Props) {
   const years = useMemo(() => {
     const set = new Set<string>();
     for (const f of files) for (const d of dayBuckets(f.summary)) set.add(d.day.slice(0, 4));
@@ -77,6 +78,8 @@ export function YearCardSection({ files, from, onSave, zones, notes = {}, meta =
             try {
               const pdf = await buildAlbumPdf(files, shown, notes, meta, photos, zones, (d, n) => setAlbum(`${d}/${n}`));
               onSave(`GPXer-${shown}-albumu.pdf`, pdf);
+            } catch (e) {
+              onError(`Albüm hazırlanamadı: ${e}`);
             } finally {
               setAlbum(null);
             }

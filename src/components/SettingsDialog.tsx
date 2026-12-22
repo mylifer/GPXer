@@ -7,6 +7,7 @@ import { FUEL_KINDS, type FuelKind, type FuelPrefs } from "../fuel";
 import type { Goals, Prefs } from "../prefs";
 import { archiveCheck, archiveInfo, backupNow, verifyLastBackup, exportOpenArchive, clearTileCache, streetsInfo, syncInfo, tileCacheInfo, type ArchiveReport, type NamedPlace, type Settings } from "../api";
 import { fmtBytes, fmtNumber, fmtTimestamp, type TzMode } from "../format";
+import { mergeEdits } from "../places";
 import { Modal } from "./Modal";
 
 /** Etkinlik türüne göre hazır eşikler. */
@@ -55,6 +56,7 @@ export function SettingsDialog({
   places: initialPlaces,
 }: Props) {
   const [places, setPlaces] = useState(initialPlaces);
+  const [openedPlaces] = useState(initialPlaces);
   const editPlace = (id: string, patch: Partial<NamedPlace>) =>
     setPlaces((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const [movingKmh, setMovingKmh] = useState(r1(settings.stats.movingSpeedMs * 3.6));
@@ -122,7 +124,8 @@ export function SettingsDialog({
         backupPassword: backupFolder && backupPassword ? backupPassword : null,
       },
       { tzMode: tz, customLayers: layers, goals: { km: Math.max(0, goals.km || 0), days: Math.max(0, goals.days || 0) }, fuel: { ...fuel, per100: Math.max(0, fuel.per100 || 0), price: Math.max(0, fuel.price || 0) } },
-      places
+      // Düzenlenmediyse güncel liste olduğu gibi kalır.
+      places === openedPlaces ? initialPlaces : mergeEdits(openedPlaces, places, initialPlaces)
         .map((x) => ({ ...x, name: x.name.trim(), radiusM: Math.max(10, Math.min(5000, Math.round(x.radiusM) || 150)) }))
         .filter((x) => x.name),
     );

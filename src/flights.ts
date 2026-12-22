@@ -5,6 +5,7 @@
  * (kayıt boşluğu olan araba yolculukları uçuş sayılmasın).
  */
 
+import { lang } from "./i18n";
 import type { FileSummary, Gap } from "./api";
 import { namedPlaceAt } from "./places";
 import { metersBetween } from "./geo";
@@ -102,7 +103,7 @@ function continuesFlight(prev: Gap & { end: number }, next: Gap): boolean {
 }
 
 const coord = (p: [number, number]) =>
-  `${Math.abs(p[1]).toFixed(2)}°${p[1] >= 0 ? "K" : "G"} ${Math.abs(p[0]).toFixed(2)}°${p[0] >= 0 ? "D" : "B"}`;
+  `${Math.abs(p[1]).toFixed(2)}°${lang === "en" ? (p[1] >= 0 ? "N" : "S") : p[1] >= 0 ? "K" : "G"} ${Math.abs(p[0]).toFixed(2)}°${lang === "en" ? (p[0] >= 0 ? "E" : "W") : p[0] >= 0 ? "D" : "B"}`;
 
 /** Uçuşun bir ucunun adı: adlandırılmış yer, yer dökümü, yoksa koordinat. */
 export function endName(f: Flight, which: "from" | "to"): string {

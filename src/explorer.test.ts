@@ -17,4 +17,10 @@ describe("explorer tiles", () => {
     expect(st.tiles.size).toBeGreaterThanOrEqual(9);
     expect(st.maxSquare).toBe(3);
   });
+
+  it("kuzey enlemlerinde de aradaki kareler atlanmaz", () => {
+    const s = rec([[[25, 70], [25, 70.3]]]);
+    const ys = [...explorerStats([s]).tiles].map((t) => t % 2 ** 14).sort((a, b) => a - b);
+    expect(ys.length).toBe(ys[ys.length - 1] - ys[0] + 1);
+  });
 });

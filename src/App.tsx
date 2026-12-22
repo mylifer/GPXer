@@ -206,6 +206,12 @@ export default function App() {
     selOverlaps,
     countFor,
   } = useFilteredFiles({ files, prefs, meta, places, dark, selected, routeInfoRef });
+  // Filtreyle listeden çıkan kayıt çoklu seçimden de çıkar: görünmeyen kayda
+  // toplu işlem (silme, etiketleme) uygulanmasın.
+  useEffect(() => {
+    const set = new Set(shown.map((f) => f.summary.path));
+    setMulti((m) => ([...m].every((p) => set.has(p)) ? m : new Set([...m].filter((p) => set.has(p)))));
+  }, [shown]);
   const bookmarks = useBookmarks(fail);
   /** Gizlilik bölgeleri (“gizli” işaretli adlandırılmış yerler). */
   const zones = useMemo(() => privacyZones(places), [places]);
@@ -289,6 +295,8 @@ export default function App() {
   // Kayıt yerinde değişince eski ayrıntı yeni ayrıntı gelene dek düzenlemede
   // kullanılmaz: eski dizinler yeni dosyada başka noktaları gösterir.
   const staleDetail = useRef(false);
+  /** Dosyayı değiştiren tek iş: ikisi birden asıl dosyayı okursa son yazan
+   * öbürünün değişikliğini silerdi. */
   const editBusy = useRef(false);
   useEffect(() => {
     staleDetail.current = false;
@@ -300,8 +308,24 @@ export default function App() {
       replaceSummary(r.result);
       setRewritten((m) => ({ ...m, [path]: [...(m[path] ?? []), r.previous] }));
       setDetailRev((x) => x + 1);
+      if (r.rewritten)
+        say("Dosyanın özgün yapısı korunamadı: nokta açıklaması ve simge gibi ek bilgiler düştü. Önceki hali “Düzeltmeyi geri al” ile döner.");
     },
-    [replaceSummary, setRange],
+    [replaceSummary, setRange, say],
+  );
+  /** Eşitlemeyle dosyası değişen kayıtlar: açık ayrıntı yenilenir, eski geri
+   * alma adımları (artık başka bir dosyanın önceki halleri) düşer. */
+  const onReplaced = useCallback(
+    (paths: string[]) => {
+      if (!paths.length) return;
+      setRewritten((m) => Object.fromEntries(Object.entries(m).filter(([p]) => !paths.includes(p))));
+      if (!selected || !paths.includes(selected)) return;
+      staleDetail.current = true;
+      setRange(null);
+      setEditIdx(null);
+      setDetailRev((x) => x + 1);
+    },
+    [selected, setRange],
   );
   /** Nokta düzenleme (silme, taşıma): yerinde, geri alınabilir. */
   const editPoints = useCallback(
@@ -310,9 +334,10 @@ export default function App() {
       if (editBusy.current || staleDetail.current) return;
       editBusy.current = true;
       try {
-        applyRewrite(path, await run());
+        const r = await run();
         setEditIdx(null);
         say(`${msg} “Düzeltmeyi geri al” ile geri alınabilir.`);
+        applyRewrite(path, r);
       } catch (e) {
         fail(String(e));
       } finally {
@@ -321,30 +346,29 @@ export default function App() {
     },
     [applyRewrite, say, fail],
   );
-  const rewritingRef = useRef(false);
   const rewrite = useCallback(
     async (path: string, kind: RewriteKind) => {
       // Aynı anda ikinci düzeltme başlamaz (ikisi de asıl dosyayı okuyup son
       // yazan kazanırdı).
-      if (rewritingRef.current) {
+      if (editBusy.current) {
         say("Önceki düzeltme sürüyor; bitince yeniden deneyin.");
         return;
       }
-      rewritingRef.current = true;
+      editBusy.current = true;
       setRewriting({ path, kind });
       try {
         const r = await (kind === "elevation" ? fixElevation(path) : snapToRoads(path));
-        applyRewrite(path, r);
         const after = r.result.status === "ok" ? r.result.file.stats : null;
         say(
           kind === "elevation"
             ? `Yükseklikler arazi verisiyle düzeltildi: toplam tırmanış ${fmtElevation(r.before?.elevationGainM)} → ${fmtElevation(after?.elevationGainM)}.`
             : `Kayıt yollara oturtuldu: ${fmtNumber(r.before?.pointCount ?? 0)} → ${fmtNumber(after?.pointCount ?? 0)} nokta, mesafe ${fmtDistance(r.before?.distanceM)} → ${fmtDistance(after?.distanceM)}.`,
         );
+        applyRewrite(path, r);
       } catch (e) {
         fail(String(e));
       } finally {
-        rewritingRef.current = false;
+        editBusy.current = false;
         setRewriting(null);
       }
     },
@@ -355,6 +379,11 @@ export default function App() {
       const stack = rewritten[path];
       const prev = stack?.[stack.length - 1];
       if (!prev) return;
+      if (editBusy.current) {
+        say("Önceki düzeltme sürüyor; bitince yeniden deneyin.");
+        return;
+      }
+      editBusy.current = true;
       try {
         staleDetail.current = true;
         setRange(null);
@@ -372,6 +401,8 @@ export default function App() {
         // Ayrıntı değişmedi: nokta düzenleme kilitli kalmasın.
         staleDetail.current = false;
         fail(String(e));
+      } finally {
+        editBusy.current = false;
       }
     },
     [rewritten, replaceSummary, setRange, say, fail],
@@ -467,11 +498,11 @@ export default function App() {
   const pinsOf = useCallback((p: string) => meta[p]?.pins ?? [], [meta]);
   const { makeStory, makeTripStory, saveImage } = useStory({ selectedEntry, detail, placedPhotos, places, zones, mapRef, notes: journal.days, pinsOf, say, fail });
   // ---------- Yedek ve geri yükleme ----------
-  const { pwAsk, setPwAsk, backup, restore } = useBackup({ addResults, refreshMeta, setPlacesState, setDialog, say, fail });
+  const { pwAsk, setPwAsk, backup, restore } = useBackup({ addResults, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, setDialog, say, fail });
   // ---------- Cihazlar arası eşitleme ----------
   const syncFolder = settings?.syncFolder ?? null;
   useArchive({ settings, records: files.length, say, fail });
-  const runSync = useSync({ syncFolder, addResults, replaceSummary, forgetPaths, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, say, fail });
+  const runSync = useSync({ syncFolder, addResults, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, say, fail });
 
   const { trim, split, merge, openMerge } = useTrackEdits({
     selected,
@@ -1066,6 +1097,8 @@ export default function App() {
           onDistricts={() => setDialog("districts")}
           notes={journal.days}
           files={shown}
+          allFiles={files}
+          onError={fail}
           meta={meta}
           photos={placedPhotos.placed}
           coverageFill={{
@@ -1142,25 +1175,6 @@ export default function App() {
       )}
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       {pwAsk && <PasswordModal ask={pwAsk} onDone={() => setPwAsk(null)} />}
-      {editMark && (
-        <BookmarkEditor
-          mark={editMark.mark}
-          onClose={() => setEditMark(null)}
-          onSave={(b) => {
-            bookmarks.upsert(b);
-            setEditMark(null);
-            if (!prefs.bookmarksLayer) up({ bookmarksLayer: true });
-          }}
-          onDelete={
-            editMark.isNew
-              ? undefined
-              : () => {
-                  bookmarks.remove(editMark.mark.id);
-                  setEditMark(null);
-                }
-          }
-        />
-      )}
       {here && (
         <HereDialog
           at={here.at}
@@ -1193,6 +1207,26 @@ export default function App() {
           }}
           onEdit={(b) => setEditMark({ mark: b, isNew: false })}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {/* Listeden sonra: listenin üzerinde açılır. */}
+      {editMark && (
+        <BookmarkEditor
+          mark={editMark.mark}
+          onClose={() => setEditMark(null)}
+          onSave={(b) => {
+            bookmarks.upsert(b);
+            setEditMark(null);
+            if (!prefs.bookmarksLayer) up({ bookmarksLayer: true });
+          }}
+          onDelete={
+            editMark.isNew
+              ? undefined
+              : () => {
+                  bookmarks.remove(editMark.mark.id);
+                  setEditMark(null);
+                }
+          }
         />
       )}
       {dialog === "route" && routePins.a && routePins.b && (

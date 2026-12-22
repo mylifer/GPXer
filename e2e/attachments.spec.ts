@@ -1,4 +1,4 @@
-import { expect, test } from "./app";
+import { answer, expect, test } from "./app";
 
 test("kayda belge iliştirme: eklenir, açılır, kaldırılır", async ({ app, mock }) => {
   const opened: string[] = [];
@@ -20,6 +20,12 @@ test("kayda belge iliştirme: eklenir, açılır, kaldırılır", async ({ app, 
   await expect(doc).toBeVisible();
   await doc.click();
   await expect.poll(() => opened).toEqual(["1720000000000-feribot-bileti.pdf"]);
+  // Kaldırma geri alınamaz: önce sorulur.
+  mock["plugin:dialog|message"] = answer(false);
+  await app.getByRole("button", { name: "feribot-bileti.pdf belgesini kaldır" }).click();
+  await expect(doc).toBeVisible();
+  expect(removed).toBe("");
+  mock["plugin:dialog|message"] = answer(true);
   await app.getByRole("button", { name: "feribot-bileti.pdf belgesini kaldır" }).click();
   await expect(doc).toHaveCount(0);
   expect(removed).toBe("1720000000000-feribot-bileti.pdf");

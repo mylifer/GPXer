@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { backupLibrary, getPlaces, NEED_PASSWORD, pickSavePath, restoreLibrary, type LoadResult, type NamedPlace } from "../api";
+import { backupLibrary, getBookmarks, getPlaces, NEED_PASSWORD, pickSavePath, restoreLibrary, type Bookmark, type LoadResult, type NamedPlace } from "../api";
 import type { PasswordAsk } from "../components/PasswordModal";
 import { fmtBytes, fmtNumber } from "../format";
 import type { FileEntry } from "../types";
@@ -11,6 +11,8 @@ export function useBackup({
   addResults,
   refreshMeta,
   setPlacesState,
+  setMarks,
+  refreshJournal,
   setDialog,
   say,
   fail,
@@ -18,6 +20,8 @@ export function useBackup({
   addResults(results: LoadResult[]): FileEntry[];
   refreshMeta(): Promise<void>;
   setPlacesState(p: NamedPlace[]): void;
+  setMarks(b: Bookmark[]): void;
+  refreshJournal(): void;
   setDialog: SetDialog;
   say(msg: string): void;
   fail(message: string): void;
@@ -74,6 +78,12 @@ export function useBackup({
       getPlaces()
         .then((p) => Array.isArray(p) && setPlacesState(p))
         .catch(() => {});
+      // Yer imleri ve günlük de yedekten gelir: ekrandaki eski liste sonraki
+      // düzenlemede geri yüklenenlerin üzerine yazılırdı.
+      getBookmarks()
+        .then((b) => Array.isArray(b) && setMarks(b))
+        .catch(() => {});
+      refreshJournal();
       say(
         `Yedekten ${fmtNumber(added.length)} kayıt eklendi` +
           (dup ? `, ${fmtNumber(dup)} kayıt zaten kütüphanedeydi` : "") +
@@ -84,6 +94,6 @@ export function useBackup({
     } catch (e) {
       fail(String(e));
     }
-  }, [say, fail, addResults, refreshMeta, setPlacesState]);
+  }, [say, fail, addResults, refreshMeta, setPlacesState, setMarks, refreshJournal]);
   return { pwAsk, setPwAsk, backup, restore };
 }

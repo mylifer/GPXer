@@ -23,8 +23,13 @@ export function PhotoControl(p: {
     const close = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setMenu(false);
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [menu]);
   const has = p.count > 0 || p.unplaced > 0;
   return (

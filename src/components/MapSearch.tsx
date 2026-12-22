@@ -185,7 +185,8 @@ export function MapSearch({
     };
   }, []);
   useEffect(() => {
-    if (!open) return;
+    // Kapatılan aramanın geç gelen sonucuna gidilmez.
+    if (!open) return setWaiting(false);
     const close = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };

@@ -292,6 +292,8 @@ export interface RewriteResult {
   result: LoadResult;
   previous: string;
   before: Stats | null;
+  /** Dosyanın yapısı korunamadı; nokta açıklaması, simge gibi ek bilgiler düştü. */
+  rewritten?: boolean;
 }
 /** Yükseklikleri arazi yüksekliğiyle (çevrimiçi servis) değiştirir. */
 export const fixElevation = (path: string) => invoke<RewriteResult>("fix_elevation", { path });
@@ -410,6 +412,8 @@ export interface SyncReport {
   removedRemote: number;
   /** Aynı adla iki cihazda farklı içerik: dokunulmadı. */
   conflicts: string[];
+  /** İki cihazda da düzenlenmiş; bu cihazdaki hali gönderilenler. */
+  keptMine?: string[];
   /** Bulut istemcisinin henüz indirmediği dosyalar. */
   waiting: number;
   metaChanged: boolean;
@@ -423,8 +427,11 @@ export interface SyncReport {
   removed: string[];
   at: number;
 }
-/** Seçili klasörle şimdi eşitler. */
-export const syncNow = () => invoke<SyncReport>("sync_now");
+/** Seçili klasörle şimdi eşitler. `allowMass`: burada bulunmayan çok sayıda
+ * kaydın öbür cihazlardan da silinmesi onaylandı. */
+export const syncNow = (allowMass = false) => invoke<SyncReport>("sync_now", { allowMass });
+/** Açılışta okunamayan veri dosyaları (bir kez verilir). */
+export const startupProblems = () => invoke<string[]>("startup_problems");
 /** Eşitleme klasörü ve son eşitleme zamanı. */
 export const syncInfo = () => invoke<{ folder: string | null; last: number | null }>("sync_info");
 /** Çevrimdışı sokak, mahalle ve mekân araması (gezilen/indirilen harita bölgelerinden). */

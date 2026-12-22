@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { SetDialog } from "./dialog";
-import { open } from "@tauri-apps/plugin-dialog";
-import { addTag, attachFiles, getMeta, openAttachment, removeAttachment, setMeta as saveMeta, type FileMeta } from "../api";
+import { ask, open } from "@tauri-apps/plugin-dialog";
+import { t } from "../i18n";
+import { addTag, attachFiles, attachmentName, getMeta, openAttachment, removeAttachment, setMeta as saveMeta, type FileMeta } from "../api";
 import { fmtNumber } from "../format";
 import type { FileEntry } from "../types";
 
@@ -90,6 +91,13 @@ export function useMeta({
   );
   const detach = useCallback(
     async (path: string, name: string) => {
+      const ok = await ask(t(`“${attachmentName(name)}” belgesi kayıttan kaldırılsın mı? Bu işlem geri alınamaz.`), {
+        title: t("Belgeyi kaldır"),
+        kind: "warning",
+        okLabel: t("Kaldır"),
+        cancelLabel: t("Vazgeç"),
+      });
+      if (!ok) return;
       try {
         const m = await removeAttachment(path, name);
         setMetaState((prev) => ({ ...prev, [path]: m }));

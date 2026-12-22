@@ -1,5 +1,5 @@
 import type { FileSummary } from "./api";
-import { dayIn } from "./days";
+import { dayIn, distinctHours } from "./days";
 import { dayKey, fastDayKey, tzOffsetMs, tzOf } from "./format";
 
 const H = 3_600_000;
@@ -18,16 +18,9 @@ export interface Habits {
   totalM: number;
 }
 
-/** Kayıtların saatlik dökümünden alışkanlıklar. Aynı saatte birden çok kayıt
- * (kopyalar) varsa en uzun mesafeli olanı sayılır. */
+/** Kayıtların saatlik dökümünden alışkanlıklar; kopyalar bir kez sayılır. */
 export function drivingHabits(files: FileSummary[], from: string, to: string): Habits {
-  const hours = new Map<number, { m: number; ms: number; tz: string | null }>();
-  for (const s of files) {
-    for (const [h, m, ms] of Array.isArray(s.hours) ? s.hours : []) {
-      const cur = hours.get(h);
-      if (!cur || m > cur.m) hours.set(h, { m, ms, tz: s.timeZone });
-    }
-  }
+  const hours = [...distinctHours(files)].flatMap(([h, l]) => l.map((x) => [h, { m: x.d, ms: x.m, tz: x.s.timeZone }] as const));
   const byHour = new Array(24).fill(0);
   const msByHour = new Array(24).fill(0);
   const byWeekday = new Array(7).fill(0);

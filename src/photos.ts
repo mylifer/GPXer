@@ -33,6 +33,9 @@ export interface PlacedPhoto extends PhotoInfo {
 
 /** Kaydın `t` anındaki konumu (özetteki sadeleştirilmiş iz üzerinden). */
 function positionAt(s: FileSummary, t: number): [number, number] | null {
+  // Sadeleştirme düz yoldaki duraklamayı siler: mola sırasında duraklama yeri.
+  const stop = (s.stops ?? []).find((x) => x.start <= t && t < x.start + x.durationMs);
+  if (stop) return [stop.lon, stop.lat];
   let best: [number, number] | null = null;
   let bestDt = Infinity;
   for (let li = 0; li < s.lines.length; li++) {

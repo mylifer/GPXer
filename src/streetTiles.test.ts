@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "./assets/geo/tr-iller.geojson?raw";
 import type { ProvinceFC } from "./regions";
-import { tilesInBox, tilesInPolygon } from "./streetTiles";
+import { countInBox, tilesInBox, tilesInPolygon } from "./streetTiles";
 
 describe("street tiles", () => {
   it("covers a box with z14 tiles", () => {
@@ -22,5 +22,11 @@ describe("street tiles", () => {
     expect(t.length).toBeGreaterThan(1000);
     expect(t.length).toBeLessThan(box.length * 0.8);
     expect(t).toContainEqual([9513, 6144]);
+  });
+
+  it("karo sayısını liste kurmadan verir", () => {
+    const box: [number, number, number, number] = [29.02, 40.97, 29.08, 41.0];
+    expect(countInBox(box)).toBe(tilesInBox(box).length);
+    expect(countInBox([-180, -85, 180, 85])).toBeGreaterThan(200_000_000);
   });
 });

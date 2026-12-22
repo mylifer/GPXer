@@ -1,5 +1,6 @@
 import type { FileSummary, NamedPlace } from "./api";
 import { tzOf, wallToUtc } from "./format";
+import { dayBuckets, distinctHours, hourDays } from "./days";
 import { namedPlaceAt } from "./places";
 import { visitsOf } from "./visits";
 
@@ -10,7 +11,12 @@ export type DayItem =
   | { kind: "move"; start: number; end: number; distanceM: number; from: string; to: string; path: string }
   | { kind: "none"; start: number; end: number };
 
-/** Günün başı ve sonu (gösterim saat dilimine göre; kayıt kipi seçiliyse ilk kaydınki). */
+/** Günün gösterileceği saat dilimi (kayıt kipinde: o gün kaydı olan ilk kaydınki). */
+export function dayZone(files: FileSummary[], day: string): string | undefined {
+  return tzOf(files.find((s) => dayBuckets(s).some((b) => b.day === day)) ?? files[0]);
+}
+
+/** Günün başı ve sonu, verilen saat diliminde. */
 export function dayBounds(day: string, tz: string | undefined): [number, number] {
   const [y, m, d] = day.split("-").map(Number);
   return [wallToUtc(Date.UTC(y, m - 1, d), tz), wallToUtc(Date.UTC(y, m - 1, d + 1), tz)];
@@ -32,9 +38,9 @@ const merge = (xs: Span[]) => {
 
 /** Bir günün akışı: duraklamalar, aradaki yolculuklar (mesafeleriyle) ve
  * kayıt olmayan aralıklar. Aynı yolculuğun kopyaları tek sayılır (aralıklar
- * birleşir, saatlik mesafede en uzun kayıt alınır). */
+ * birleşir, saatlik mesafe için bkz. [`distinctHours`]). */
 export function dayTimeline(files: FileSummary[], day: string, places: NamedPlace[]): DayItem[] {
-  const tz = tzOf(files[0]);
+  const tz = dayZone(files, day);
   const [d0, d1] = dayBounds(day, tz);
   const recs = files.filter((s) => s.stats.startTime != null && s.stats.startTime < d1 && (s.stats.endTime ?? s.stats.startTime) > d0);
   if (!recs.length) return [];
@@ -56,14 +62,14 @@ export function dayTimeline(files: FileSummary[], day: string, places: NamedPlac
     }
     return "";
   };
-  // Saatlik mesafe (kopyalarda en uzunu) ve saatin hangi kayda ait olduğu.
+  // Saatlik mesafe ve saatin hangi kayda ait olduğu. Gece yarısını aşan saatin
+  // (:30/:45 farklı dilimler) yalnızca bu güne düşen payı alınır.
   const hourDist = new Map<number, { m: number; path: string }>();
-  for (const s of recs)
-    for (const [h, m] of Array.isArray(s.hours) ? s.hours : []) {
-      if (h + H <= d0 || h >= d1) continue;
-      const cur = hourDist.get(h);
-      if (!cur || m > cur.m) hourDist.set(h, { m, path: s.path });
-    }
+  for (const [h, list] of distinctHours(recs)) {
+    if (h + H <= d0 || h >= d1) continue;
+    const m = list.reduce((a, x) => a + x.d * (hourDays(h, x.s.stats.startTime, tz).find(([k]) => k === day)?.[1] ?? 0), 0);
+    hourDist.set(h, { m, path: list[0].s.path });
+  }
   const covered = merge(recs.flatMap((s) => clip(s.stats.startTime!, s.stats.endTime ?? s.stats.startTime!) ?? []));
   // Duraklamalar (kayıt dışında kalan gece kesintileri de konaklama sayılır).
   const stopsRaw = recs.flatMap((s) =>

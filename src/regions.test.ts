@@ -91,4 +91,17 @@ describe("provinces", () => {
     expect(n.get("DE")).toBe(16);
     expect(n.get("US")).toBe(51);
   });
+
+  it("saat dilimi kipi değişince günler yeniden hesaplanır", async () => {
+    const { setTzMode } = await import("./format");
+    // 1 Mayıs 12:00 UTC, UTC+14 dilimindeki kayda göre 2 Mayıs; bilgisayara göre 1 Mayıs.
+    const s = { ...trip([[[32.85, 39.92]]], Date.UTC(2023, 4, 1, 12)), timeZone: "Pacific/Kiritimati" };
+    const n = () => visitedProvinces([s], fc, "2023-05-02", "2023-05-02").length;
+    setTzMode("record");
+    expect(n()).toBe(1);
+    setTzMode("local");
+    const other = n();
+    setTzMode("record");
+    expect(other).toBe(0);
+  });
 });

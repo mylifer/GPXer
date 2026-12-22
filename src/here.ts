@@ -20,7 +20,7 @@ function distM(lon1: number, lat1: number, lon2: number, lat2: number): number {
 }
 
 /** Noktaya en yakın uzaklık: bölümlere (iki nokta arası) göre, seyrek kayıtta da doğru. */
-function segDist(lon: number, lat: number, a: [number, number], b: [number, number]): { d: number; f: number } {
+export function segDist(lon: number, lat: number, a: [number, number], b: [number, number]): { d: number; f: number } {
   const k = 111_320;
   const c = Math.cos((lat * Math.PI) / 180);
   const ax = (a[0] - lon) * k * c;

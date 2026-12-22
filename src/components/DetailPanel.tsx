@@ -351,6 +351,13 @@ function SunStats({ detail, start, at, tz }: { detail: Detail; start: number; at
 /** Güzergâh dökümü: geçilen yollar sırayla (istek üzerine; karolar gerekirse indirilir). */
 function RouteList({ path, detail, onRange, onFocusPoint }: { path: string; detail: Detail | null; onRange(r: [number, number]): void; onFocusPoint(lonLat: [number, number]): void }) {
   const [state, setState] = useState<{ path: string; segs?: RoadSeg[]; error?: string; loading?: boolean } | null>(null);
+  // Kayıt yerinde düzeltilince (nokta silme, yola oturtma) bölümlerin
+  // sıraları eski ayrıntıya ait kalır: liste kapanır, yeniden istenir.
+  const shown = useRef(detail);
+  useEffect(() => {
+    if (shown.current && detail && shown.current !== detail) setState(null);
+    if (detail) shown.current = detail;
+  }, [detail]);
   const cur = state?.path === path ? state : null;
   const load = async () => {
     setState({ path, loading: true });
@@ -420,7 +427,7 @@ function WeatherList({ path, detail, tz }: { path: string; detail: Detail | null
     // Geç gelen yanıt bu arada açılan başka kaydın durumunu ezmesin.
     const mine = (next: NonNullable<typeof state>) => setState((s) => (s?.path === path ? next : s));
     try {
-      const w = await weatherFor(path, detail);
+      const w = await weatherFor(detail);
       mine({ path, days: weatherDays(w, tz) });
     } catch (e) {
       mine({ path, error: String(e) });

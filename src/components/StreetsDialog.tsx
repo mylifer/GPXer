@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { indexStreetTiles, streetsInfo } from "../api";
 import { fmtNumber } from "../format";
 import { loadProvinces, type ProvinceFC } from "../regions";
-import { MAX_TILES, TILE_KB, tilesInBox, tilesInPolygon } from "../streetTiles";
+import { MAX_TILES, TILE_KB, countInBox, tilesInBox, tilesInPolygon } from "../streetTiles";
 import { Modal } from "./Modal";
 
 const CHUNK = 100;
@@ -29,11 +29,12 @@ export function StreetsDialog({ bounds, onClose, onDone }: { bounds(): [number, 
 
   const names = useMemo(() => (provinces ? provinces.features.map((f) => f.properties.name).sort((a, b) => a.localeCompare(b, "tr")) : []), [provinces]);
   const tiles = useMemo(() => {
-    if (target === "view") return view ? tilesInBox(view) : [];
+    if (target === "view") return view && countInBox(view) <= MAX_TILES ? tilesInBox(view) : [];
     const f = provinces?.features.find((x) => x.properties.name === target);
     return f ? tilesInPolygon(f.geometry.coordinates) : [];
   }, [target, view, provinces]);
-  const tooMany = tiles.length > MAX_TILES;
+  const count = target === "view" && view ? countInBox(view) : tiles.length;
+  const tooMany = count > MAX_TILES;
 
   const start = async () => {
     cancel.current = false;
@@ -78,8 +79,8 @@ export function StreetsDialog({ bounds, onClose, onDone }: { bounds(): [number, 
           açılmasını da sağlar. Yurtdışı için haritayı o bölgeye getirip “Haritada görünen alan”ı seçin.
         </small>
         <div className="hint" data-testid="streets-estimate">
-          {tiles.length
-            ? `${fmtNumber(tiles.length)} karo · yaklaşık ${fmtNumber(Math.max(1, Math.round((tiles.length * TILE_KB) / 1024)))} MB (önceden indirilenler atlanır)`
+          {count
+            ? `${fmtNumber(count)} karo · yaklaşık ${fmtNumber(Math.max(1, Math.round((count * TILE_KB) / 1024)))} MB (önceden indirilenler atlanır)`
             : "Bölge seçin."}
           {tooMany && ` — en çok ${fmtNumber(MAX_TILES)} karo; daha küçük bir bölge seçin.`}
         </div>

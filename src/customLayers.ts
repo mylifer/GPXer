@@ -18,7 +18,7 @@ export function isWms(url: string): boolean {
  * parametreleri eklenir (EPSG:3857, 256 px karo). */
 export function tileUrl(url: string): string {
   const u = url.trim();
-  if (!isWms(u)) return u.replace(/\{s\}/g, "a");
+  if (!isWms(u)) return u.replace(/\{(s|z|x|y)\}/gi, (_, k: string) => (k.toLowerCase() === "s" ? "a" : `{${k.toLowerCase()}}`));
   const has = (k: string) => new RegExp(`[?&]${k}=`, "i").test(u);
   const add: [string, string][] = [
     ["service", "WMS"],
@@ -26,12 +26,13 @@ export function tileUrl(url: string): string {
     ["version", "1.1.1"],
     ["format", "image/png"],
     ["transparent", "true"],
-    ["srs", "EPSG:3857"],
+    // WMS 1.3.0 koordinat sistemini "crs" adıyla ister.
+    [/[?&]version=1\.3/i.test(u) ? "crs" : "srs", "EPSG:3857"],
     ["width", "256"],
     ["height", "256"],
     ["styles", ""],
   ];
-  const extra = add.filter(([k]) => !has(k) && !(k === "srs" && has("crs"))).map(([k, v]) => `${k}=${v}`);
+  const extra = add.filter(([k]) => !has(k) && !(k === "srs" && has("crs")) && !(k === "crs" && has("srs"))).map(([k, v]) => `${k}=${v}`);
   const sep = u.includes("?") ? (u.endsWith("?") || u.endsWith("&") ? "" : "&") : "?";
   return `${u}${sep}${[...extra, has("bbox") ? "" : "bbox={bbox-epsg-3857}"].filter(Boolean).join("&")}`;
 }

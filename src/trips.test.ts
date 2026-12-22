@@ -48,4 +48,15 @@ describe("trips", () => {
   it("no trips without a home", () => {
     expect(detectTrips([trip[0]])).toEqual([]);
   });
+
+  it("yıl boyu süren kayıt, arası açık gezileri birleştirmez", () => {
+    const year = rec("yil", day(1, 6), HOME, HOME, "Kadıköy", "Kadıköy");
+    year.stats.endTime = day(1) + 300 * 24 * H;
+    year.stats.bbox = [HOME[0] - 5, HOME[1] - 5, HOME[0] + 5, HOME[1] + 5];
+    const mar = [rec("m1", day(40), HOME, [32.85, 39.92], "Kadıköy", "Ankara"), rec("ev1", day(42), HOME, work, "Kadıköy", "Ataşehir")];
+    const jun = [rec("j1", day(100), HOME, [30.7, 36.9], "Kadıköy", "Antalya"), rec("j2", day(110), HOME, [27.14, 38.42], "Kadıköy", "İzmir")];
+    const paths = detectTrips([...commute, year, ...mar, ...jun]).map((t) => t.paths);
+    expect(paths).toContainEqual(["j1"]);
+    expect(paths).toContainEqual(["j2"]);
+  });
 });
