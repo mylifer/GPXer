@@ -3054,3 +3054,30 @@ table.coverage th {
 .rule-foot .spacer {
   flex: 1;
 }
+
+/* Parça geçişleri */
+.pass-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 120px;
+  margin: 6px 0;
+  background: var(--panel-2);
+  border-radius: 6px;
+}
+.pass-chart circle {
+  fill: var(--text-muted);
+}
+.pass-chart circle.best {
+  fill: #e8a33b;
+}
+.pass-chart circle.cur {
+  fill: #2f9d6a;
+}
+.pass-table-wrap {
+  max-height: 50vh;
+  overflow: auto;
+}
+.pass-table tr.current td {
+  font-weight: 600;
+}

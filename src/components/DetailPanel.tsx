@@ -76,6 +76,8 @@ interface Props {
   onZoomRange(): void;
   onTrim(): void;
   onSplit(): void;
+  /** Seçili aralıktan geçen bütün kayıtlar. */
+  onSegmentPasses(): void;
   playing: boolean;
   onPlay(): void;
   playSpeed: number;
@@ -752,6 +754,9 @@ export function DetailPanel(p: Props) {
           </Btn>
           <Btn icon={<IconTrash size={15} />} danger onClick={p.onDeleteRange} title="Aralıktaki noktaları kayıttan sil (hatalı GPS noktaları için; geri alınabilir)">
             Aralığı sil
+          </Btn>
+          <Btn icon={<IconRepeat size={15} />} onClick={p.onSegmentPasses} title="Bu parçadan aynı yönde geçilen bütün kayıtlar ve süreleri">
+            Geçişler
           </Btn>
           <Btn icon={<IconArrowsSplit size={15} />} onClick={p.onSplit} title="Kaydı aralığın başından ikiye böl">
             Buradan böl

@@ -32,6 +32,7 @@ import { AdvancedSearch } from "./components/AdvancedSearch";
 import { MileageDialog } from "./components/MileageDialog";
 import { TrashDialog } from "./components/TrashDialog";
 import { TagRulesDialog } from "./components/TagRulesDialog";
+import { SegmentPassesDialog } from "./components/SegmentPassesDialog";
 import { useTagRules } from "./hooks/useTagRules";
 import { DuplicatesDialog } from "./components/DuplicatesDialog";
 import { findDuplicates } from "./duplicates";
@@ -133,6 +134,8 @@ export default function App() {
   const [rewriting, setRewriting] = useState<{ path: string; kind: RewriteKind } | null>(null);
   const [areaMode, setAreaMode] = useState(false);
   const [compare, setCompare] = useState<[string, string] | null>(null);
+  /** Geçişleri listelenen parça. */
+  const [segQuery, setSegQuery] = useState<{ seg: [number, number][]; path: string } | null>(null);
   const [routeModal, setRouteModal] = useState<Route | null>(null);
   const mapRef = useRef<MapHandle>(null);
   const routeInfoRef = useRef<{ routes: Route[]; byPath: Map<string, Route> } | null>(null);
@@ -938,6 +941,15 @@ export default function App() {
             onZoomRange={zoomRange}
             onTrim={trim}
             onSplit={split}
+            onSegmentPasses={() => {
+              if (!detail || !range) return;
+              const n = range[1] - range[0] + 1;
+              const step = Math.max(1, Math.ceil(n / 500));
+              const seg: [number, number][] = [];
+              for (let i = range[0]; i <= range[1]; i += step) seg.push([detail.lon[i], detail.lat[i]]);
+              if ((range[1] - range[0]) % step) seg.push([detail.lon[range[1]], detail.lat[range[1]]]);
+              if (seg.length >= 2) setSegQuery({ seg, path: selectedEntry.summary.path });
+            }}
             playing={playing}
             onPlay={() => setPlaying((v) => !v)}
             playSpeed={prefs.playSpeed}
@@ -1274,6 +1286,18 @@ export default function App() {
             setRouteModal(null);
           }}
           onClose={() => setRouteModal(null)}
+        />
+      )}
+      {segQuery && (
+        <SegmentPassesDialog
+          seg={segQuery.seg}
+          path={segQuery.path}
+          files={files}
+          onOpen={(p) => {
+            setSegQuery(null);
+            selectAndZoom(p);
+          }}
+          onClose={() => setSegQuery(null)}
         />
       )}
       {dialog === "tagRules" && (
