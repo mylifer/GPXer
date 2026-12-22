@@ -42,6 +42,16 @@ export interface Gap {
   toPlace?: string | null;
 }
 
+export type Mode = "foot" | "bike" | "vehicle";
+
+/** Ulaşım türü bölümü (Unix ms aralığı). */
+export interface Leg {
+  start: number;
+  end: number;
+  mode: Mode;
+  distanceM: number;
+}
+
 export interface FileSummary {
   path: string;
   fileName: string;
@@ -74,6 +84,8 @@ export interface FileSummary {
   /** Saatlik döküm: [saat başı (Unix ms, UTC), mesafe m, hareket ms]; yalnızca
    * verisi olan saatler, boşluklar hariç, sıralı. Eski önbellekte olmayabilir. */
   hours?: [number, number, number][];
+  /** Ulaşım türü bölümleri, zaman sırasıyla (eski önbellekte olmayabilir). */
+  legs?: Leg[];
   /** Saat saat bulunulan yer, değişince yeni öğe (run-length): [saat başı (Unix ms,
    * UTC), ülke kodu (ISO 3166-1 alfa-2), yer adı]. Eski önbellekte olmayabilir. */
   visits?: [number, string, string][];

@@ -22,6 +22,8 @@ import { fmtCo2, fmtFuel, fmtMoney, fuelFor, type FuelPrefs } from "../fuel";
 import { nightsOf, type Night } from "../nights";
 import { recordRoads, venuesAt, type Venue, type Detail, type FileMeta, type FileSummary, type NamedPlace, type RewriteKind, type RoadSeg, type Stats, type Stop } from "../api";
 import { namedPlaceAt } from "../places";
+import { MODE_META, isMixed, legRange } from "../legs";
+import type { Leg, Mode } from "../api";
 import { venueIcon } from "../venues";
 import { METRICS, PALETTE, placeLabel, type FileEntry } from "../types";
 import { MetaEditor } from "./MetaEditor";
@@ -233,6 +235,46 @@ function NightList({ nights, tz, onFocusPoint }: { nights: Night[]; tz: string |
               </button>
             </li>
           ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Ulaşım türü bölümleri: yürüme, araç, bisiklet sırayla; tıklanan bölüm
+ * grafikte seçilir. */
+function LegList({ legs, tz, detail, onRange }: { legs: Leg[]; tz: string | undefined; detail: Detail | null; onRange(r: [number, number]): void }) {
+  const [open, setOpen] = useState(false);
+  const totals = new Map<Mode, number>();
+  for (const l of legs) totals.set(l.mode, (totals.get(l.mode) ?? 0) + l.distanceM);
+  return (
+    <div className="stop-list leg-list">
+      <button className="stat stat-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} title="Ulaşım türü bölümlerini listele">
+        <span>Ulaşım {open ? "▾" : "▸"}</span>
+        <strong>
+          {[...totals].map(([m, dm]) => `${MODE_META[m].emoji} ${fmtDistance(dm)}`).join(" · ")}
+        </strong>
+      </button>
+      {open && (
+        <ul>
+          {legs.map((l) => {
+            const r = detail ? legRange(detail, l) : null;
+            return (
+              <li key={l.start}>
+                <button className="link" disabled={!r} onClick={() => r && onRange(r)} title="Grafikte ve haritada seç">
+                  <span className="stop-time">
+                    {fmtTime(l.start, tz).slice(0, 5)}–{fmtTime(l.end, tz).slice(0, 5)}
+                  </span>
+                  <span>
+                    {MODE_META[l.mode].emoji} {MODE_META[l.mode].label}
+                  </span>
+                  <strong className="stop-name">
+                    {fmtDistance(l.distanceM)} · {fmtDuration(l.end - l.start)}
+                  </strong>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -628,6 +670,7 @@ export function DetailPanel(p: Props) {
                 {METRICS[m].label}
               </option>
             ))}
+            {isMixed(s.legs) && <option value="mode">Ulaşım türü</option>}
           </select>
         </label>
         <div className="play">
@@ -729,6 +772,7 @@ export function DetailPanel(p: Props) {
               onFocusPoint={p.onFocusPoint}
             />
           )}
+          {isMixed(s.legs) && <LegList legs={s.legs} tz={tz} detail={d} onRange={p.onRange} />}
           {nights.length > 0 && <NightList nights={nights} tz={tz} onFocusPoint={p.onFocusPoint} />}
           <RouteList path={s.path} detail={d} onRange={p.onRange} onFocusPoint={p.onFocusPoint} />
           {s.stats.startTime != null && <WeatherList path={s.path} detail={d} tz={tz} />}

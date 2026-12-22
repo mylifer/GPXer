@@ -11,7 +11,8 @@ export type SortKey = "date-desc" | "date-asc" | "name" | "distance";
 export type GroupBy = "none" | "month" | "year" | "trip";
 type ColorMode = "file" | "date";
 export type Metric = "ele" | "speed" | "hr" | "cad" | "power" | "temp";
-export type TrackColorBy = "none" | Metric;
+/** "mode": ulaşım türü bölümlerine göre. */
+export type TrackColorBy = "none" | Metric | "mode";
 export type XAxis = "dist" | "time";
 
 export interface Filters {
@@ -248,7 +249,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     panelHeight: pick(s.panelHeight, isNum, D.panelHeight),
     xAxis: pick(s.xAxis, oneOf<XAxis>("dist", "time"), D.xAxis),
     series,
-    trackColorBy: pick(s.trackColorBy, (v): v is TrackColorBy => v === "none" || isMetric(v), D.trackColorBy),
+    trackColorBy: pick(s.trackColorBy, (v): v is TrackColorBy => v === "none" || v === "mode" || isMetric(v), D.trackColorBy),
     tzMode: pick(s.tzMode, oneOf<TzMode>("local", "record"), D.tzMode),
     heatmap: pick(s.heatmap, isBool, D.heatmap),
     follow: pick(s.follow, isBool, D.follow),

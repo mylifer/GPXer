@@ -18,6 +18,7 @@ import { Modal } from "./Modal";
 import { CalendarHeatmap } from "./CalendarHeatmap";
 import { CoverageSection, type CoverageFill } from "./CoverageSection";
 import { PeopleSection } from "./PeopleSection";
+import { MODES, MODE_META, modeTotals } from "../legs";
 import { buildPersonAlbumPdf } from "../albumPdf";
 import { LifePeriodsSection } from "./LifePeriodsSection";
 import { VenueSection } from "./VenueSection";
@@ -183,6 +184,15 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
     );
     const partial = files.filter((f) => rangeShare(f.summary, from, to).partial).length;
     return { distance: t.distanceM, moving: t.movingMs, gain: t.gainM, days: t.days, count: files.length, partial };
+  }, [files, from, to, tzMode]);
+
+  const modes = useMemo(() => {
+    const t = modeTotals(
+      files.map((f) => f.summary),
+      from,
+      to,
+    );
+    return MODES.map((m) => [m, t[m]] as const);
   }, [files, from, to, tzMode]);
 
   const carFuel = useMemo(() => {
@@ -481,6 +491,21 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
                 );
               })}
             </ul>
+          </>
+        )}
+
+        {modes.some(([, t]) => t.m > 0) && (
+          <>
+            <h3 className="chart-title">Ulaşım türleri</h3>
+            <div className="year-totals" title="Kayıtların içindeki bölümlere göre (hızdan tahmin; tren ile otomobil ayırt edilmez)">
+              {modes
+                .filter(([, t]) => t.m > 0)
+                .map(([m, t]) => (
+                  <span key={m} className="chip">
+                    {MODE_META[m].emoji} <strong>{MODE_META[m].label}</strong> {fmtDistance(t.m)} · {fmtDuration(t.ms)}
+                  </span>
+                ))}
+            </div>
           </>
         )}
 

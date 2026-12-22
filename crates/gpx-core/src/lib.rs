@@ -12,6 +12,7 @@ mod detail;
 pub mod formats;
 pub mod google;
 pub mod keep;
+pub mod legs;
 pub mod ops;
 pub mod parse;
 pub mod patch;
@@ -211,6 +212,7 @@ pub fn summarize_with(
     let rule = GapRule::of(&segments);
     let (pieces, gaps) = segments::split_with(&segments, &rule);
     let hours = hourly_buckets(&pieces, &eff, rule.max_moving_ms());
+    let legs = legs::detect_legs(&pieces, activity);
     // Harita çizgisi uzun atlamalarda ayrıca kesilir (bkz. GapRule::fixed).
     let (drawn, _) = segments::split_with(&pieces, &GapRule::fixed());
     let simplified: Vec<Vec<Point>> = drawn
@@ -255,6 +257,7 @@ pub fn summarize_with(
         times,
         gaps,
         hours,
+        legs,
         waypoints: gpx
             .waypoints
             .iter()

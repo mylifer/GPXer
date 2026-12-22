@@ -239,11 +239,9 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
   const dark = baseLayer === "dark" || baseLayer === "satellite";
   useTrackLayers(refs, { files, pool: props.pool ?? files, selected, win, heatmap, dark, showGaps, highlight, places, stopsLayer, flights, area });
   useAreaSelect(refs, areaMode, box);
-  const zone = useMemo(() => {
-    const f = files.find((x) => x.summary.path === selected);
-    return f ? tzOf(f.summary) : undefined;
-  }, [files, selected]);
-  useDetailLayers(refs, { detail, trackColorBy, dark, range, hoverIdx, followCursor, cursors, win, zone });
+  const selSummary = useMemo(() => files.find((x) => x.summary.path === selected)?.summary, [files, selected]);
+  const zone = selSummary ? tzOf(selSummary) : undefined;
+  useDetailLayers(refs, { detail, trackColorBy, legs: selSummary?.legs, dark, range, hoverIdx, followCursor, cursors, win, zone });
   useBaseLayerSwitch(refs, baseLayer, vectorState);
   usePhotoMarkers(refs, photos);
   useRegionLayers(refs, props.regions);

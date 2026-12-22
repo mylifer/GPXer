@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { Detail } from "../api";
+import type { Detail, Leg } from "../api";
+import { MODES, MODE_META } from "../legs";
 import { METRICS, SEQ_DARK, SEQ_LIGHT } from "../types";
 import type { TrackColorBy } from "../prefs";
 import { fmtDate, fmtNumber, fmtUnit } from "../format";
@@ -14,9 +15,11 @@ export function MapLegends({
   dateLegend,
   detail,
   trackColorBy,
+  legs,
   regions,
   explorer,
 }: {
+  legs?: Leg[];
   regions: RegionData | null;
   explorer: { tiles: number; square: number } | null;
   heatmap: boolean;
@@ -26,7 +29,7 @@ export function MapLegends({
   trackColorBy: TrackColorBy;
 }) {
   const metricLegend = useMemo(() => {
-    if (!detail || trackColorBy === "none") return null;
+    if (!detail || trackColorBy === "none" || trackColorBy === "mode") return null;
     const d = metricDomain(detail[trackColorBy] as (number | null)[]);
     return d ? { metric: METRICS[trackColorBy], domain: d } : null;
   }, [detail, trackColorBy]);
@@ -87,6 +90,18 @@ export function MapLegends({
           <div className="legend-ends">
             <span>{fmtDate(dateLegend[0])}</span>
             <span>{fmtDate(dateLegend[1])}</span>
+          </div>
+        </div>
+      )}
+      {detail && trackColorBy === "mode" && legs && legs.length > 0 && (
+        <div className="legend">
+          <span className="legend-title">Seçili iz: ulaşım türü</span>
+          <div className="legend-regions">
+            {MODES.filter((m) => legs.some((l) => l.mode === m)).map((m) => (
+              <span key={m}>
+                <i className="sw" style={{ background: MODE_META[m].color }} /> {MODE_META[m].label}
+              </span>
+            ))}
           </div>
         </div>
       )}

@@ -40,6 +40,10 @@ pub struct FileSummary {
     /// dilimine göre günlere toplar).
     #[serde(default)]
     pub hours: Vec<[f64; 3]>,
+    /// Ulaşım türü bölümleri (yaya, bisiklet, araç), zaman sırasıyla;
+    /// zamansız kayıtta boş.
+    #[serde(default)]
+    pub legs: Vec<crate::legs::Leg>,
     pub waypoints: Vec<WaypointOut>,
     /// Kaydın başladığı yerin IANA saat dilimi (ör. "Europe/Istanbul").
     /// Çekirdek doldurmaz; uygulama katmanı konumdan bulur.

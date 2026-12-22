@@ -2311,3 +2311,71 @@ fn keep_falls_back_when_structure_differs() {
     assert!(out.contains("<course>91</course>") && !out.contains("<course>90</course>"));
     assert!(out.contains("<name>Eski (kırpılmış)</name>"), "{out}");
 }
+
+/// Kuzeye doğru, saniyede bir nokta: (süre sn, hız m/s) parçaları.
+fn north_track(parts: &[(i64, f64)]) -> Vec<Point> {
+    let mut out = Vec::new();
+    let (mut t, mut y) = (0i64, 0.0f64);
+    for &(secs, v) in parts {
+        for _ in 0..secs {
+            out.push(pt(41.0 + y / 111_195.0, 29.0, t));
+            t += 1;
+            y += v;
+        }
+    }
+    out
+}
+
+#[test]
+fn legs_split_walk_bus_walk() {
+    use crate::legs::{detect_legs, Mode};
+    // 5 dk yürüyüş, 2 dk durakta bekleme, trafik ışıklarında duran 10 dk
+    // otobüs (her 2 dakikada 30 sn durur), 4 dk yürüyüş.
+    let mut parts = vec![(300, 1.3), (120, 0.0)];
+    for _ in 0..5 {
+        parts.push((90, 9.0));
+        parts.push((30, 0.0));
+    }
+    parts.push((240, 1.3));
+    let seg = north_track(&parts);
+    let legs = detect_legs(&[&seg], Activity::Unknown);
+    let modes: Vec<Mode> = legs.iter().map(|l| l.mode).collect();
+    assert_eq!(modes, [Mode::Foot, Mode::Vehicle, Mode::Foot], "{legs:?}");
+    // Otobüs bölümü ~4 km.
+    assert!((legs[1].distance_m - 4050.0).abs() < 200.0, "{legs:?}");
+    // Bölümler kaydı uç uca kaplar.
+    assert_eq!(legs[0].start, 0);
+    assert_eq!(legs[2].end, seg.last().unwrap().time.unwrap());
+    assert!(legs.windows(2).all(|w| w[0].end == w[1].start));
+}
+
+#[test]
+fn legs_keep_runs_and_rides_whole() {
+    use crate::legs::{detect_legs, Mode};
+    // Koşu: 3,5 m/s araç sayılmaz; kısa yürüme molası ayrı bölüm olmaz.
+    let run = north_track(&[(600, 3.5), (60, 1.2), (600, 3.6)]);
+    let legs = detect_legs(&[&run], Activity::Run);
+    assert_eq!(legs.len(), 1, "{legs:?}");
+    assert_eq!(legs[0].mode, Mode::Foot);
+    // Bisiklet: yokuşta kısa yavaşlama bölmez; sonda bisikleti itme yürüyüşü ayrı.
+    let ride = north_track(&[(900, 6.0), (60, 2.0), (900, 6.0), (400, 1.2)]);
+    let legs = detect_legs(&[&ride], Activity::Bike);
+    let modes: Vec<Mode> = legs.iter().map(|l| l.mode).collect();
+    assert_eq!(modes, [Mode::Bike, Mode::Foot], "{legs:?}");
+    // Yerinde titreyen GPS (±6 m) ve ardından yürüyüş: araç sayılmaz.
+    let mut jitter: Vec<Point> = (0..600)
+        .map(|k| {
+            let (dx, dy) = (((k * 7) % 13) as f64 - 6.0, ((k * 5) % 11) as f64 - 5.0);
+            pt(41.0 + dy / 111_195.0, 29.0 + dx / 84_000.0, k)
+        })
+        .collect();
+    jitter.extend(north_track(&[(300, 1.3)]).into_iter().map(|p| Point {
+        time: p.time.map(|t| t + 600_000),
+        ..p
+    }));
+    let legs = detect_legs(&[&jitter], Activity::Unknown);
+    assert!(legs.iter().all(|l| l.mode == Mode::Foot), "{legs:?}");
+    // Zamansız kayıt: bölüm yok.
+    let timeless: Vec<Point> = run.iter().map(|p| Point { time: None, ..*p }).collect();
+    assert!(detect_legs(&[&timeless], Activity::Unknown).is_empty());
+}

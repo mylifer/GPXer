@@ -861,6 +861,7 @@ export default function App() {
             dateLegend={dateLegend}
             detail={detail}
             trackColorBy={prefs.trackColorBy}
+            legs={selectedEntry?.summary.legs}
           />
 
           {reloading && (

@@ -3,7 +3,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type * as maplibregl from "maplibre-gl";
 import * as maplibreglNs from "maplibre-gl";
-import type { Bookmark, Detail, NamedPlace } from "../api";
+import type { Bookmark, Detail, Leg, NamedPlace } from "../api";
+import { MODES, MODE_META, modeValues } from "../legs";
 import type { FileEntry } from "../types";
 import { SEQ_DARK, SEQ_LIGHT } from "../types";
 import type { TrackColorBy } from "../prefs";
@@ -264,6 +265,7 @@ export function useDetailLayers(
   {
     detail,
     trackColorBy,
+    legs,
     dark,
     range,
     hoverIdx,
@@ -274,6 +276,8 @@ export function useDetailLayers(
   }: {
     detail: Detail | null;
     trackColorBy: TrackColorBy;
+    /** Seçili kaydın ulaşım bölümleri ("mode" renklendirmesi için). */
+    legs: Leg[] | undefined;
     dark: boolean;
     range: [number, number] | null;
     hoverIdx: number | null;
@@ -288,8 +292,16 @@ export function useDetailLayers(
   // Seçili izi ölçüye göre renklendir.
   useEffect(() => {
     whenReady((map) => {
-      const values = detail && trackColorBy !== "none" ? (detail[trackColorBy] as (number | null)[]) : null;
-      const domain = values ? metricDomain(values) : null;
+      const byMode = trackColorBy === "mode";
+      const values =
+        !detail || trackColorBy === "none"
+          ? null
+          : byMode
+            ? legs?.length
+              ? modeValues(detail, legs)
+              : null
+            : (detail[trackColorBy] as (number | null)[]);
+      const domain: [number, number] | null = !values ? null : byMode ? [0, MODES.length - 1] : metricDomain(values);
       map.setLayoutProperty("tracks-selected", "visibility", domain ? "none" : "visible");
       if (!detail || !values || !domain) {
         setData(map, "colored", EMPTY);
@@ -298,9 +310,10 @@ export function useDetailLayers(
       const inWin = win
         ? (t: number | null) => t == null || dayIn(fastDayKey(t, zone), win.from, win.to)
         : undefined;
-      setData(map, "colored", coloredGeoJSON(detail, values, domain, dark ? SEQ_DARK : SEQ_LIGHT, inWin));
+      const ramp = byMode ? MODES.map((m) => MODE_META[m].color) : dark ? SEQ_DARK : SEQ_LIGHT;
+      setData(map, "colored", coloredGeoJSON(detail, values, domain, ramp, inWin));
     });
-  }, [detail, trackColorBy, dark, win, zone]);
+  }, [detail, trackColorBy, dark, win, zone, legs]);
 
   useEffect(() => {
     whenReady((map) => {
