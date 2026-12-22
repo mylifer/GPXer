@@ -31,6 +31,8 @@ import { GoToDialog } from "./components/GoToDialog";
 import { AdvancedSearch } from "./components/AdvancedSearch";
 import { MileageDialog } from "./components/MileageDialog";
 import { TrashDialog } from "./components/TrashDialog";
+import { TagRulesDialog } from "./components/TagRulesDialog";
+import { useTagRules } from "./hooks/useTagRules";
 import { DuplicatesDialog } from "./components/DuplicatesDialog";
 import { findDuplicates } from "./duplicates";
 import { useRegions } from "./hooks/useRegions";
@@ -167,6 +169,7 @@ export default function App() {
   } = useFileLoader({ prefsRef, persistedSel, up, say, fail, setErrors, setDuplicates, setEmpties, mapRef, setCompare, setMulti, routeInfoRef });
   const { places, setPlacesState, namePrompt, setNamePrompt, updatePlaces, onNamePlace, namePlace } = usePlaces(say, fail);
   const { meta, setMetaState, allTags, allPeople, updateMeta, tagMany, attach, detach, openDoc, refreshMeta } = useMeta({ fail, say, patchFiles, multi, setDialog });
+  const { applyAll: applyTagRules } = useTagRules({ files, rules: prefs.tagRules, places, meta, setMetaState, initialLoad, loading: !!loading, say, fail });
 
   // ---------- Türetilen veriler ----------
 
@@ -522,6 +525,7 @@ export default function App() {
     export_gpx: exportSelectedGpx,
     merge: openMerge,
     trash: () => setDialog("trash"),
+    tag_rules: () => setDialog("tagRules"),
     help: () => setDialog("help"),
   });
 
@@ -1270,6 +1274,18 @@ export default function App() {
             setRouteModal(null);
           }}
           onClose={() => setRouteModal(null)}
+        />
+      )}
+      {dialog === "tagRules" && (
+        <TagRulesDialog
+          rules={prefs.tagRules}
+          onChange={(tagRules) => up({ tagRules })}
+          files={files}
+          places={places}
+          meta={meta}
+          allTags={allTags}
+          onApply={applyTagRules}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "trash" && <TrashDialog onRestore={restoreItems} fail={fail} say={say} onClose={() => setDialog(null)} />}

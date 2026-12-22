@@ -3,6 +3,7 @@
  * bozuksa varsayılanlar kullanılır; uygulama bunlar olmadan da çalışır.
  */
 
+import { sanitizeRules, type TagRule } from "./tagRules";
 import { isCustomLayers, type CustomLayer } from "./customLayers";
 import { DEFAULT_FUEL, isFuelPrefs, type FuelPrefs } from "./fuel";
 import type { TzMode } from "./format";
@@ -93,6 +94,8 @@ export interface Prefs {
   customLayers: CustomLayer[];
   /** Yıllık hedefler (0: hedef yok). */
   goals: Goals;
+  /** Otomatik etiket kuralları. */
+  tagRules: TagRule[];
   /** Haritada 3B arazi (eğik görünüm, gölgeli kabartma). */
   terrain3d: boolean;
   /** Araç kayıtları için yakıt tüketimi ve fiyatı. */
@@ -163,6 +166,7 @@ const DEFAULTS: Prefs = {
   fuel: DEFAULT_FUEL,
   terrain3d: false,
   goals: { km: 0, days: 0 },
+  tagRules: [],
   customLayers: [],
   bookmarksLayer: true,
   explorerLayer: false,
@@ -272,6 +276,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
       (v): v is Goals => !!v && typeof v === "object" && isNum((v as Goals).km) && isNum((v as Goals).days),
       D.goals,
     ),
+    tagRules: sanitizeRules(s.tagRules) ?? D.tagRules,
     // Kayıtlı aramaların filtreleri de aynı denetimden geçer (eksik alanlar varsayılan).
     savedSearches: Array.isArray(s.savedSearches)
       ? s.savedSearches.flatMap((x) => (isRec(x) && isStr(x.name) && x.name.trim() ? [{ name: x.name, filters: sanitizePrefs({ filters: x.filters }).filters }] : []))

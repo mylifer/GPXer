@@ -3001,3 +3001,56 @@ table.coverage th {
   align-items: center;
   margin: 4px 0;
 }
+
+/* Etiket kuralları */
+.rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.rule {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+.rule-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.rule-row input:not([type="checkbox"]),
+.rule-row select {
+  min-width: 120px;
+}
+.rule-row input[type="number"] {
+  width: 80px;
+  min-width: 0;
+}
+.rule-days {
+  display: flex;
+  gap: 4px;
+}
+.rule-days .chip-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+.rule-foot {
+  align-items: center;
+}
+.rule-foot .spacer {
+  flex: 1;
+}
