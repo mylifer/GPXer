@@ -18,6 +18,9 @@ pub(crate) struct RewriteResult {
     previous: String,
     /// Değişiklikten önceki özet (önce/sonra karşılaştırması için).
     before: Option<gpx_core::stats::Stats>,
+    /// Dosyanın yapısı korunamadı, kayıt baştan yazıldı: açıklama, simge gibi
+    /// ek bilgiler yalnızca saklanan önceki halde.
+    rewritten: bool,
 }
 
 /// Kaydı okuyup `change` ile değiştirir ve yerine yazar.
@@ -38,25 +41,28 @@ pub(crate) fn rewrite_record(
     let original = std::path::Path::new(path)
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("gpx"))
-        .then(|| std::fs::read_to_string(path).ok())
+        .then(|| gpx_core::text::read(path.as_ref()).ok())
         .flatten();
     change(&mut gpx)?;
     let previous = library.keep_previous(path)?;
     // Özgün dosya korunarak yalnızca iz noktaları yamanır (açıklama, simge,
     // rota adımları, nokta eklentileri kaybolmasın); olmazsa baştan yazılır.
-    let text = original
-        .and_then(|t| gpx_core::patch::patch_gpx(&t, &gpx))
-        .unwrap_or_else(|| gpx_core::write::write_gpx(&gpx));
+    let is_gpx = original.is_some();
+    let patched = original.and_then(|t| gpx_core::patch::patch_gpx(&t, &gpx));
+    let rewritten = is_gpx && patched.is_none();
+    let text = patched.unwrap_or_else(|| gpx_core::write::write_gpx(&gpx));
     if let Err(e) = crate::store::write_atomic(path.as_ref(), text.as_bytes()) {
         let _ = std::fs::remove_file(&previous);
         return Err(format!("Kayıt yazılamadı: {e}"));
     }
+    library.content_changed(path);
     let result = library.load(path.to_owned(), &cfg, chosen);
     let _ = library.flush_cache();
     Ok(RewriteResult {
         result,
         previous,
         before,
+        rewritten,
     })
 }
 

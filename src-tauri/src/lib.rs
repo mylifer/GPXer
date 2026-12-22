@@ -266,6 +266,8 @@ async fn remove_files(app: AppHandle, paths: Vec<String>) -> Result<Vec<TrashIte
         for it in &items {
             meta.rename(&it.original, &it.trashed);
         }
+        let gone: Vec<String> = items.iter().map(|it| it.original.clone()).collect();
+        app.state::<health::Health>().forget(&gone);
         Ok(items)
     })
     .await?
@@ -547,10 +549,22 @@ pub fn run() {
             app.manage(SettingsStore::open(&root));
             app.manage(health::Health::open(&root));
             app.manage(attachments::Attachments::open(&root));
-            app.manage(journal::JournalStore::open(&root));
+            let journal = journal::JournalStore::open(&root);
+            let places = PlacesStore::open(&root);
+            let marks = bookmarks::BookmarkStore::open(&root);
+            sync::forget_lost(
+                &root,
+                &[
+                    (sync::META, meta.fresh),
+                    (sync::PLACES, places.fresh),
+                    (sync::BOOKMARKS, marks.fresh),
+                    (sync::JOURNAL, journal.fresh),
+                ],
+            );
+            app.manage(journal);
             app.manage(meta);
-            app.manage(PlacesStore::open(&root));
-            app.manage(bookmarks::BookmarkStore::open(&root));
+            app.manage(places);
+            app.manage(marks);
             // Harita karoları: önbellek klasöründe (yoksa veri klasöründe).
             let cache_dir = app
                 .path()
@@ -585,6 +599,12 @@ pub fn run() {
             Ok(())
         })
         .on_menu_event(|app, event| {
+            if event.id().0 == menu::QUIT {
+                for w in app.webview_windows().into_values() {
+                    let _ = w.close();
+                }
+                return;
+            }
             let _ = app.emit("menu", event.id().0.as_str());
         })
         .invoke_handler(tauri::generate_handler![
@@ -631,6 +651,7 @@ pub fn run() {
             streets::streets_info,
             sync::sync_now,
             sync::sync_info,
+            store::startup_problems,
             take_pending_paths,
             library_files,
             remove_files,

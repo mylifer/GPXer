@@ -20,6 +20,7 @@ mod segments;
 pub mod simplify;
 pub mod snap;
 pub mod stats;
+pub mod text;
 mod types;
 pub mod write;
 
@@ -46,8 +47,13 @@ pub fn effective_config(
     cfg: &StatsConfig,
     chosen: Option<Activity>,
 ) -> (StatsConfig, Activity) {
-    let activity =
-        chosen.unwrap_or_else(|| analysis::classify(&track_stats(&primary_segments(gpx), cfg)));
+    let activity = chosen.unwrap_or_else(|| {
+        analysis::classify(&segments::track_stats_with(
+            &primary_segments(gpx),
+            cfg,
+            &GapRule::for_gpx(gpx),
+        ))
+    });
     let eff = if cfg.per_type {
         activity.thresholds(cfg)
     } else {
@@ -96,8 +102,8 @@ impl Prepared {
 }
 
 /// Kabul edilen zaman aralığı (1990–2100); dışındaki nokta zamanları bozuk sayılır.
-const PLAUSIBLE_FROM_MS: i64 = 631_152_000_000;
-const PLAUSIBLE_TO_MS: i64 = 4_102_444_800_000;
+pub(crate) const PLAUSIBLE_FROM_MS: i64 = 631_152_000_000;
+pub(crate) const PLAUSIBLE_TO_MS: i64 = 4_102_444_800_000;
 
 /// Okunan kayda ayarların gerektirdiği ön işlemleri uygular (sıçrama
 /// temizliği, duraklamaları tek noktaya indirme). Kalan noktaların ham
@@ -186,7 +192,8 @@ pub fn summarize_with(
         return Err(LoadError::Empty);
     }
     let (eff, activity) = effective_config(gpx, cfg, chosen);
-    let mut stats = track_stats(&segments, &eff);
+    let rule = GapRule::for_gpx(gpx);
+    let mut stats = segments::track_stats_with(&segments, &eff, &rule);
 
     if stats.start_time.is_none() {
         stats.start_time = gpx.time;
@@ -209,12 +216,11 @@ pub fn summarize_with(
         stats.bbox = Some(b);
     }
 
-    let rule = GapRule::of(&segments);
     let (pieces, gaps) = segments::split_with(&segments, &rule);
     let hours = hourly_buckets(&pieces, &eff, rule.max_moving_ms());
     let legs = legs::detect_legs(&pieces, activity);
     // Harita çizgisi uzun atlamalarda ayrıca kesilir (bkz. GapRule::fixed).
-    let (drawn, _) = segments::split_with(&pieces, &GapRule::fixed());
+    let (drawn, _) = segments::split_with(&pieces, &rule.fixed());
     let simplified: Vec<Vec<Point>> = drawn
         .iter()
         .map(|seg| simplify::douglas_peucker(seg, MAP_TOLERANCE_M))
@@ -296,7 +302,7 @@ pub fn range_stats(gpx: &Gpx, start: usize, end: usize, cfg: &StatsConfig) -> St
     let all = primary_segments(gpx);
     // Boşluklar tüm kaydın kuralıyla belirlenir (grafikle aynı); dilimin kendi
     // nokta sıklığı başka sonuç verebiliyordu.
-    let rule = GapRule::of(&all);
+    let rule = GapRule::for_gpx(gpx);
     let parts = ops::slice_segments(&all, start, end);
     let parts: Vec<&[Point]> = parts.iter().map(|s| s.as_slice()).collect();
     segments::track_stats_with(&parts, cfg, &rule)

@@ -32,6 +32,7 @@ fn local(n: &[u8]) -> &[u8] {
 fn children(text: &str, node: Node) -> Option<Kids> {
     let base = node.open_end;
     let mut r = Reader::from_str(&text[base..node.close_start]);
+    r.config_mut().allow_dangling_amp = true;
     let mut out = Vec::new();
     let mut depth = 0usize;
     let mut cur: Option<(Vec<u8>, usize, usize)> = None;
@@ -151,7 +152,9 @@ impl<'a> Doc<'a> {
                 });
             }
         }
-        let fits = !old.tracks.is_empty()
+        // İzsiz belgeden yalnızca işaret noktaları taşınabilir (rotalar
+        // birleştirmede ize dönüşür).
+        let fits = (!old.tracks.is_empty() || old.routes.is_empty())
             && old.tracks.len() == trks.len()
             && old.tracks.iter().zip(&trks).all(|(o, t)| {
                 o.segments.len() == t.segs.len()
@@ -237,6 +240,7 @@ fn edit_element(
             .iter()
             .position(|(name, _, _)| name.as_bytes() == kname.as_slice())
         {
+            _ if is_bounds(kname) => {}
             Some(e) if !done[e] => {
                 out.push_str(&text[prev..k.start]);
                 out.push_str(&edits[e].1);
@@ -254,6 +258,11 @@ fn edit_element(
     }
     out.push_str(&text[prev..node.end]);
     out
+}
+
+/// Dosyanın sınır kutusu: noktalar değişince yanlış kalır.
+fn is_bounds(name: &[u8]) -> bool {
+    name == b"bounds"
 }
 
 /// Kaydın adı ve zamanı (metadata; GPX 1.0'da kökte).
@@ -286,6 +295,9 @@ fn verified(out: String, new: &Gpx) -> Option<String> {
 /// `text`'in `[start, end]` noktalarından kurulmuş olarak.
 pub fn slice(text: &str, start: usize, end: usize, new: &Gpx) -> Option<String> {
     let d = Doc::read(text)?;
+    if d.trks.is_empty() {
+        return None;
+    }
     // Kalan işaret noktaları sırayla eşleşmeli.
     let mut keep_wpt = Vec::with_capacity(d.old.waypoints.len());
     let mut j = 0;
@@ -299,8 +311,14 @@ pub fn slice(text: &str, start: usize, end: usize, new: &Gpx) -> Option<String> 
     }
     // Aralıktaki noktalar; segment sınırları korunur, izler tek ize toplanır.
     let mut segs: Vec<Vec<Node>> = Vec::new();
+    // Açıklama ve tür, aralığın başladığı izinkilerdir.
+    let mut head: Option<&Trk> = None;
     let mut k = 0;
-    for seg in d.trks.iter().flat_map(|t| &t.segs) {
+    for (t, seg) in d
+        .trks
+        .iter()
+        .flat_map(|t| t.segs.iter().map(move |s| (t, s)))
+    {
         let part: Vec<Node> = seg
             .iter()
             .enumerate()
@@ -309,6 +327,7 @@ pub fn slice(text: &str, start: usize, end: usize, new: &Gpx) -> Option<String> 
             .collect();
         k += seg.len();
         if !part.is_empty() {
+            head.get_or_insert(t);
             segs.push(part);
         }
     }
@@ -368,9 +387,11 @@ pub fn slice(text: &str, start: usize, end: usize, new: &Gpx) -> Option<String> 
             b"trk" => {
                 if k.start == first_trk {
                     out.push_str(indent(text, k.start));
-                    out.push_str(&new_track(&d, &d.trks[0], new, &segs)?);
+                    out.push_str(&new_track(&d, head?, new, &segs)?);
                 }
             }
+            // GPX 1.0'da sınır kutusu köktedir.
+            b"bounds" => {}
             _ => out.push_str(&d.with_indent(*k)),
         }
     }
@@ -379,7 +400,7 @@ pub fn slice(text: &str, start: usize, end: usize, new: &Gpx) -> Option<String> 
     verified(out, new)
 }
 
-/// İlk izin başlığı (açıklama, tür, bağlantılar, eklentiler) ve yeni adıyla,
+/// `t` izinin başlığı (açıklama, tür, bağlantılar, eklentiler) ve yeni adıyla,
 /// `segs` noktalarından bir iz.
 fn new_track(d: &Doc, t: &Trk, new: &Gpx, segs: &[Vec<Node>]) -> Option<String> {
     let text = d.text;
@@ -448,13 +469,23 @@ pub fn merge(texts: &[&str], new: &Gpx) -> Option<String> {
     let docs: Vec<Doc> = texts.iter().map(|t| Doc::read(t)).collect::<Option<_>>()?;
     let first = docs.first()?;
     let root_tag = &first.text[first.root.start..first.root.open_end];
-    // Ad alanları: aynı önek farklı adrese bağlıysa birleştirilemez.
+    // Ad alanları: aynı önek başka belgede farklı adrese bağlıysa (Garmin
+    // TrackPointExtension v1/v2) o belgeden taşınan öğelere kendi bildirimi
+    // yazılır. Öneksiz ad alanı yalnızca GPX 1.0/1.1 farkıysa yok sayılır.
     let mut ns = namespaces(root_tag)?;
     let mut extra = String::new();
-    for d in &docs[1..] {
+    let mut own: Vec<Vec<(String, String)>> = vec![Vec::new(); docs.len()];
+    for (i, d) in docs.iter().enumerate().skip(1) {
         for (k, v) in namespaces(&d.text[d.root.start..d.root.open_end])? {
             match ns.iter().find(|(a, _)| *a == k) {
-                Some((_, w)) if *w != v => return None,
+                Some((_, w)) if *w != v => {
+                    let gpx = |u: &str| u.contains("topografix.com/GPX/1/");
+                    if k != "xmlns" {
+                        own[i].push((k, v));
+                    } else if !(gpx(w) && gpx(&v)) {
+                        return None;
+                    }
+                }
                 Some(_) => {}
                 None => {
                     extra.push_str(&format!(" {k}=\"{v}\""));
@@ -470,27 +501,62 @@ pub fn merge(texts: &[&str], new: &Gpx) -> Option<String> {
     out.push_str(&extra);
     out.push('>');
     let edits = name_time_edits(new);
-    if !edits.is_empty() {
+    // Kaynakların açıklamaları birleşir (kaydın öbür üst bilgileri dosyaya özgüdür).
+    let mut descs: Vec<&str> = Vec::new();
+    for d in &docs {
+        let meta = match named(&d.kids, b"metadata").next() {
+            Some(m) => children(d.text, m)?,
+            None => Kids::new(),
+        };
+        for n in named(&meta, b"desc").chain(named(&d.kids, b"desc")) {
+            let t = d.text[n.open_end..n.close_start].trim();
+            if !t.is_empty() && !descs.contains(&t) {
+                descs.push(t);
+            }
+        }
+    }
+    if !edits.is_empty() || !descs.is_empty() {
+        let part = |name: &str| {
+            edits
+                .iter()
+                .find(|e| e.0 == name)
+                .map_or("", |e| e.1.as_str())
+        };
         out.push_str(&ind);
         out.push_str("<metadata>");
-        for (_, v, _) in &edits {
-            out.push_str(v);
+        out.push_str(part("name"));
+        if !descs.is_empty() {
+            out.push_str(&tag("desc", &descs.join("\n")));
         }
+        out.push_str(part("time"));
         out.push_str("</metadata>");
     }
-    for d in &docs {
-        for w in named(&d.kids, b"wpt") {
-            out.push_str(&ind);
-            out.push_str(d.el(w));
+    // Taşınan öğenin metni; gerekiyorsa kendi ad alanı bildirimiyle.
+    let el = |i: usize, n: Node| -> String {
+        let text = docs[i].el(n);
+        // Öğe öneki kendisi bildiriyorsa ikinci kez yazılmaz (geçersiz XML olur).
+        let tag = &docs[i].text[n.start..n.open_end];
+        let add: String = own[i]
+            .iter()
+            .filter(|(k, _)| namespaces(tag).is_none_or(|t| !t.iter().any(|(a, _)| a == k)))
+            .map(|(k, v)| format!(" {k}=\"{v}\""))
+            .collect();
+        match text[1..].find(|c: char| c.is_whitespace() || c == '>' || c == '/') {
+            Some(at) if !add.is_empty() => {
+                format!("{}{add}{}", &text[..at + 1], &text[at + 1..])
+            }
+            _ => text.to_owned(),
+        }
+    };
+    for kind in [&b"wpt"[..], b"rte"] {
+        for (i, d) in docs.iter().enumerate() {
+            for n in named(&d.kids, kind) {
+                out.push_str(&ind);
+                out.push_str(&el(i, n));
+            }
         }
     }
-    for d in &docs {
-        for r in named(&d.kids, b"rte") {
-            out.push_str(&ind);
-            out.push_str(d.el(r));
-        }
-    }
-    for d in &docs {
+    for (i, d) in docs.iter().enumerate() {
         // Adsız izler kaydın adını alır (ops::merge gibi).
         let fallback = d
             .old
@@ -503,15 +569,30 @@ pub fn merge(texts: &[&str], new: &Gpx) -> Option<String> {
             out.push_str(&ind);
             match (&fallback, named(&t.kids, b"name").next()) {
                 (Some(n), None) => {
-                    let kid_ind = d.kid_indent(&t.kids, "");
-                    out.push_str(&d.text[t.node.start..t.node.open_end]);
-                    out.push_str(&kid_ind);
+                    let whole = el(i, t.node);
+                    // Başlangıç etiketinin sonu (sondan sayılır: bildirim eklenmiş olabilir).
+                    let head = whole.len() - (t.node.end - t.node.open_end);
+                    out.push_str(&whole[..head]);
+                    out.push_str(&d.kid_indent(&t.kids, ""));
                     out.push_str(&tag("name", &esc(n)));
-                    out.push_str(&d.text[t.node.open_end..t.node.end]);
+                    out.push_str(&whole[head..]);
                 }
-                _ => out.push_str(d.el(t.node)),
+                _ => out.push_str(&el(i, t.node)),
             }
         }
+    }
+    // Dosya düzeyindeki uzantılar tek öğede toplanır.
+    let mut ext = String::new();
+    for (i, d) in docs.iter().enumerate() {
+        for x in named(&d.kids, b"extensions") {
+            for (_, n) in &children(d.text, x)? {
+                ext.push_str(&el(i, *n));
+            }
+        }
+    }
+    if !ext.is_empty() {
+        out.push_str(&ind);
+        out.push_str(&tag("extensions", &ext));
     }
     out.push_str(indent(first.text, first.root.close_start));
     out.push_str(&first.text[first.root.close_start..]);

@@ -656,9 +656,16 @@ pub fn collapse_segment_stays_indexed(seg: &mut Vec<Point>, idx: &mut Vec<u32>) 
             out_ids.push(ids[last_in]);
             i = last_in + 1;
         } else {
-            out.push(pts[i]);
-            out_ids.push(ids[i]);
-            i += 1;
+            // Aynı zamanı taşıyan binlerce nokta hiç duraklama olmaz ama her
+            // birinden hepsi yeniden taranırdı: çok büyük pencerede atlanır.
+            let step = if last_in - i > 5000 {
+                (last_in - i) / 10
+            } else {
+                1
+            };
+            out.extend_from_slice(&pts[i..i + step]);
+            out_ids.extend_from_slice(&ids[i..i + step]);
+            i += step;
         }
     }
     let removed = n - out.len();

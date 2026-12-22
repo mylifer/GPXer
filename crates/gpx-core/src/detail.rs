@@ -21,9 +21,10 @@ fn window_speeds(pts: &[&Point], dist: &[f64], out: &mut [Option<f32>]) {
             i += 1;
             continue;
         }
-        // Zaman bilgili kesintisiz dizi: i..end.
-        let mut end = i;
-        while end < n && pts[end].time.is_some() {
+        // Zaman bilgili kesintisiz dizi: i..end. Saat geri alınmışsa dizi
+        // orada biter (pencere iki yanını birleştirince hız uçuyordu).
+        let mut end = i + 1;
+        while end < n && pts[end].time.is_some() && t(end) >= t(end - 1) {
             end += 1;
         }
         let (mut lo, mut hi) = (i, i);
@@ -75,7 +76,7 @@ pub fn build_detail(gpx: &Gpx) -> Detail {
     // Boşluktan sonraki ilk noktanın `all` içindeki sırası (artan).
     let mut gap_at = Vec::new();
 
-    let rule = crate::GapRule::of(&segments);
+    let rule = crate::GapRule::for_gpx(gpx);
     for seg in &segments {
         let base = all.len();
         let mut piece_start = base;

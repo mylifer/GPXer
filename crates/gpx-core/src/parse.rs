@@ -97,7 +97,8 @@ fn local_name(e: &BytesStart) -> Vec<u8> {
     e.local_name().as_ref().to_vec()
 }
 
-fn read_lat_lon(e: &BytesStart) -> Option<(f64, f64)> {
+/// Noktanın geçerli konumu; yoksa nokta atlanır.
+pub(crate) fn read_lat_lon(e: &BytesStart) -> Option<(f64, f64)> {
     let mut lat = None;
     let mut lon = None;
     for attr in e.attributes().flatten() {
@@ -150,8 +151,12 @@ pub fn parse_time(s: &str) -> Option<i64> {
     None
 }
 
+/// GPX'i okur. Yarıda kesilmiş dosyada (kaydedici kapanmış, disk dolmuş)
+/// kesilme yerine kadar olan noktalar alınır. Metindeki kaçışsız `&` kabul edilir.
 pub fn parse_gpx(bytes: &[u8]) -> Result<Gpx, ParseError> {
-    let mut reader = Reader::from_reader(bytes);
+    let source = crate::text::decode(bytes);
+    let mut reader = Reader::from_reader(source.as_bytes());
+    reader.config_mut().allow_dangling_amp = true;
     // Metin kırpılmaz: `&amp;` gibi referansların çevresindeki boşluklar
     // korunmalı. Değerler kullanılırken ayrıca kırpılıyor.
 
@@ -171,12 +176,25 @@ pub fn parse_gpx(bytes: &[u8]) -> Result<Gpx, ParseError> {
     let mut saw_gpx_root = false;
 
     loop {
-        let event = reader.read_event_into(&mut buf).map_err(|e| {
-            ParseError(format!(
-                "XML hatası (konum {}): {e}",
-                reader.buffer_position()
-            ))
-        })?;
+        let event = match reader.read_event_into(&mut buf) {
+            Ok(e) => e,
+            // Etiketin ortasında biten dosya: buraya kadar okunan nokta varsa alınır.
+            Err(e)
+                if is_cut_off(&e)
+                    && (current_segment.as_ref().is_some_and(|s| !s.is_empty())
+                        || !gpx.tracks.is_empty()
+                        || !gpx.routes.is_empty()
+                        || current_track.as_ref().is_some_and(has_points)) =>
+            {
+                Event::Eof
+            }
+            Err(e) => {
+                return Err(ParseError(format!(
+                    "XML hatası (konum {}): {e}",
+                    reader.buffer_position()
+                )))
+            }
+        };
         match event {
             Event::Start(ref e) | Event::Empty(ref e) => {
                 let is_empty = matches!(event, Event::Empty(_));
@@ -295,7 +313,27 @@ pub fn parse_gpx(bytes: &[u8]) -> Result<Gpx, ParseError> {
                 );
                 text.clear();
             }
-            Event::Eof => break,
+            Event::Eof => {
+                // Kapanmamış iz ve segment (yarım dosya) kapanmış sayılır;
+                // yarım kalan nokta atılır.
+                point = None;
+                text_field = None;
+                while let Some(name) = stack.pop() {
+                    close_element(
+                        &name,
+                        &stack,
+                        &mut gpx,
+                        &mut current_track,
+                        current_track_is_route,
+                        &mut current_segment,
+                        &mut point,
+                        &mut point_name,
+                        &mut text_field,
+                        "",
+                    );
+                }
+                break;
+            }
             _ => {}
         }
         buf.clear();
@@ -307,6 +345,17 @@ pub fn parse_gpx(bytes: &[u8]) -> Result<Gpx, ParseError> {
         ));
     }
     Ok(gpx)
+}
+
+/// Hata dosyanın bir etiketin, yorumun vb. ortasında bitmesinden mi. Ortadaki
+/// bozulma böyle sayılmaz: sonrası sessizce kaybolurdu.
+pub(crate) fn is_cut_off(e: &quick_xml::Error) -> bool {
+    use quick_xml::errors::SyntaxError;
+    matches!(e, quick_xml::Error::Syntax(s) if !matches!(s, SyntaxError::InvalidBangMarkup))
+}
+
+fn has_points(t: &Track) -> bool {
+    t.segments.iter().any(|s| !s.is_empty())
 }
 
 #[allow(clippy::too_many_arguments)]

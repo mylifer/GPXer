@@ -33,6 +33,10 @@ pub struct PlacesStore {
     list: Mutex<Vec<NamedPlace>>,
     /// Dosya açılışta okunamadıysa kayıt reddedilir (bkz. [`crate::store`]).
     locked: Option<String>,
+    /// Bu açılışta dosyadan okunamadı ya da dosya yoktu.
+    pub(crate) fresh: bool,
+    /// Dosya vardı ama okunamadı: gizlilik bölgeleri bilinmiyor.
+    failed: bool,
 }
 
 impl PlacesStore {
@@ -43,11 +47,28 @@ impl PlacesStore {
             path,
             list: Mutex::new(loaded.value),
             locked: loaded.locked,
+            fresh: loaded.fresh,
+            failed: loaded.failed,
         }
+    }
+
+    /// Dosya okunamadığı için değişiklik kaydedilemiyorsa nedeni.
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.locked.as_deref()
     }
 
     pub fn all(&self) -> Vec<NamedPlace> {
         self.list.lock().unwrap().clone()
+    }
+
+    /// Dışa aktarmada uygulanacak gizlilik bölgeleri. Yerler dosyası
+    /// okunamadıysa bölgeler bilinmez: ev çevresi maskesiz çıkmasın diye hata.
+    pub fn zones(&self) -> Result<Vec<(f64, f64, f64)>, String> {
+        let all = self.all();
+        if self.failed && all.is_empty() {
+            return Err("Yerler dosyası açılışta okunamadı; gizlilik bölgeleri bilinmediği için dışa aktarılmadı. Yerleri geri yükleyip yeniden deneyin.".into());
+        }
+        Ok(privacy_zones(&all))
     }
 
     /// Listenin tamamını değiştirir. Yarım dosya kalmasın diye önce geçici

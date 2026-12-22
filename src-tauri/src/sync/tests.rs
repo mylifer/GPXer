@@ -55,7 +55,12 @@ impl Device {
         }
     }
     fn sync(&mut self, cloud: &Path, now: i64) -> SyncCounts {
-        sync_core(cloud, &self.base, &mut self.lib, &mut self.data, now).unwrap()
+        self.try_sync(cloud, now, false).unwrap()
+    }
+    fn try_sync(&mut self, cloud: &Path, now: i64, mass: bool) -> Result<SyncCounts, String> {
+        let (c, base) = sync_core(cloud, &self.base, &mut self.lib, &mut self.data, now, mass)?;
+        write_json(&self.base, &base)?;
+        Ok(c)
     }
     fn write(&self, name: &str, text: &str) {
         std::fs::write(self.lib.0.join(name), text).unwrap();
@@ -276,4 +281,174 @@ fn attachments_are_copied_both_ways() {
     // İkinci eşitlemede kopyalanacak bir şey yok.
     assert_eq!(sync_attachments(&remote, &local, &names), 0);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+fn note(text: &str) -> FileMeta {
+    FileMeta {
+        note: text.into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn lost_local_store_is_restored_not_deleted_elsewhere() {
+    let (root, cloud, mut a, mut b) = setup("kayip");
+    a.write("x.gpx", "<gpx>x</gpx>");
+    a.data.meta.insert("x.gpx".into(), note("anı"));
+    a.data.places.insert("ev".into(), place("ev", "Ev"));
+    a.data.journal.insert("2024-05-01".into(), "güzeldi".into());
+    a.sync(&cloud, 1);
+    b.sync(&cloud, 2);
+    // A'nın veri dosyaları bozuldu: açılışta boş başlar, geçmişi unutulur.
+    a.data = LocalData::default();
+    let base_dir = root.join("a-veri");
+    std::fs::create_dir_all(&base_dir).unwrap();
+    std::fs::copy(&a.base, base_dir.join("esitleme.json")).unwrap();
+    forget_lost(
+        &base_dir,
+        &[
+            (META, true),
+            (PLACES, true),
+            (BOOKMARKS, false),
+            (JOURNAL, true),
+        ],
+    );
+    a.base = base_dir.join("esitleme.json");
+    a.sync(&cloud, 3);
+    b.sync(&cloud, 4);
+    for d in [&a, &b] {
+        assert_eq!(d.data.meta["x.gpx"].note, "anı");
+        assert_eq!(d.data.places["ev"].name, "Ev");
+        assert_eq!(d.data.journal["2024-05-01"], "güzeldi");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn stale_state_does_not_revert_newer_values() {
+    let (root, cloud, mut a, mut b) = setup("eski");
+    a.write("x.gpx", "<gpx>x</gpx>");
+    a.data.meta.insert("x.gpx".into(), note("N1"));
+    a.sync(&cloud, 10);
+    b.sync(&cloud, 11);
+    let old = std::fs::read(cloud.join(STATE)).unwrap();
+    a.data.meta.insert("x.gpx".into(), note("N2"));
+    a.write("x.gpx", "<gpx>x2</gpx>");
+    a.sync(&cloud, 12);
+    // B'nin bulutunda hâlâ eski durum var; başka bir değişiklikle üzerine yazar.
+    std::fs::write(cloud.join(STATE), old).unwrap();
+    b.data.places.insert("is".into(), place("is", "İş"));
+    b.sync(&cloud, 13);
+    a.sync(&cloud, 14);
+    assert_eq!(a.data.meta["x.gpx"].note, "N2");
+    assert_eq!(a.data.places["is"].name, "İş");
+    b.sync(&cloud, 15);
+    assert_eq!(b.data.meta["x.gpx"].note, "N2");
+    assert_eq!(b.read("x.gpx").as_deref(), Some("<gpx>x2</gpx>"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn later_edit_wins_even_if_that_clock_is_behind() {
+    let (root, cloud, mut a, mut b) = setup("saat");
+    a.write("x.gpx", "<gpx>x</gpx>");
+    a.data.meta.insert("x.gpx".into(), note("A"));
+    a.sync(&cloud, 1000);
+    b.sync(&cloud, 10);
+    b.data.meta.insert("x.gpx".into(), note("B"));
+    b.sync(&cloud, 20);
+    a.sync(&cloud, 1001);
+    assert_eq!(a.data.meta["x.gpx"].note, "B");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn emptied_library_asks_before_deleting_elsewhere() {
+    let (root, cloud, mut a, mut b) = setup("toplu");
+    for i in 0..6 {
+        a.write(&format!("{i}.gpx"), &format!("<gpx>{i}</gpx>"));
+    }
+    a.sync(&cloud, 1);
+    b.sync(&cloud, 2);
+    for i in 0..5 {
+        std::fs::remove_file(a.lib.0.join(format!("{i}.gpx"))).unwrap();
+    }
+    let e = a.try_sync(&cloud, 3, false).unwrap_err();
+    assert_eq!(e, format!("{MASS_DELETE}5"));
+    b.sync(&cloud, 4);
+    assert_eq!(b.names().len(), 6);
+    // Onaylanırsa silmeler bildirilir.
+    assert_eq!(a.try_sync(&cloud, 5, true).unwrap().removed_remote, 5);
+    b.sync(&cloud, 6);
+    assert_eq!(b.names(), vec!["5.gpx"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn moved_sync_folder_keeps_history() {
+    let (root, cloud, mut a, mut b) = setup("tasindi");
+    a.data.places.insert("ev".into(), place("ev", "Ev"));
+    a.sync(&cloud, 1);
+    b.sync(&cloud, 2);
+    b.data.places.insert("ev".into(), place("ev", "Evim"));
+    b.sync(&cloud, 3);
+    // A'da aynı ortak alan artık başka yolda (sürücü harfi değişti).
+    let moved = root.join("yeni-yol");
+    std::fs::rename(cloud.parent().unwrap(), &moved).unwrap();
+    a.sync(&moved.join(DIR), 4);
+    assert_eq!(a.data.places["ev"].name, "Evim");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn record_revived_by_an_edit_keeps_its_info() {
+    let (root, cloud, mut a, mut b) = setup("diril");
+    a.write("x.gpx", "<gpx>x</gpx>");
+    a.data.meta.insert("x.gpx".into(), note("anı"));
+    a.sync(&cloud, 1);
+    b.sync(&cloud, 2);
+    b.write("x.gpx", "<gpx>x düzenlendi</gpx>");
+    b.sync(&cloud, 3);
+    // A siler (bilgileri çöpteki yola taşınır), sonra eşitler.
+    std::fs::remove_file(a.lib.0.join("x.gpx")).unwrap();
+    a.data.meta.clear();
+    a.sync(&cloud, 4);
+    b.sync(&cloud, 5);
+    assert_eq!(a.data.meta["x.gpx"].note, "anı");
+    assert_eq!(b.data.meta["x.gpx"].note, "anı");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn version_rises_only_when_pins_are_used() {
+    let (root, cloud, mut a, _) = setup("surum");
+    let version = |c: &Path| read_json::<Remote>(&c.join(STATE)).unwrap().version;
+    a.write("x.gpx", "<gpx>x</gpx>");
+    a.data.meta.insert("x.gpx".into(), note("n"));
+    a.sync(&cloud, 1);
+    assert_eq!(version(&cloud), 1);
+    let mut m = note("n");
+    m.pins.push(crate::meta::Pin {
+        text: "mola".into(),
+        ..Default::default()
+    });
+    a.data.meta.insert("x.gpx".into(), m);
+    a.sync(&cloud, 2);
+    assert_eq!(version(&cloud), 2);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn hashes_survive_a_restart() {
+    // Diskten geri okunan koordinat aynı özeti vermeli (yoksa dokunulmamış
+    // yer "düzenlenmiş" sayılıp öbür cihazdaki değişikliği eziyordu).
+    let mut x = 0.123_456_789_f64;
+    for _ in 0..2000 {
+        x = (x * 997.013_7).fract();
+        let mut p = place("a", "b");
+        p.lat = x * 90.0;
+        p.lon = x * 179.9;
+        let back: NamedPlace = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(value_hash(&back), value_hash(&p));
+    }
 }

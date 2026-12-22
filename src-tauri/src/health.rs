@@ -115,6 +115,19 @@ pub(crate) fn ymd(ms: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// Kayıt, klasörünün çöp kutusunda mı ("<zaman>-<ad>").
+fn in_trash(path: &str) -> bool {
+    let p = Path::new(path);
+    let (Some(dir), Some(name)) = (p.parent(), p.file_name()) else {
+        return false;
+    };
+    let suffix = format!("-{}", name.to_string_lossy());
+    std::fs::read_dir(dir.join(".trash")).is_ok_and(|d| {
+        d.flatten()
+            .any(|e| e.file_name().to_string_lossy().ends_with(&suffix))
+    })
+}
+
 impl Health {
     pub(crate) fn open(root: &Path) -> Self {
         let path = root.join("arsiv-sagligi.json");
@@ -194,6 +207,16 @@ impl Health {
                 }
             }
         }
+        // Önceki denetimde olup artık klasörde bulunmayan kayıtlar: uygulamadan
+        // silinenlerin izi zaten atılmıştır ([`Health::forget`]); çöpte duranlar
+        // da kayıp değildir. Bir kez bildirilir.
+        let listed: std::collections::HashSet<&String> = files.iter().collect();
+        let mut gone: Vec<&String> = old
+            .keys()
+            .filter(|k| !listed.contains(k) && !Path::new(k).exists() && !in_trash(k))
+            .collect();
+        gone.sort();
+        r.missing.extend(gone.into_iter().cloned());
         {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
             s.prints = fresh;
@@ -202,6 +225,19 @@ impl Health {
         }
         self.save();
         r
+    }
+
+    /// Uygulamadan silinen kayıtlar bir sonraki denetimde "kayıp" sayılmaz.
+    pub(crate) fn forget(&self, paths: &[String]) {
+        {
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let n = s.prints.len();
+            s.prints.retain(|k, _| !paths.contains(k));
+            if s.prints.len() == n {
+                return;
+            }
+        }
+        self.save();
     }
 
     fn info(&self) -> Info {
@@ -258,7 +294,7 @@ pub(crate) fn verify_backup(
     let mut names = std::collections::HashSet::new();
     for i in 0..zip.len() {
         // Bildirim dosyası şifreli yedekte de açıktır.
-        let plain = zip.name_for_index(i) == Some("gpxer-yedek.json");
+        let plain = zip.index_for_name("gpxer-yedek.json") == Some(i);
         let opened = match password.filter(|_| !plain) {
             Some(pw) => zip.by_index_decrypt(i, pw.as_bytes()),
             None => zip.by_index(i),
@@ -270,7 +306,13 @@ pub(crate) fn verify_backup(
                 continue;
             }
         };
-        let full = e.name().to_owned();
+        let full = match e.name() {
+            Ok(n) => n.into_owned(),
+            Err(err) => {
+                v.bad.push(format!("#{i}: {err}"));
+                continue;
+            }
+        };
         let Some(name) = full
             .strip_prefix(crate::backup::RECORDS_DIR)
             .map(str::to_owned)
@@ -495,6 +537,32 @@ mod tests {
         assert_eq!(ymd(0), "1970-01-01");
         assert_eq!(ymd(1_709_164_800_000), "2024-02-29");
         assert_eq!(ymd(1_759_881_600_000), "2025-10-08");
+    }
+
+    #[test]
+    fn files_gone_from_the_listing_are_reported_once() {
+        let dir = std::env::temp_dir().join(format!("gpxer-health-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".trash")).unwrap();
+        let files: Vec<String> = ["a.gpx", "b.gpx", "c.gpx", "d.gpx"]
+            .iter()
+            .map(|n| {
+                let p = dir.join(n);
+                std::fs::write(&p, n).unwrap();
+                p.to_string_lossy().into_owned()
+            })
+            .collect();
+        let h = Health::open(&dir);
+        h.check(&files);
+        // a: uygulama dışında silindi, b: uygulamadan silindi, c: çöpte.
+        std::fs::remove_file(&files[0]).unwrap();
+        std::fs::remove_file(&files[1]).unwrap();
+        h.forget(&files[1..2]);
+        std::fs::rename(&files[2], dir.join(".trash/1720000000000-c.gpx")).unwrap();
+        let r = h.check(&files[3..]);
+        assert_eq!(r.missing, vec![files[0].clone()]);
+        assert!(h.check(&files[3..]).missing.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

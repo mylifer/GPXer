@@ -91,24 +91,24 @@ pub(crate) async fn attach_files(
     run_blocking(move || {
         let dir = app.state::<Attachments>();
         let store = app.state::<MetaStore>();
-        let mut meta = store.get(&path);
         let stamp = now_ms();
         let mut errors = Vec::new();
-        let mut added = 0;
+        let mut names = Vec::new();
         for f in &files {
             match dir.add(Path::new(f), stamp) {
-                Ok(name) => {
-                    meta.attachments.push(name);
-                    added += 1;
-                }
+                Ok(name) => names.push(name),
                 Err(e) => errors.push(e),
             }
         }
-        if added > 0 {
+        // Büyük dosyaların kopyası uzun sürebilir: bilgiler kopyadan sonra okunur.
+        let added = names.len();
+        let meta = if added > 0 {
             store
-                .set(&path, meta.clone())
-                .map_err(|e| format!("Kayıt bilgileri yazılamadı: {e}"))?;
-        }
+                .update(&path, |m| m.attachments.extend(names))
+                .map_err(|e| format!("Kayıt bilgileri yazılamadı: {e}"))?
+        } else {
+            store.get(&path)
+        };
         if !errors.is_empty() {
             let note = if added > 0 {
                 format!("{added} belge iliştirildi; iliştirilemeyenler: ")
@@ -144,10 +144,8 @@ pub(crate) async fn remove_attachment(
 ) -> Result<FileMeta, String> {
     run_blocking(move || {
         let store = app.state::<MetaStore>();
-        let mut meta = store.get(&path);
-        meta.attachments.retain(|a| *a != name);
-        store
-            .set(&path, meta.clone())
+        let meta = store
+            .update(&path, |m| m.attachments.retain(|a| *a != name))
             .map_err(|e| format!("Kayıt bilgileri yazılamadı: {e}"))?;
         let used = store.all().values().any(|m| m.attachments.contains(&name));
         if !used {

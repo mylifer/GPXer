@@ -2,7 +2,7 @@
 
 use crate::library::Library;
 use crate::meta::MetaStore;
-use crate::places::{privacy_zones, PlacesStore};
+use crate::places::PlacesStore;
 use crate::settings::SettingsStore;
 use crate::{prepared, read_raw, run_blocking};
 use base64::Engine;
@@ -106,7 +106,7 @@ pub(crate) async fn export_as(
         if same_file(Path::new(&src), Path::new(&dest)) {
             return Err("Kayıt kendi üzerine kaydedilemez; başka bir yer seçin".into());
         }
-        let zones = privacy_zones(&app.state::<PlacesStore>().all());
+        let zones = app.state::<PlacesStore>().zones()?;
         let copy = || {
             std::fs::copy(&src, &dest)
                 .map(|_| ())
@@ -207,10 +207,7 @@ pub(crate) async fn export_many(
             .collect::<Result<Vec<_>, _>>()?;
         // Parçalar birleştirilirken taşınır (kopyalanmaz).
         let mut merged = merge_for_export(parts);
-        gpx_core::ops::mask_zones(
-            &mut merged,
-            &privacy_zones(&app.state::<PlacesStore>().all()),
-        );
+        gpx_core::ops::mask_zones(&mut merged, &app.state::<PlacesStore>().zones()?);
         write_export(&merged, &format, activity, Path::new(&dest))
     })
     .await?

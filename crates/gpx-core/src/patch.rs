@@ -10,76 +10,90 @@
 //!
 //! Dosyanın yapısı beklenenle eşleşmezse `None`: çağıran baştan yazar.
 
-use crate::parse::{parse_gpx, Gpx, Point};
+use crate::parse::{is_cut_off, parse_gpx, read_lat_lon, Gpx, Point, Track};
+use crate::primary_segments;
 use crate::write::{format_time, point};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 
-/// Bir `<trkpt>`'nin özgün metindeki bayt aralığı.
+/// Bir noktanın özgün metindeki bayt aralığı.
 type Span = (usize, usize);
 
-/// İz segmentlerindeki `<trkpt>` aralıkları (belge sırasıyla; boş segmentler
-/// atlanır, ayrıştırıcı da onları atar).
-fn track_point_spans(text: &str) -> Option<Vec<Vec<Span>>> {
+/// Asıl segmentlerdeki nokta (`<trkpt>`; `route` ise `<rtept>`) aralıkları,
+/// belge sırasıyla. Boş segmentler ve konumu okunamayan noktalar atlanır:
+/// ayrıştırıcı da onları atar. Yarım dosyada kapanmamış son nokta alınmaz.
+fn point_spans(text: &str, route: bool) -> Option<Vec<Vec<Span>>> {
+    let (outer, seg_tag, pt_tag): (&[u8], &[u8], &[u8]) = if route {
+        (b"rte", b"rte", b"rtept")
+    } else {
+        (b"trk", b"trkseg", b"trkpt")
+    };
     let mut r = Reader::from_str(text);
+    r.config_mut().allow_dangling_amp = true;
     let mut segs: Vec<Vec<Span>> = Vec::new();
-    let mut in_trk = false;
+    let mut inside = false;
     let mut cur: Option<Vec<Span>> = None;
-    let mut open: Option<usize> = None;
+    // Açık nokta: başı ve konumu geçerli mi.
+    let mut open: Option<(usize, bool)> = None;
     let mut depth_in_pt = 0usize;
     loop {
         let before = r.buffer_position() as usize;
-        let ev = r.read_event().ok()?;
+        let ev = match r.read_event() {
+            Ok(e) => e,
+            // Yarım dosya: ayrıştırıcı da burada keser.
+            Err(e) if is_cut_off(&e) => Event::Eof,
+            Err(_) => return None,
+        };
         let after = r.buffer_position() as usize;
-        let local = |n: &[u8]| -> Vec<u8> { n.rsplit(|&c| c == b':').next().unwrap_or(n).to_vec() };
         match ev {
-            Event::Eof => break,
+            Event::Eof => {
+                segs.extend(cur.take().filter(|c| !c.is_empty()));
+                break;
+            }
             Event::Start(e) => {
-                let n = local(e.name().as_ref());
                 if open.is_some() {
                     depth_in_pt += 1;
                     continue;
                 }
-                match n.as_slice() {
-                    b"trk" => in_trk = true,
-                    b"trkseg" if in_trk => cur = Some(Vec::new()),
-                    b"trkpt" if cur.is_some() => {
-                        open = Some(before);
-                        depth_in_pt = 0;
-                    }
-                    _ => {}
+                let name = e.local_name();
+                let n = name.as_ref();
+                if n == outer {
+                    inside = true;
+                }
+                if n == seg_tag && inside {
+                    cur = Some(Vec::new());
+                } else if n == pt_tag && cur.is_some() {
+                    open = Some((before, read_lat_lon(&e).is_some()));
+                    depth_in_pt = 0;
                 }
             }
             Event::Empty(e) => {
-                if open.is_none() && local(e.name().as_ref()) == b"trkpt" {
+                if open.is_none() && e.local_name().as_ref() == pt_tag && read_lat_lon(&e).is_some()
+                {
                     if let Some(c) = cur.as_mut() {
                         c.push((before, after));
                     }
                 }
             }
             Event::End(e) => {
-                let n = local(e.name().as_ref());
-                if let Some(start) = open {
+                let name = e.local_name();
+                let n = name.as_ref();
+                if let Some((start, valid)) = open {
                     if depth_in_pt > 0 {
                         depth_in_pt -= 1;
-                        continue;
-                    }
-                    if n == b"trkpt" {
-                        cur.as_mut()?.push((start, after));
+                    } else if n == pt_tag {
+                        if valid {
+                            cur.as_mut()?.push((start, after));
+                        }
                         open = None;
                     }
                     continue;
                 }
-                match n.as_slice() {
-                    b"trkseg" => {
-                        if let Some(c) = cur.take() {
-                            if !c.is_empty() {
-                                segs.push(c);
-                            }
-                        }
-                    }
-                    b"trk" => in_trk = false,
-                    _ => {}
+                if n == seg_tag {
+                    segs.extend(cur.take().filter(|c| !c.is_empty()));
+                }
+                if n == outer {
+                    inside = false;
                 }
             }
             _ => {}
@@ -118,12 +132,13 @@ fn set_child(pt: &str, child: &str, value: Option<&str>) -> Option<String> {
     let open_end = pt.find('>')? + 1;
     let (head, body, tail) = if self_closing {
         let h = pt[..pt.rfind("/>")?].trim_end();
-        (format!("{h}>"), String::new(), String::from("</trkpt>"))
+        let name = h[1..].split(char::is_whitespace).next()?;
+        (format!("{h}>"), String::new(), format!("</{name}>"))
     } else {
         let close = pt.rfind("</")?;
         (
             pt[..open_end].to_owned(),
-            pt[open_end..close].to_owned(),
+            pt.get(open_end..close)?.to_owned(),
             pt[close..].to_owned(),
         )
     };
@@ -157,7 +172,17 @@ fn set_child(pt: &str, child: &str, value: Option<&str>) -> Option<String> {
                 None => format!("{}{}", &body[..at], &body[end..]),
             }
         }
-        (None, Some(v)) => format!("<{child}>{v}</{child}>{body}"),
+        (None, Some(v)) => {
+            // Noktanın öneki (gpx:trkpt) alt öğeye de yazılır.
+            let tag = head[1..]
+                .split(|c: char| c.is_whitespace() || c == '>')
+                .next()?;
+            let name = match tag.rsplit_once(':') {
+                Some((prefix, _)) => format!("{prefix}:{child}"),
+                None => child.to_owned(),
+            };
+            format!("<{name}>{v}</{name}>{body}")
+        }
         (None, None) => body,
     };
     Some(format!("{head}{new_body}{tail}"))
@@ -183,33 +208,63 @@ fn patch_point(raw: &str, old: &Point, new: &Point) -> Option<String> {
     Some(s)
 }
 
-fn same_place(a: &Point, b: &Point) -> bool {
-    a.lat == b.lat && a.lon == b.lon && a.time == b.time
+/// `new` ile `old`'un aynı noktaları sırayla içerip içermediği (yalnızca silme).
+fn only_removed(old: &[Point], new: &[Point]) -> bool {
+    let mut it = old.iter();
+    new.iter().all(|p| it.any(|q| q == p))
+}
+
+/// Özgün segmentlerin yeni kayıttaki karşılıkları. Bütün noktaları silinen
+/// segment (kayıtta artık yok) boş sayılır; eşleştirilemezse `None`.
+fn align<'a>(old: &[Track], new: &'a [Track]) -> Option<Vec<&'a [Point]>> {
+    if old.len() != new.len() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (o, n) in old.iter().zip(new) {
+        if o.segments.len() == n.segments.len() {
+            out.extend(n.segments.iter().map(Vec::as_slice));
+            continue;
+        }
+        let mut rest = n.segments.iter().peekable();
+        for seg in &o.segments {
+            match rest.next_if(|m| only_removed(seg, m)) {
+                Some(m) => out.push(m.as_slice()),
+                None => out.push(&[]),
+            }
+        }
+        if rest.next().is_some() {
+            return None;
+        }
+    }
+    Some(out)
 }
 
 /// `new`, özgün dosya `text` üzerine yamanmış olarak; yapı eşleşmezse `None`.
+/// İzsiz dosyada rota noktaları yamanır.
 pub fn patch_gpx(text: &str, new: &Gpx) -> Option<String> {
+    // Baştaki BOM atılır: okuyucunun bayt konumlarını kaydırır.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let old = parse_gpx(text.as_bytes()).ok()?;
-    // Yalnızca iz noktaları değişmiş olmalı.
-    if new.tracks.is_empty()
-        || old.tracks.len() != new.tracks.len()
-        || old.routes != new.routes
+    let route = old.tracks.is_empty();
+    let (old_main, new_main) = if route {
+        (&old.routes, &new.routes)
+    } else {
+        (&old.tracks, &new.tracks)
+    };
+    // Yalnızca asıl noktalar değişmiş olmalı.
+    if new_main.is_empty()
+        || route != new.tracks.is_empty()
+        || (!route && old.routes != new.routes)
         || old.waypoints != new.waypoints
         || old.name != new.name
     {
         return None;
     }
-    let spans = track_point_spans(text)?;
-    let old_segs: Vec<&Vec<Point>> = old.tracks.iter().flat_map(|t| t.segments.iter()).collect();
-    let new_segs: Vec<&Vec<Point>> = new.tracks.iter().flat_map(|t| t.segments.iter()).collect();
-    if spans.len() != old_segs.len()
-        || old_segs.len() != new_segs.len()
-        || spans.iter().zip(&old_segs).any(|(s, o)| s.len() != o.len())
-        || old
-            .tracks
-            .iter()
-            .zip(&new.tracks)
-            .any(|(a, b)| a.segments.len() != b.segments.len())
+    let spans = point_spans(text, route)?;
+    let old_segs: Vec<&Vec<Point>> = old_main.iter().flat_map(|t| t.segments.iter()).collect();
+    let new_segs = align(old_main, new_main)?;
+    if spans.len() != old_segs.len() || spans.iter().zip(&old_segs).any(|(s, o)| s.len() != o.len())
     {
         return None;
     }
@@ -227,60 +282,45 @@ pub fn patch_gpx(text: &str, new: &Gpx) -> Option<String> {
                 }
                 pos = sp[i].1;
             }
-            continue;
-        }
-        // Silinmiş noktalar: kalanlar sırayla eşleşiyorsa özgün metinleri korunur.
-        let mut keep = Vec::with_capacity(n.len());
-        let mut j = 0;
-        for (i, p) in o.iter().enumerate() {
-            if j < n.len() && same_place(p, &n[j]) {
-                keep.push(i);
-                j += 1;
-            }
-        }
-        let first = sp[0].0;
-        let last = sp[sp.len() - 1].1;
-        out.push_str(&text[pos..first]);
-        if j == n.len() && n.len() < o.len() {
-            // Noktalar arasındaki boşluk (girinti) ilk noktanınkiyle aynı tutulur.
-            let gap = if sp.len() > 1 {
-                &text[sp[0].1..sp[1].0]
-            } else {
-                "\n"
-            };
-            for (k, &i) in keep.iter().enumerate() {
-                if k > 0 {
-                    out.push_str(gap);
+        } else if only_removed(o, n) {
+            // Silinen noktalar önlerindeki girintiyle çıkarılır; kalanların ve
+            // aralarındaki her şeyin (açıklamalar) özgün metni korunur.
+            let mut j = 0;
+            for (i, p) in o.iter().enumerate() {
+                if n.get(j) == Some(p) {
+                    out.push_str(&text[pos..sp[i].1]);
+                    j += 1;
+                } else {
+                    out.push_str(text[pos..sp[i].0].trim_end());
                 }
-                out.push_str(raw(i));
+                pos = sp[i].1;
             }
         } else {
             // Geometri baştan değişti (yola oturtma): segment yeniden yazılır.
+            out.push_str(&text[pos..sp[0].0]);
             let mut seg = String::new();
             for p in n.iter() {
-                point(&mut seg, "trkpt", p, None, "");
+                point(&mut seg, if route { "rtept" } else { "trkpt" }, p, None, "");
             }
             out.push_str(seg.trim_end());
+            pos = sp[sp.len() - 1].1;
         }
-        pos = last;
     }
     out.push_str(&text[pos..]);
     // Güvenlik: yamalı dosya yeniden okunduğunda tam olarak istenen noktalar.
     let check = parse_gpx(out.as_bytes()).ok()?;
-    let got: Vec<&Point> = check
-        .tracks
-        .iter()
-        .flat_map(|t| t.segments.iter().flatten())
-        .collect();
-    let want: Vec<&Point> = new
-        .tracks
-        .iter()
-        .flat_map(|t| t.segments.iter().flatten())
-        .collect();
-    (got.len() == want.len()
+    let got = primary_segments(&check);
+    let want = primary_segments(new);
+    let same = |a: &Point, b: &Point| {
+        a.lat == b.lat && a.lon == b.lon && a.time == b.time && a.ele == b.ele
+    };
+    (check.tracks.is_empty() == route
+        && got.iter().map(|s| s.len()).sum::<usize>()
+            == want.iter().map(|s| s.len()).sum::<usize>()
         && got
             .iter()
-            .zip(&want)
-            .all(|(a, b)| same_place(a, b) && a.ele == b.ele))
+            .flat_map(|s| s.iter())
+            .zip(want.iter().flat_map(|s| s.iter()))
+            .all(|(a, b)| same(a, b)))
     .then_some(out)
 }

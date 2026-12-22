@@ -3,6 +3,9 @@
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::AppHandle;
 
+/// "Çık" öğesinin kimliği.
+pub(crate) const QUIT: &str = "quit";
+
 pub(crate) fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     build_menu_in(app, false)
 }
@@ -89,6 +92,15 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
         .accelerator("CmdOrCtrl+K")
         .build(app)?;
 
+    // Hazır "çık" öğesi pencereyi kapatmadan süreci bitirir ve yazılmakta olan
+    // not kaybolabilirdi: pencere kapatılır (bkz. lib.rs, CloseRequested).
+    let quit = if cfg!(target_os = "macos") {
+        MenuItemBuilder::with_id(QUIT, l("GPXer'dan Çık", "Quit GPXer")).accelerator("Cmd+Q")
+    } else {
+        MenuItemBuilder::with_id(QUIT, l("Çıkış", "Quit"))
+    }
+    .build(app)?;
+
     let mut file = SubmenuBuilder::new(app, l("Dosya", "File"))
         .item(&open_files)
         .item(&open_folder)
@@ -104,11 +116,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
         .item(&trash)
         .item(&close_all);
     if !cfg!(target_os = "macos") {
-        file = file
-            .separator()
-            .item(&settings)
-            .separator()
-            .quit_with_text(l("Çıkış", "Quit"));
+        file = file.separator().item(&settings).separator().item(&quit);
     }
     let file = file.build()?;
 
@@ -144,7 +152,7 @@ fn build_menu_in(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<t
             .hide_others_with_text(l("Diğerlerini Gizle", "Hide Others"))
             .show_all_with_text(l("Tümünü Göster", "Show All"))
             .separator()
-            .quit_with_text(l("GPXer'dan Çık", "Quit GPXer"))
+            .item(&quit)
             .build()?;
         menu = menu.item(&app_menu);
     }

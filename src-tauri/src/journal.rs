@@ -11,6 +11,8 @@ pub struct JournalStore {
     path: PathBuf,
     days: Mutex<BTreeMap<String, String>>,
     locked: Option<String>,
+    /// Bu açılışta dosyadan okunamadı ya da dosya yoktu.
+    pub(crate) fresh: bool,
 }
 
 /// Gün anahtarı geçerli mi (yyyy-aa-gg).
@@ -32,7 +34,13 @@ impl JournalStore {
             path,
             days: Mutex::new(loaded.value),
             locked: loaded.locked,
+            fresh: loaded.fresh,
         }
+    }
+
+    /// Dosya okunamadığı için değişiklik kaydedilemiyorsa nedeni.
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.locked.as_deref()
     }
 
     pub fn all(&self) -> BTreeMap<String, String> {
@@ -40,12 +48,19 @@ impl JournalStore {
     }
 
     /// Bütün günleri yazar (boş metinli günler atılır).
-    pub fn set_all(&self, mut days: BTreeMap<String, String>) -> std::io::Result<()> {
+    pub fn set_all(&self, days: BTreeMap<String, String>) -> std::io::Result<()> {
+        self.write(&mut self.days.lock().unwrap(), days)
+    }
+
+    fn write(
+        &self,
+        cur: &mut BTreeMap<String, String>,
+        mut days: BTreeMap<String, String>,
+    ) -> std::io::Result<()> {
         if let Some(why) = &self.locked {
             return Err(std::io::Error::other(why.clone()));
         }
         days.retain(|d, t| valid_day(d) && !t.trim().is_empty());
-        let mut cur = self.days.lock().unwrap();
         let bytes = serde_json::to_vec_pretty(&days).map_err(std::io::Error::other)?;
         crate::store::write_atomic(&self.path, &bytes)?;
         *cur = days;
@@ -56,13 +71,15 @@ impl JournalStore {
         if !valid_day(day) {
             return Err(std::io::Error::other("Geçersiz gün"));
         }
-        let mut all = self.all();
+        // Okuma ve yazma tek kilitte: aynı anda iki günün notu birbirini silmesin.
+        let mut cur = self.days.lock().unwrap();
+        let mut all = cur.clone();
         if text.trim().is_empty() {
             all.remove(day);
         } else {
             all.insert(day.to_owned(), text.to_owned());
         }
-        self.set_all(all)
+        self.write(&mut cur, all)
     }
 }
 
@@ -93,6 +110,17 @@ mod tests {
         let s = JournalStore::open(&dir);
         s.set_day("2024-07-09", "Babamla Datça'ya gittik").unwrap();
         assert!(s.set_day("09.07.2024", "x").is_err());
+        // Kapanışta günler aynı anda yazılır: hiçbiri kaybolmaz.
+        std::thread::scope(|t| {
+            for d in 10..30 {
+                let s = &s;
+                t.spawn(move || s.set_day(&format!("2024-08-{d}"), "x").unwrap());
+            }
+        });
+        assert_eq!(s.all().len(), 21);
+        for d in 10..30 {
+            s.set_day(&format!("2024-08-{d}"), "").unwrap();
+        }
         let s = JournalStore::open(&dir);
         assert_eq!(
             s.all().get("2024-07-09").map(String::as_str),

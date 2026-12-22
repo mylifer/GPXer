@@ -11,6 +11,12 @@
 //! - Bulut istemcisinin henüz indirmediği dosyalar sonraki eşitlemeye kalır.
 //! - Aynı adla iki cihazda farklı içerik oluşmuşsa ikisine de dokunulmaz,
 //!   çakışma olarak bildirilir.
+//! - Uzaktan gelen içerik yereldekinin yerine yazılmadan önce eskisi çöp
+//!   kutusunda saklanır.
+//! - Yerel veri dosyası okunamadıysa boş liste "hepsi silindi" sayılmaz
+//!   ([`forget_lost`]); kayıtların çoğu birden kaybolduysa sorulur.
+//! - Eski kopyasını yazan bir cihaz yeni değişiklikleri geri alamaz: her
+//!   öğenin zamanı izlenir.
 
 use crate::bookmarks::{Bookmark, BookmarkStore};
 use crate::library::{Library, LoadResult};
@@ -24,11 +30,30 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
-const VERSION: u32 = 1;
+/// Bu sürümün okuyabildiği en yeni durum biçimi. Eski sürümler bilmedikleri
+/// alanları durumu yeniden yazarken atar; `FileMeta`, `NamedPlace` ya da
+/// `Bookmark`'a eklenen alan kaybolmasın diye o alan kullanıldığında biçim
+/// yükseltilir ([`needed_version`]) ve eski sürümler "önce güncelleyin" der.
+/// 2: harita notları (`FileMeta::pins`).
+const VERSION: u32 = 2;
 const DIR: &str = "GPXer-esitleme";
 const RECORDS: &str = "kayitlar";
 const ATTACHMENTS: &str = "ekler";
 const STATE: &str = "durum.json";
+
+/// Kayıt dışı bölümlerin adları.
+pub(crate) const META: &str = "meta";
+pub(crate) const PLACES: &str = "places";
+pub(crate) const BOOKMARKS: &str = "bookmarks";
+pub(crate) const JOURNAL: &str = "journal";
+/// `Base::times` içinde kayıtların bölümü.
+const FILES: &str = "records";
+
+/// Yereldeki kayıtların çoğu birden kaybolmuş: kullanıcı onaylamadan öbür
+/// cihazlardan silinmez. Arayüz bu öneki tanıyıp sorar.
+const MASS_DELETE: &str = "TOPLU_SILME:";
+/// Bu sayıdan az kayıp sorulmaz.
+const MASS_DELETE_MIN: usize = 5;
 
 /// Kararlı 64 bit özet (FNV-1a): Rust sürümünden bağımsız, cihazlar arasında aynı.
 fn fnv(bytes: &[u8]) -> String {
@@ -64,6 +89,8 @@ struct Stamped<T> {
 #[serde(default)]
 struct Remote {
     version: u32,
+    /// Ortak alanın kimliği: klasörün yolu değişse de aynı alan tanınır.
+    id: String,
     records: BTreeMap<String, RemoteRecord>,
     meta: BTreeMap<String, Stamped<FileMeta>>,
     places: BTreeMap<String, Stamped<NamedPlace>>,
@@ -85,8 +112,13 @@ struct BaseRecord {
 #[derive(Serialize, Deserialize, Default, Debug)]
 #[serde(default)]
 struct Base {
-    /// Hangi klasörle eşitlendi (klasör değişince sıfırdan başlanır).
+    /// Hangi klasörle eşitlendi (başka bir ortak alansa sıfırdan başlanır).
     folder: String,
+    /// Ortak alanın kimliği (bkz. `Remote::id`).
+    id: String,
+    /// Bölüm → öğe → bilinen son değişikliğin zamanı. Uzaktaki daha eskiyse
+    /// başka bir cihaz eski kopyasını yazmıştır.
+    times: BTreeMap<String, BTreeMap<String, i64>>,
     records: BTreeMap<String, BaseRecord>,
     meta: BTreeMap<String, String>,
     places: BTreeMap<String, String>,
@@ -179,6 +211,9 @@ pub(crate) struct SyncCounts {
     pub removed_local: usize,
     pub removed_remote: usize,
     pub conflicts: Vec<String>,
+    /// İki cihazda da düzenlenmiş; buradaki hali gönderilen kayıtlar (öbür
+    /// cihaz kendi halini çöp kutusunda saklar).
+    pub kept_mine: Vec<String>,
     pub waiting: usize,
     pub meta_changed: bool,
     pub places_changed: bool,
@@ -215,13 +250,60 @@ fn safe_name(name: &str) -> bool {
             .is_some_and(|e| e.eq_ignore_ascii_case("gpx"))
 }
 
+/// Durumdaki verinin gerektirdiği biçim sürümü.
+fn needed_version(remote: &Remote) -> u32 {
+    let pins = |m: &Stamped<FileMeta>| m.v.as_ref().is_some_and(|m| !m.pins.is_empty());
+    if remote.meta.values().any(pins) {
+        2
+    } else {
+        1
+    }
+}
+
+/// Yeni değişikliğin zamanı: şimdi, ama bilinen her zamandan sonra (cihaz
+/// saatleri farklı olsa da sonraki değişiklik eski sayılmaz).
+fn next_time(now: i64, known: i64, remote: Option<i64>) -> i64 {
+    now.max(known + 1).max(remote.map_or(0, |t| t + 1))
+}
+
+/// Açılışta dosyadan okunamayan bölümlerin eşitleme geçmişini siler: boş
+/// yerel liste "hepsi silindi" değil "hiç eşitlenmemiş" sayılır ve veriler
+/// ortak alandan geri gelir.
+pub(crate) fn forget_lost(root: &Path, sections: &[(&str, bool)]) {
+    let path = root.join("esitleme.json");
+    let Ok(mut base) = read_json::<Base>(&path) else {
+        return;
+    };
+    let mut changed = false;
+    for (name, _) in sections.iter().filter(|(_, lost)| *lost) {
+        let hashes = match *name {
+            META => &mut base.meta,
+            PLACES => &mut base.places,
+            BOOKMARKS => &mut base.bookmarks,
+            JOURNAL => &mut base.journal,
+            _ => continue,
+        };
+        changed |= !hashes.is_empty() || base.times.contains_key(*name);
+        hashes.clear();
+        base.times.remove(*name);
+    }
+    if changed {
+        if let Err(e) = write_json(&path, &base) {
+            eprintln!("{e}");
+        }
+    }
+}
+
 /// Bilgi, yer ve yer imleri için üç yönlü birleştirme. Yerel değişiklik ve
-/// uzaktaki değişiklik çakışırsa yerel kazanır (zamanı eşitleme anı).
+/// uzaktaki değişiklik çakışırsa yerel kazanır.
+/// `times`: öğelerin bilinen son değişiklik zamanları; uzaktaki daha eskiyse
+/// (başka cihaz eski kopyasını yazmış) yereldeki yeniden gönderilir.
 /// `applicable`: uzaktaki öğe yerelde uygulanabilir mi (bilgiler için kayıt yerelde var mı).
 fn merge_values<T: Serialize + Clone>(
     local: &mut BTreeMap<String, T>,
     base: &mut BTreeMap<String, String>,
     remote: &mut BTreeMap<String, Stamped<T>>,
+    times: &mut BTreeMap<String, i64>,
     now: i64,
     applicable: impl Fn(&str) -> bool,
 ) -> (bool, bool) {
@@ -240,15 +322,21 @@ fn merge_values<T: Serialize + Clone>(
         let l_changed = lh != bh;
         // Uzakta hiç olmayan öğe "değişmedi" sayılır (silme değil).
         let r_changed = r.is_some() && rh != bh;
-        if l_changed {
+        let known = times.get(&k).copied().unwrap_or(0);
+        let rt = r.map(|r| r.t);
+        let next = next_time(now, known, rt);
+        let stale = r_changed && rt.is_some_and(|t| t < known);
+        if l_changed || stale {
             if lh == rh && r.is_some() {
                 // İki taraf aynı sonuca varmış.
+                times.insert(k.clone(), known.max(rt.unwrap_or(0)));
             } else {
+                times.insert(k.clone(), next);
                 remote.insert(
                     k.clone(),
                     Stamped {
                         v: local.get(&k).cloned(),
-                        t: now,
+                        t: next,
                     },
                 );
                 remote_changed = true;
@@ -270,20 +358,24 @@ fn merge_values<T: Serialize + Clone>(
                 }
             }
             local_changed = true;
+            times.insert(k.clone(), rt.unwrap_or(0));
             match rh {
                 Some(h) => base.insert(k, h),
                 None => base.remove(&k),
             };
         } else if r.is_none() && lh.is_some() {
             // Uzakta kaybolmuş (durum dosyası başka cihazca ezilmiş): yeniden yaz.
+            times.insert(k.clone(), next);
             remote.insert(
                 k.clone(),
                 Stamped {
                     v: local.get(&k).cloned(),
-                    t: now,
+                    t: next,
                 },
             );
             remote_changed = true;
+        } else if let Some(t) = rt {
+            times.insert(k, known.max(t));
         }
     }
     (local_changed, remote_changed)
@@ -303,14 +395,19 @@ fn record_base(local: &dyn LocalRecords, base: &mut Base, name: &str, hash: &str
     );
 }
 
-/// Eşitlemenin çekirdeği: `root` klasördeki ortak alan, `base_path` bu cihazın durumu.
-pub(crate) fn sync_core(
+/// Eşitlemenin çekirdeği: `root` klasördeki ortak alan, `base_path` bu cihazın
+/// durumu. Bu cihazın yeni durumu döner; `data` kalıcı olarak yazıldıktan
+/// sonra kaydedilmelidir (önce kaydedilirse yarıda kesilen eşitlemede eski
+/// yerel bilgi "düzenleme" sayılıp uzaktakini ezerdi).
+/// `allow_mass`: kayıtların çoğunun silinmesi onaylandı.
+fn sync_core(
     root: &Path,
     base_path: &Path,
     local: &mut dyn LocalRecords,
     data: &mut LocalData,
     now: i64,
-) -> Result<SyncCounts, String> {
+    allow_mass: bool,
+) -> Result<(SyncCounts, Base), String> {
     let rec_dir = root.join(RECORDS);
     std::fs::create_dir_all(&rec_dir)
         .map_err(|e| format!("Eşitleme klasörü oluşturulamadı: {e}"))?;
@@ -322,20 +419,41 @@ pub(crate) fn sync_core(
                 .into(),
         );
     }
-    remote.version = VERSION;
     let mut base: Base = read_json(base_path)?;
+    let mut remote_changed = false;
     let folder = root.to_string_lossy().into_owned();
-    if base.folder != folder {
+    let same_area = !base.id.is_empty() && base.id == remote.id;
+    if base.folder != folder && !same_area {
         // Başka bir klasörle eşitleniyordu: geçmiş geçersiz (silme yapılmaz).
-        base = Base {
-            folder,
-            ..Default::default()
-        };
+        base = Base::default();
     }
+    base.folder = folder;
+    if remote.id.is_empty() {
+        // Yeni alan ya da kimliği tanımayan eski bir sürüm durumu yeniden yazmış.
+        remote.id = if base.id.is_empty() {
+            fnv(format!("{now}-{}-{}", std::process::id(), base_path.display()).as_bytes())
+        } else {
+            base.id.clone()
+        };
+        remote_changed = true;
+    }
+    base.id = remote.id.clone();
+    let mut times = base.times.remove(FILES).unwrap_or_default();
+    let mut revived: Vec<String> = Vec::new();
     let mut c = SyncCounts::default();
 
     // ---------- Kayıtlar ----------
     let files = local.list();
+    // Kütüphane klasörü uygulama dışında boşaltılmış ya da taşınmış olabilir.
+    let expected = base.records.values().filter(|b| b.present).count();
+    let lost = base
+        .records
+        .iter()
+        .filter(|(n, b)| b.present && !files.contains_key(*n))
+        .count();
+    if !allow_mass && lost >= MASS_DELETE_MIN && lost * 2 > expected {
+        return Err(format!("{MASS_DELETE}{lost}"));
+    }
     let hash_of = |name: &str, path: &Path, size: u64, mtime: i64, base: &Base| -> Option<String> {
         match base.records.get(name) {
             Some(b) if b.present && b.size == size && b.mtime == mtime => Some(b.hash.clone()),
@@ -365,8 +483,14 @@ pub(crate) fn sync_core(
         let b = base.records.get(&name).cloned();
         let r = remote.records.get(&name).cloned();
         let r_live = r.as_ref().filter(|r| !r.deleted);
+        let known = times.get(&name).copied().unwrap_or(0);
+        let next = next_time(now, known, r.as_ref().map(|r| r.t));
+        // Uzaktaki durum bizim bildiğimizden eski (başka cihaz eski kopyasını yazmış).
+        let stale = r.as_ref().is_some_and(|r| r.t < known);
+        times.insert(name.clone(), known.max(r.as_ref().map_or(0, |r| r.t)));
         let push = |c: &mut SyncCounts,
                     remote: &mut Remote,
+                    times: &mut BTreeMap<String, i64>,
                     path: &Path,
                     hash: &str|
          -> Result<(), String> {
@@ -377,10 +501,11 @@ pub(crate) fn sync_core(
                 name.clone(),
                 RemoteRecord {
                     hash: hash.to_owned(),
-                    t: now,
+                    t: next,
                     deleted: false,
                 },
             );
+            times.insert(name.clone(), next);
             c.pushed += 1;
             Ok(())
         };
@@ -398,7 +523,7 @@ pub(crate) fn sync_core(
                         c.conflicts.push(name.clone());
                         continue;
                     }
-                    None => push(&mut c, &mut remote, &path, &lh)?,
+                    None => push(&mut c, &mut remote, &mut times, &path, &lh)?,
                 }
                 base.records.insert(
                     name.clone(),
@@ -413,6 +538,13 @@ pub(crate) fn sync_core(
             (Some((lh, size, mtime, path)), Some(b)) => {
                 let changed = lh != b.hash;
                 match r.as_ref() {
+                    // Eski kopya: yereldeki yeniden gönderilir.
+                    Some(r) if stale && r.hash != lh => {
+                        push(&mut c, &mut remote, &mut times, &path, &lh)?;
+                    }
+                    Some(r) if stale && r.deleted => {
+                        push(&mut c, &mut remote, &mut times, &path, &lh)?;
+                    }
                     // Öbür cihaz bu içeriği sildi; burada değişmemiş: sil.
                     Some(r) if r.deleted && !changed && r.hash == b.hash => {
                         local.remove(&name)?;
@@ -435,10 +567,12 @@ pub(crate) fn sync_core(
                     Some(r) if !r.deleted && r.hash == lh => {}
                     Some(r) if !r.deleted && r.hash != b.hash && changed => {
                         // İki tarafta da değişmiş: bu cihazdaki kazanır.
-                        c.conflicts.push(name.clone());
-                        push(&mut c, &mut remote, &path, &lh)?;
+                        c.kept_mine.push(name.clone());
+                        push(&mut c, &mut remote, &mut times, &path, &lh)?;
                     }
-                    _ if changed || r_live.is_none() => push(&mut c, &mut remote, &path, &lh)?,
+                    _ if changed || r_live.is_none() => {
+                        push(&mut c, &mut remote, &mut times, &path, &lh)?;
+                    }
                     _ => {}
                 }
                 base.records.insert(
@@ -460,10 +594,11 @@ pub(crate) fn sync_core(
                             name.clone(),
                             RemoteRecord {
                                 hash: b.hash.clone(),
-                                t: now,
+                                t: next,
                                 deleted: true,
                             },
                         );
+                        times.insert(name.clone(), next);
                         c.removed_remote += 1;
                         base.records.remove(&name);
                     }
@@ -477,6 +612,7 @@ pub(crate) fn sync_core(
                         c.pulled += added as usize;
                         let hash = r.hash.clone();
                         record_base(&*local, &mut base, &name, &hash, added);
+                        revived.push(name.clone());
                     }
                     None => {
                         base.records.remove(&name);
@@ -506,17 +642,34 @@ pub(crate) fn sync_core(
         }
     }
 
+    times.retain(|n, _| remote.records.contains_key(n));
+    base.times.insert(FILES.into(), times);
+
     // ---------- Bilgiler, yerler, yer imleri ----------
+    // Geri gelen kaydın bilgileri de geri gelir: burada silinirken giden
+    // bilgiler "bilgisi silindi" sayılmaz.
+    for n in &revived {
+        base.meta.remove(n);
+        if let Some(t) = base.times.get_mut(META) {
+            t.remove(n);
+        }
+    }
     let present: BTreeSet<String> = local.list().into_keys().collect();
-    let (lc, rc) = merge_values(&mut data.meta, &mut base.meta, &mut remote.meta, now, |k| {
-        present.contains(k)
-    });
+    let (lc, rc) = merge_values(
+        &mut data.meta,
+        &mut base.meta,
+        &mut remote.meta,
+        base.times.entry(META.into()).or_default(),
+        now,
+        |k| present.contains(k),
+    );
     c.meta_changed = lc;
-    let mut remote_changed = rc;
+    remote_changed |= rc;
     let (lc, rc) = merge_values(
         &mut data.places,
         &mut base.places,
         &mut remote.places,
+        base.times.entry(PLACES.into()).or_default(),
         now,
         |_| true,
     );
@@ -526,6 +679,7 @@ pub(crate) fn sync_core(
         &mut data.bookmarks,
         &mut base.bookmarks,
         &mut remote.bookmarks,
+        base.times.entry(BOOKMARKS.into()).or_default(),
         now,
         |_| true,
     );
@@ -535,18 +689,19 @@ pub(crate) fn sync_core(
         &mut data.journal,
         &mut base.journal,
         &mut remote.journal,
+        base.times.entry(JOURNAL.into()).or_default(),
         now,
         |_| true,
     );
     c.journal_changed = lc;
     remote_changed |= rc;
 
+    remote.version = remote.version.max(needed_version(&remote));
     if remote_changed || c.pushed > 0 || c.removed_remote > 0 || !state_path.exists() {
         write_json(&state_path, &remote)?;
     }
     base.last = now;
-    write_json(base_path, &base)?;
-    Ok(c)
+    Ok((c, base))
 }
 
 /// Dosyanın boyutu ve değiştirilme zamanı (ms).
@@ -623,8 +778,15 @@ impl LocalRecords for AppRecords<'_> {
 
     fn replace(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let path = self.library().dir.join(name);
-        crate::store::write_atomic(&path, bytes)
-            .map_err(|e| format!("{name} güncellenemedi: {e}"))?;
+        let p = path.to_string_lossy().into_owned();
+        // Buradaki hal çöp kutusunda saklanır: iki cihazda ayrı ayrı oluşmuş
+        // ya da düzenlenmiş bir kayıt geri alınabilsin.
+        let kept = self.library().keep_previous(&p)?;
+        crate::store::write_atomic(&path, bytes).map_err(|e| {
+            let _ = std::fs::remove_file(&kept);
+            format!("{name} güncellenemedi: {e}")
+        })?;
+        self.library().content_changed(&p);
         let r = self.load(&path);
         self.updated.push(r);
         Ok(())
@@ -639,6 +801,9 @@ impl LocalRecords for AppRecords<'_> {
         for it in &items {
             meta.rename(&it.original, &it.trashed);
         }
+        self.app
+            .state::<crate::health::Health>()
+            .forget(std::slice::from_ref(&p));
         self.removed.push(p);
         Ok(())
     }
@@ -690,9 +855,13 @@ pub(crate) fn sync_info(app: AppHandle) -> SyncInfo {
     SyncInfo { folder, last }
 }
 
-/// Seçili klasörle şimdi eşitler.
+/// Seçili klasörle şimdi eşitler. `allow_mass`: kayıtların çoğunun burada
+/// bulunmaması bilerek (silmeler öbür cihazlara bildirilsin).
 #[tauri::command]
-pub(crate) async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
+pub(crate) async fn sync_now(
+    app: AppHandle,
+    allow_mass: Option<bool>,
+) -> Result<SyncReport, String> {
     static RUNNING: Mutex<()> = Mutex::new(());
     run_blocking(move || {
         let Ok(_one) = RUNNING.try_lock() else {
@@ -711,6 +880,20 @@ pub(crate) async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
         }
         let root = Path::new(&folder).join(DIR);
         let library_dir = app.state::<Library>().dir.clone();
+        // Okunamayan klasör ya da veri dosyası boş sayılmaz.
+        std::fs::read_dir(&library_dir).map_err(|e| format!("Kütüphane klasörü okunamadı: {e}"))?;
+        if let Some(why) = [
+            app.state::<MetaStore>().problem(),
+            app.state::<PlacesStore>().problem(),
+            app.state::<BookmarkStore>().problem(),
+            app.state::<crate::journal::JournalStore>().problem(),
+        ]
+        .into_iter()
+        .flatten()
+        .next()
+        {
+            return Err(format!("Eşitleme yapılmadı. {why}"));
+        }
         // Yereldeki bilgiler kayıt adına göre.
         let meta_all = app.state::<MetaStore>().all();
         let mut data = LocalData {
@@ -751,7 +934,15 @@ pub(crate) async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis() as i64);
-        let counts = sync_core(&root, &base_path(&app)?, &mut records, &mut data, now)?;
+        let base_file = base_path(&app)?;
+        let (counts, base) = sync_core(
+            &root,
+            &base_file,
+            &mut records,
+            &mut data,
+            now,
+            allow_mass.unwrap_or(false),
+        )?;
         let (added, updated, removed) = (records.added, records.updated, records.removed);
         let _ = app.state::<Library>().flush_cache();
         if counts.meta_changed {
@@ -819,6 +1010,8 @@ pub(crate) async fn sync_now(app: AppHandle) -> Result<SyncReport, String> {
                 .set_all(merged)
                 .map_err(|e| format!("Günlük yazılamadı: {e}"))?;
         }
+        // Yerel veriler yazıldı: bu cihazın durumu ancak şimdi ilerler.
+        write_json(&base_file, &base)?;
         // Ekler: kayıt bilgilerinin andığı belgeler, eksik olan tarafa kopyalanır.
         // Adları zaman damgalı ve değişmez olduğundan çakışma yoktur.
         let mut counts = counts;

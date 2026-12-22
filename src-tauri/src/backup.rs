@@ -235,7 +235,8 @@ fn extract(src: &Path, tmp: &Path, password: Option<&str>) -> Result<Extracted, 
     };
     // Parolanın doğruluğu ilk şifreli dosyada denenir.
     if let Some(pw) = pw {
-        if let Some(i) = (0..zip.len()).find(|&i| zip.name_for_index(i) != Some(MANIFEST_FILE)) {
+        let manifest_at = zip.index_for_name(MANIFEST_FILE);
+        if let Some(i) = (0..zip.len()).find(|&i| Some(i) != manifest_at) {
             let mut f = zip.by_index_decrypt(i, pw).map_err(|e| match e {
                 zip::result::ZipError::InvalidPassword => "Parola yanlış".to_string(),
                 e => e.to_string(),
@@ -275,8 +276,8 @@ fn extract(src: &Path, tmp: &Path, password: Option<&str>) -> Result<Extracted, 
     for i in 0..zip.len() {
         let Some(name) = zip
             .name_for_index(i)
-            .and_then(|n| n.strip_prefix(ATTACH_DIR))
-            .map(str::to_owned)
+            .and_then(Result::ok)
+            .and_then(|n| n.strip_prefix(ATTACH_DIR).map(str::to_owned))
         else {
             continue;
         };
@@ -301,8 +302,8 @@ fn extract(src: &Path, tmp: &Path, password: Option<&str>) -> Result<Extracted, 
     for i in 0..zip.len() {
         let Some(name) = zip
             .name_for_index(i)
-            .and_then(|n| n.strip_prefix(RECORDS_DIR))
-            .map(str::to_owned)
+            .and_then(Result::ok)
+            .and_then(|n| n.strip_prefix(RECORDS_DIR).map(str::to_owned))
         else {
             continue;
         };

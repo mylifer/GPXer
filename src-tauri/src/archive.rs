@@ -91,7 +91,10 @@ fn extract_from<R: Read + Seek>(
         if f.is_dir() {
             continue;
         }
-        let name = f.name().to_owned();
+        let Ok(name) = f.name().map(|n| n.into_owned()) else {
+            out.skipped += 1;
+            continue;
+        };
         let lower = name.to_ascii_lowercase();
         if lower.ends_with("activities.csv") {
             let mut s = String::new();

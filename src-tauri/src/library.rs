@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Önbellek biçimi ya da özet hesaplaması değiştiğinde artırılır; eski
 /// önbellek yok sayılır.
-const CACHE_VERSION: u32 = 24;
+const CACHE_VERSION: u32 = 25;
 /// Bellekte tutulan hazırlanmış (temizlenmiş) kayıt sayısı.
 const PREPARED_KEEP: usize = 4;
 /// Çöp kutusundaki dosyalar bu süreden sonra kalıcı olarak silinir.
@@ -561,13 +561,29 @@ impl Library {
         }
         let bytes = std::fs::read(prev).map_err(|e| e.to_string())?;
         crate::store::write_atomic(Path::new(path), &bytes).map_err(|e| e.to_string())?;
+        self.content_changed(path);
         let _ = std::fs::remove_file(prev);
         Ok(())
     }
 
+    /// Dosyanın içeriği yerinde değişti: eski içeriğin parmak izi unutulur.
+    /// Yoksa eski hali çöpten geri getirmek ya da yeniden eklemek "zaten var"
+    /// sayılıyordu. Yenisi yüklenince [`Library::add`] ekler.
+    pub fn content_changed(&self, path: &str) {
+        self.known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|_, v| v != path);
+    }
+
     /// Yeni oluşturulan (kırpılan, birleştirilen…) bir kaydı kütüphaneye yazar.
     pub fn write_new(&self, name: &str, text: &str) -> std::io::Result<PathBuf> {
-        self.write_unique(&safe_stem(name), text.as_bytes())
+        let p = self.write_unique(&safe_stem(name), text.as_bytes())?;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&p)?
+            .sync_all()?;
+        Ok(p)
     }
 
     /// Kütüphanedeki dosyanın hazırlanmış (temizlenmiş) hali. Son kullanılan

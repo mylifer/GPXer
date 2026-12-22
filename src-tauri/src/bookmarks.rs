@@ -27,6 +27,8 @@ pub struct BookmarkStore {
     path: PathBuf,
     list: Mutex<Vec<Bookmark>>,
     locked: Option<String>,
+    /// Bu açılışta dosyadan okunamadı ya da dosya yoktu.
+    pub(crate) fresh: bool,
 }
 
 impl BookmarkStore {
@@ -37,7 +39,13 @@ impl BookmarkStore {
             path,
             list: Mutex::new(loaded.value),
             locked: loaded.locked,
+            fresh: loaded.fresh,
         }
+    }
+
+    /// Dosya okunamadığı için değişiklik kaydedilemiyorsa nedeni.
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.locked.as_deref()
     }
 
     pub fn all(&self) -> Vec<Bookmark> {

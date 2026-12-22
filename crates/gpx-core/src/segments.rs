@@ -35,6 +35,8 @@ const GAP_MIN_M_UNTIMED: f64 = 10_000.0;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct GapRule {
     min_ms: i64,
+    /// Zamansız iki nokta arasında boşluk sayılan en kısa uzaklık.
+    untimed_m: f64,
 }
 
 impl GapRule {
@@ -42,8 +44,22 @@ impl GapRule {
     /// bununla kesilir. Seyrek kayıtta uyarlanmış kural mesafe ve süre için
     /// doğru, ama 10-15 dakikalık her sürüş adımı haritada şehri kat eden düz
     /// bir çizgi olarak görünüyordu.
-    pub(crate) fn fixed() -> Self {
-        GapRule { min_ms: GAP_MIN_MS }
+    pub(crate) fn fixed(self) -> Self {
+        GapRule {
+            min_ms: GAP_MIN_MS,
+            ..self
+        }
+    }
+
+    /// Kaydın kuralı. Zamansız rotada (planlanan güzergâh) noktalar yalnızca
+    /// dönüşlerdedir: onlarca kilometrelik düz bölüm boşluk değildir.
+    pub(crate) fn for_gpx(gpx: &Gpx) -> Self {
+        let segments = primary_segments(gpx);
+        let mut rule = Self::of(&segments);
+        if gpx.tracks.is_empty() && segments.iter().all(|s| s.iter().all(|p| p.time.is_none())) {
+            rule.untimed_m = f64::INFINITY;
+        }
+        rule
     }
 
     pub(crate) fn of(segments: &[&[Point]]) -> Self {
@@ -63,6 +79,7 @@ impl GapRule {
         };
         GapRule {
             min_ms: GAP_MIN_MS.max(3 * median),
+            untimed_m: GAP_MIN_M_UNTIMED,
         }
     }
 
@@ -74,19 +91,16 @@ impl GapRule {
     }
 
     pub(crate) fn is_gap(&self, a: &Point, b: &Point) -> bool {
-        is_gap_with(a, b, self.min_ms)
-    }
-}
-
-fn is_gap_with(a: &Point, b: &Point, min_ms: i64) -> bool {
-    let d = stats::haversine_m(a, b);
-    match (a.time, b.time) {
-        (Some(ta), Some(tb)) => {
-            let dt = (tb - ta).abs();
-            (d > GAP_MIN_M && dt > min_ms)
-                || (d > GAP_FLIGHT_M && d / (dt.max(1000) as f64 / 1000.0) > GAP_FLIGHT_SPEED_MS)
+        let d = stats::haversine_m(a, b);
+        match (a.time, b.time) {
+            (Some(ta), Some(tb)) => {
+                let dt = (tb - ta).abs();
+                (d > GAP_MIN_M && dt > self.min_ms)
+                    || (d > GAP_FLIGHT_M
+                        && d / (dt.max(1000) as f64 / 1000.0) > GAP_FLIGHT_SPEED_MS)
+            }
+            _ => d > self.untimed_m,
         }
-        _ => d > GAP_MIN_M_UNTIMED,
     }
 }
 

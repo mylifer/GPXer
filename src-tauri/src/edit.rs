@@ -71,7 +71,7 @@ fn gpx_text(path: &str) -> Option<String> {
     std::path::Path::new(path)
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("gpx"))
-        .then(|| std::fs::read_to_string(path).ok())
+        .then(|| gpx_core::text::read(path.as_ref()).ok())
         .flatten()
 }
 

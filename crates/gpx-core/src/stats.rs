@@ -164,6 +164,8 @@ pub(crate) fn compute_stats_capped<'a>(
         Acc::default(),
         Acc::default(),
     );
+    // Zamanı bilinen adımların mesafesi (ortalama hız için).
+    let mut timed_m = 0.0;
     let mut moving_ms: i64 = 0;
     let mut has_time_pairs = false;
     let mut max_speed: Option<f64> = None;
@@ -229,6 +231,7 @@ pub(crate) fn compute_stats_capped<'a>(
                 let step = haversine_m(prev, p);
                 d += step;
                 if let (Some(t0), Some(t1)) = (prev.time, p.time) {
+                    timed_m += step;
                     let dt = t1 - t0;
                     if dt > 0 {
                         has_time_pairs = true;
@@ -243,26 +246,26 @@ pub(crate) fn compute_stats_capped<'a>(
         }
         s.distance_m += d;
 
-        // Kayan pencereyle maksimum hız.
-        let mut j = 0;
-        for i in 0..seg.len() {
-            let Some(ti) = seg[i].time else { continue };
-            if j < i {
-                j = i;
-            }
-            while j < seg.len() {
-                match seg[j].time {
-                    Some(tj) if tj - ti >= MAX_SPEED_WINDOW_MS => break,
-                    _ => j += 1,
+        // Kayan pencereyle maksimum hız. Saat geri alınmışsa pencere o noktayı
+        // aşmaz (yoksa bir saatlik yol saniyelere sığıyordu).
+        let timed: Vec<(i64, f64)> = seg
+            .iter()
+            .zip(&cum)
+            .filter_map(|(p, c)| Some((p.time?, *c)))
+            .collect();
+        for run in timed.chunk_by(|a, b| b.0 >= a.0) {
+            let mut j = 0;
+            for (i, &(ti, ci)) in run.iter().enumerate() {
+                j = j.max(i);
+                while j < run.len() && run[j].0 - ti < MAX_SPEED_WINDOW_MS {
+                    j += 1;
                 }
-            }
-            if j >= seg.len() {
-                break;
-            }
-            let dt = (seg[j].time.unwrap() - ti) as f64 / 1000.0;
-            if dt > 0.0 && dt * 1000.0 <= max_moving_ms as f64 {
-                let v = (cum[j] - cum[i]) / dt;
-                max_speed = Some(max_speed.map_or(v, |m: f64| m.max(v)));
+                let Some(&(tj, cj)) = run.get(j) else { break };
+                let dt = tj - ti;
+                if dt > 0 && dt <= max_moving_ms {
+                    let v = (cj - ci) / (dt as f64 / 1000.0);
+                    max_speed = Some(max_speed.map_or(v, |m: f64| m.max(v)));
+                }
             }
         }
     }
@@ -273,7 +276,7 @@ pub(crate) fn compute_stats_capped<'a>(
     if has_time_pairs {
         s.moving_ms = Some(moving_ms);
         if moving_ms > 0 {
-            s.avg_moving_speed_ms = Some(s.distance_m / (moving_ms as f64 / 1000.0));
+            s.avg_moving_speed_ms = Some(timed_m / (moving_ms as f64 / 1000.0));
         }
         s.max_speed_ms = max_speed;
     }

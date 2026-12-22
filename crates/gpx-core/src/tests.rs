@@ -2283,7 +2283,7 @@ fn merge_keeps_the_original_fields() {
     assert_eq!(back.tracks, new.tracks);
     assert_eq!(back.tracks[0].segments[0][0].cad, Some(80.0));
 
-    // Aynı önek iki farklı adrese bağlıysa birleştirilemez: baştan yazılır.
+    // Aynı önek iki farklı adrese bağlıysa taşınan öğe kendi bildirimini alır.
     let clash = other.replace(
         "xmlns:ns3=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"",
         "xmlns:ns3=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\" xmlns:gpxtpx=\"urn:baska\"",
@@ -2293,7 +2293,17 @@ fn merge_keeps_the_original_fields() {
         parse::parse_gpx(clash.as_bytes()).unwrap(),
     ];
     let new = ops::merge(parts, None);
-    assert!(keep::merge(&[clash.as_str(), RICH_GPX], &new).is_none());
+    let out = keep::merge(&[clash.as_str(), RICH_GPX], &new).expect("çakışan önekle birleşmeli");
+    assert!(out.contains("<trk xmlns:gpxtpx=\"http"), "{out}");
+    assert!(out.contains("<desc>Orman yolu</desc>"));
+    // Tamamen başka bir öneksiz ad alanı birleştirilemez.
+    let foreign = other.replace("http://www.topografix.com/GPX/1/1", "urn:baska");
+    let parts = vec![
+        parse::parse_gpx(RICH_GPX.as_bytes()).unwrap(),
+        parse::parse_gpx(foreign.as_bytes()).unwrap(),
+    ];
+    let new = ops::merge(parts, None);
+    assert!(keep::merge(&[foreign.as_str(), RICH_GPX], &new).is_none());
 }
 
 #[test]
@@ -2408,4 +2418,185 @@ fn legs_stay_ordered_and_fast_on_odd_input() {
     let legs = detect_legs(&[&sparse], Activity::Unknown);
     assert!(!legs.is_empty());
     assert!(t0.elapsed().as_secs_f64() < 5.0, "{:?}", t0.elapsed());
+}
+
+#[test]
+fn merge_carries_waypoint_files_descriptions_and_extensions() {
+    let a = r#"<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>Birinci</desc><bounds minlat="1" minlon="1" maxlat="2" maxlon="2"/></metadata><trk><name>A</name><trkseg><trkpt lat="41" lon="29"><time>2024-05-01T08:00:00Z</time></trkpt></trkseg></trk><extensions><x>1</x></extensions></gpx>"#;
+    let b = r#"<gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0"><desc>İkinci</desc><wpt lat="41" lon="29"><name>Çeşme</name><sym>Water</sym></wpt></gpx>"#;
+    let parts: Vec<_> = [a, b]
+        .iter()
+        .map(|t| parse::parse_gpx(t.as_bytes()).unwrap())
+        .collect();
+    let order = ops::merge_order(&parts);
+    let texts: Vec<&str> = order.iter().map(|&i| [a, b][i]).collect();
+    let new = ops::merge(parts, Some("M".into()));
+    let out = keep::merge(&texts, &new).expect("birleşmeli");
+    for s in [
+        "Birinci",
+        "İkinci",
+        "<sym>Water</sym>",
+        "<extensions><x>1</x></extensions>",
+    ] {
+        assert!(out.contains(s), "{s} yok:\n{out}");
+    }
+    assert!(!out.contains("bounds"), "{out}");
+}
+
+const NOTED: &str = "<gpx version=\"1.1\"><trk><trkseg>\n\
+  <trkpt lat=\"41\" lon=\"29\"><time>2024-05-01T08:00:00Z</time><desc>bir</desc></trkpt>\n\
+  <trkpt lat=\"boş\" lon=\"29\"><desc>konumsuz</desc></trkpt>\n\
+  <trkpt lat=\"41.001\" lon=\"29\"><time>2024-05-01T08:01:00Z</time><desc>iki</desc></trkpt>\n\
+</trkseg><trkseg>\n\
+  <trkpt lat=\"41.002\" lon=\"29\"><time>2024-05-01T08:02:00Z</time><desc>üç</desc></trkpt>\n\
+</trkseg></trk></gpx>";
+
+#[test]
+fn patch_keeps_notes_when_points_or_whole_segments_go() {
+    // Konumu okunamayan nokta yamayı engellemez.
+    let g = parse::parse_gpx(NOTED.as_bytes()).unwrap();
+    assert_eq!(g.tracks[0].segments[0].len(), 2);
+    let mut one = g.clone();
+    one.tracks[0].segments[0].remove(0);
+    let out = patch::patch_gpx(NOTED, &one).expect("nokta silme yamanmalı");
+    assert!(!out.contains("bir") && out.contains("iki") && out.contains("konumsuz"));
+    // Bir segmentin tamamı silinince öbürünün bilgileri kalır.
+    let mut seg = g.clone();
+    seg.tracks[0].segments.remove(0);
+    let out = patch::patch_gpx(NOTED, &seg).expect("segment silme yamanmalı");
+    assert!(
+        !out.contains("iki") && out.contains("<desc>üç</desc>"),
+        "{out}"
+    );
+    let back = parse::parse_gpx(out.as_bytes()).unwrap();
+    assert_eq!(
+        back.tracks[0].segments.concat(),
+        seg.tracks[0].segments.concat()
+    );
+    // Baştaki BOM konumları kaydırmaz.
+    assert!(patch::patch_gpx(&format!("\u{feff}{NOTED}"), &one).is_some());
+}
+
+#[test]
+fn patch_handles_routes_and_prefixed_tags() {
+    let rte = r#"<gpx><rte><rtept lat="41" lon="29"><sym>Flag</sym></rtept><rtept lat="41.1" lon="29.1"><sym>Food</sym></rtept></rte></gpx>"#;
+    let mut g = parse::parse_gpx(rte.as_bytes()).unwrap();
+    g.routes[0].segments[0][0].ele = Some(12.0);
+    let out = patch::patch_gpx(rte, &g).expect("rota yamanmalı");
+    assert!(out.contains("Flag") && out.contains("Food"), "{out}");
+    let pre = r#"<g:gpx xmlns:g="http://www.topografix.com/GPX/1/1"><g:trk><g:trkseg><g:trkpt lat="41" lon="29"/><g:trkpt lat="41.1" lon="29.1"><g:sym>X</g:sym></g:trkpt></g:trkseg></g:trk></g:gpx>"#;
+    let mut g = parse::parse_gpx(pre.as_bytes()).unwrap();
+    for p in &mut g.tracks[0].segments[0] {
+        p.ele = Some(5.0);
+    }
+    let out = patch::patch_gpx(pre, &g).expect("önekli dosya yamanmalı");
+    assert_eq!(out.matches("<g:ele>5").count(), 2, "{out}");
+    assert_eq!(out.matches("</g:trkpt>").count(), 2, "{out}");
+}
+
+#[test]
+fn cut_off_files_keep_their_points() {
+    let full = r#"<gpx><trk><name>T</name><trkseg><trkpt lat="41" lon="29"><ele>1</ele></trkpt><trkpt lat="42" lon="30"><ele>2</ele></trkpt><trkpt lat="43" lon="31"><ele>3</ele></trkpt>"#;
+    let last = full.rfind("<trkpt").unwrap();
+    for cut in last..=full.len() {
+        let g =
+            parse::parse_gpx(&full.as_bytes()[..cut]).unwrap_or_else(|e| panic!("{cut}: {e:?}"));
+        let n = g.tracks[0].segments[0].len();
+        assert_eq!(n, if cut == full.len() { 3 } else { 2 }, "{cut}");
+    }
+    // Ortadaki bozulma yarım dosya sayılmaz.
+    let broken = full.replace(r#"<trkpt lat="43""#, r#"<!bozuk><trkpt lat="43""#);
+    assert!(parse::parse_gpx(broken.as_bytes()).is_err());
+}
+
+#[test]
+fn other_encodings_and_bare_ampersands_are_read() {
+    let xml = |enc: &str| {
+        format!("<?xml version=\"1.0\" encoding=\"{enc}\"?><gpx><trk><name>Şişli & Ağrı</name><trkseg><trkpt lat=\"41\" lon=\"29\"/></trkseg></trk></gpx>")
+    };
+    let name = |b: &[u8]| parse::parse_gpx(b).unwrap().tracks[0].name.clone().unwrap();
+    let want = "Şişli & Ağrı";
+    assert_eq!(name(xml("UTF-8").as_bytes()), want);
+    let latin5 = encoding_rs::WINDOWS_1254
+        .encode(&xml("ISO-8859-9"))
+        .0
+        .into_owned();
+    assert_eq!(name(&latin5), want);
+    assert!(text::decode(&latin5).starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
+    let mut utf16 = vec![0xff, 0xfe];
+    utf16.extend(xml("UTF-16").encode_utf16().flat_map(u16::to_le_bytes));
+    assert_eq!(name(&utf16), want);
+}
+
+#[test]
+fn clock_set_back_does_not_create_huge_speed() {
+    // 10 m/sn ile 20 dk; ortada saat 1 saat geri alınır.
+    let mut seg = Vec::new();
+    for k in 0..1200i64 {
+        let back = if k >= 600 { 3600 } else { 0 };
+        seg.push(pt(
+            41.0 + k as f64 * 10.0 / 111_195.0,
+            29.0,
+            1_700_000_000 + k - back,
+        ));
+    }
+    let s = track_stats(&[&seg], &StatsConfig::default());
+    assert!(s.max_speed_ms.unwrap() < 12.0, "{:?}", s.max_speed_ms);
+}
+
+#[test]
+fn average_speed_ignores_untimed_distance() {
+    let mut seg: Vec<Point> = (0..600)
+        .map(|k| pt(41.0 + k as f64 * 5.0 / 111_195.0, 29.0, 1_700_000_000 + k))
+        .collect();
+    for k in 600..1200 {
+        seg.push(Point {
+            time: None,
+            ..pt(41.0 + k as f64 * 5.0 / 111_195.0, 29.0, 0)
+        });
+    }
+    let s = track_stats(&[&seg], &StatsConfig::default());
+    assert!(
+        (s.avg_moving_speed_ms.unwrap() - 5.0).abs() < 0.2,
+        "{:?}",
+        s.avg_moving_speed_ms
+    );
+}
+
+#[test]
+fn long_straight_route_legs_are_not_gaps() {
+    let text = r#"<gpx><rte><rtept lat="39" lon="32"/><rtept lat="39.5" lon="32"/><rtept lat="40" lon="32"/></rte></gpx>"#;
+    let g = parse::parse_gpx(text.as_bytes()).unwrap();
+    let s = summarize(&g, "r.gpx", 0, &StatsConfig::default()).unwrap();
+    assert!(s.stats.distance_m > 110_000.0, "{}", s.stats.distance_m);
+    assert!(s.gaps.is_empty());
+}
+
+#[test]
+fn fit_ignores_one_future_timestamp() {
+    let t = 1_700_000_000;
+    let mut seg: Vec<Point> = (0..5)
+        .map(|k| pt(41.0 + k as f64 * 1e-4, 29.0, t + k))
+        .collect();
+    seg[1].time = Some(4_000_000_000_000);
+    let gpx = parse::Gpx {
+        tracks: vec![parse::Track {
+            name: None,
+            segments: vec![seg],
+        }],
+        ..Default::default()
+    };
+    let back = formats::parse_fit(&formats::write_fit(&gpx, Activity::Bike)).unwrap();
+    let last = back.tracks[0].segments[0].last().unwrap().time.unwrap() / 1000;
+    assert_eq!(last, t + 4);
+}
+
+#[test]
+fn many_points_with_one_timestamp_stay_fast() {
+    let mut seg: Vec<Point> = (0..60_000)
+        .map(|k| pt(41.0 + (k % 7) as f64 * 1e-6, 29.0, 1_700_000_000))
+        .collect();
+    let t = std::time::Instant::now();
+    analysis::collapse_segment_stays(&mut seg);
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
 }

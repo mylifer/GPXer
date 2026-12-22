@@ -175,7 +175,9 @@ fn finite(s: &str) -> Option<f64> {
 }
 
 pub fn parse_tcx(bytes: &[u8]) -> Result<Gpx, ParseError> {
-    let mut reader = Reader::from_reader(bytes);
+    let text = crate::text::decode(bytes);
+    let mut reader = Reader::from_reader(text.as_bytes());
+    reader.config_mut().allow_dangling_amp = true;
     let mut buf = Vec::new();
     let mut stack: Vec<Vec<u8>> = Vec::new();
     let mut gpx = Gpx::default();
@@ -290,7 +292,9 @@ fn kml_point(s: &str) -> Option<Point> {
 }
 
 pub fn parse_kml(bytes: &[u8]) -> Result<Gpx, ParseError> {
-    let mut reader = Reader::from_reader(bytes);
+    let text = crate::text::decode(bytes);
+    let mut reader = Reader::from_reader(text.as_bytes());
+    reader.config_mut().allow_dangling_amp = true;
     let mut buf = Vec::new();
     let mut stack: Vec<Vec<u8>> = Vec::new();
     let mut gpx = Gpx::default();
@@ -971,15 +975,18 @@ pub fn write_fit(gpx: &Gpx, activity: crate::analysis::Activity) -> Vec<u8> {
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect();
-    let gap_rule = crate::GapRule::of(&segs);
+    let gap_rule = crate::GapRule::for_gpx(gpx);
     let running = fit_sport(activity) == 1;
     // FIT'te gösterilemeyen (1998 öncesi) zamanlar yok sayılır.
-    let valid = |ms: i64| ms.div_euclid(1000) - FIT_EPOCH_S >= FIT_MIN_TS;
+    // Gelecekteki zamanlar da (uydu kilidinden önceki bozuk nokta): zaman hiç
+    // geri gitmediğinden sonraki bütün noktalar o tarihe yapışıyordu.
     let now_ms = || {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or((FIT_EPOCH_S + FIT_MIN_TS) * 1000, |d| d.as_millis() as i64)
     };
+    let latest = now_ms().max((FIT_EPOCH_S + FIT_MIN_TS) * 1000) + 2 * 86_400_000;
+    let valid = |ms: i64| ms.div_euclid(1000) - FIT_EPOCH_S >= FIT_MIN_TS && ms <= latest;
     let first_time = segs
         .iter()
         .flat_map(|s| s.iter())

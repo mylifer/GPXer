@@ -55,6 +55,8 @@ pub struct MetaStore {
     map: Mutex<HashMap<String, FileMeta>>,
     /// Dosya açılışta okunamadıysa kayıt reddedilir (bkz. [`crate::store`]).
     locked: Option<String>,
+    /// Bu açılışta dosyadan okunamadı ya da dosya yoktu.
+    pub(crate) fresh: bool,
 }
 
 impl MetaStore {
@@ -65,7 +67,13 @@ impl MetaStore {
             path,
             map: Mutex::new(loaded.value),
             locked: loaded.locked,
+            fresh: loaded.fresh,
         }
+    }
+
+    /// Dosya okunamadığı için değişiklik kaydedilemiyorsa nedeni.
+    pub(crate) fn problem(&self) -> Option<&str> {
+        self.locked.as_deref()
     }
 
     pub fn all(&self) -> HashMap<String, FileMeta> {
@@ -82,6 +90,25 @@ impl MetaStore {
         }
         let bytes = serde_json::to_vec_pretty(map).map_err(std::io::Error::other)?;
         crate::store::write_atomic(&self.path, &bytes)
+    }
+
+    /// Kaydın bilgilerini tek kilit altında okuyup değiştirir (uzun süren bir
+    /// iş, bu sırada yazılan notu eski haliyle ezmesin); yeni halini döndürür.
+    pub fn update(
+        &self,
+        path: &str,
+        change: impl FnOnce(&mut FileMeta),
+    ) -> std::io::Result<FileMeta> {
+        let mut map = self.map.lock().unwrap();
+        let mut next = map.clone();
+        let mut m = next.remove(path).unwrap_or_default();
+        change(&mut m);
+        if !m.is_empty() {
+            next.insert(path.to_owned(), m.clone());
+        }
+        self.save(&next)?;
+        *map = next;
+        Ok(m)
     }
 
     /// Kaydın bilgilerini değiştirir; önceki halini döndürür.
@@ -296,6 +323,26 @@ mod tests {
         // Boş bilgi kaydı siler.
         again.set("b", FileMeta::default()).unwrap();
         assert!(MetaStore::open(&root).all().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn update_changes_only_what_it_touches() {
+        let root = std::env::temp_dir().join(format!("gpxer-meta-upd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let m = MetaStore::open(&root);
+        // Ek kopyalanırken yazılan not korunur.
+        let note = FileMeta {
+            note: "bu sırada yazıldı".into(),
+            ..Default::default()
+        };
+        m.set("a", note).unwrap();
+        let r = m
+            .update("a", |x| x.attachments.push("1-bilet.pdf".into()))
+            .unwrap();
+        assert_eq!(r.note, "bu sırada yazıldı");
+        assert_eq!(MetaStore::open(&root).get("a"), r);
         let _ = std::fs::remove_dir_all(&root);
     }
 

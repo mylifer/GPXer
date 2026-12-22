@@ -11,6 +11,32 @@ pub(crate) struct Loaded<T> {
     /// Dosya var ama okunamadı (kilitli, izin yok): boş değerle başlanır,
     /// ama kaydetmek dosyadaki veriyi sileceği için kayıt reddedilir.
     pub locked: Option<String>,
+    /// Değer dosyadan gelmedi (dosya yok ya da bozuktu): boş liste "hepsi
+    /// silindi" demek değildir (bkz. `sync::forget_lost`).
+    pub fresh: bool,
+    /// Dosya vardı ama içeriği okunamadı.
+    pub failed: bool,
+}
+
+/// Açılışta okunamayan dosyalar; arayüz bir kez gösterir.
+static PROBLEMS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn report(msg: String) {
+    eprintln!("{msg}");
+    PROBLEMS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(msg);
+}
+
+/// Açılışta okunamayan veri dosyalarının açıklamaları (bir kez verilir).
+#[tauri::command]
+pub(crate) fn startup_problems() -> Vec<String> {
+    std::mem::take(
+        &mut *PROBLEMS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 /// JSON dosyasını okur. Dosya yoksa varsayılan değer döner. Bozuksa silinmez
@@ -23,15 +49,20 @@ pub(crate) fn load_json<T: DeserializeOwned + Default>(path: &Path, what: &str) 
             return Loaded {
                 value: T::default(),
                 locked: None,
+                fresh: true,
+                failed: false,
             }
         }
         Err(e) => {
-            eprintln!("{what} okunamadı ({}): {e}", path.display());
+            let msg = format!(
+                "{what} açılışta okunamadı ({e}); veriyi korumak için değişiklik kaydedilmiyor. Uygulamayı yeniden başlatın."
+            );
+            report(msg.clone());
             return Loaded {
                 value: T::default(),
-                locked: Some(format!(
-                    "{what} açılışta okunamadı ({e}); veriyi korumak için değişiklik kaydedilmiyor. Uygulamayı yeniden başlatın."
-                )),
+                locked: Some(msg),
+                fresh: true,
+                failed: true,
             };
         }
     };
@@ -39,16 +70,33 @@ pub(crate) fn load_json<T: DeserializeOwned + Default>(path: &Path, what: &str) 
         Ok(v) => Loaded {
             value: v,
             locked: None,
+            fresh: false,
+            failed: false,
         },
         Err(e) => {
             let bad = aside_name(path);
-            match std::fs::rename(path, &bad) {
-                Ok(()) => eprintln!("{what} bozuk ({e}); {} olarak saklandı", bad.display()),
-                Err(re) => eprintln!("{what} bozuk ({e}) ve kenara alınamadı: {re}"),
-            }
+            let locked = match std::fs::rename(path, &bad) {
+                Ok(()) => {
+                    report(format!(
+                        "{what} bozuk ({e}); {} adıyla saklandı ve boş başlandı. Yedekten ya da eşitlemeden geri yükleyebilirsiniz.",
+                        bad.display()
+                    ));
+                    None
+                }
+                // Kenara alınamayan bozuk dosyanın üzerine yazılmaz.
+                Err(re) => {
+                    let msg = format!(
+                        "{what} bozuk ({e}) ve kenara alınamadı ({re}); değişiklik kaydedilmiyor."
+                    );
+                    report(msg.clone());
+                    Some(msg)
+                }
+            };
             Loaded {
                 value: T::default(),
-                locked: None,
+                locked,
+                fresh: true,
+                failed: true,
             }
         }
     }

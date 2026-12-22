@@ -122,11 +122,20 @@ pub fn split(gpx: &Gpx, at: usize) -> Option<(Gpx, Gpx)> {
 }
 
 fn merge_start(g: &Gpx) -> Option<i64> {
-    primary_segments(g)
-        .iter()
-        .flat_map(|s| s.iter())
-        .find_map(|p| p.time)
+    let times = || {
+        g.tracks
+            .iter()
+            .chain(&g.routes)
+            .flat_map(|t| t.segments.iter())
+            .flatten()
+            .filter_map(|p| p.time)
+    };
+    // Uydu kilidinden önceki 1970 gibi saçma zamanlar başlangıç değildir;
+    // başka zaman yoksa sıra yine de onlarla belirlenir.
+    times()
+        .find(|t| (crate::PLAUSIBLE_FROM_MS..crate::PLAUSIBLE_TO_MS).contains(t))
         .or(g.time)
+        .or_else(|| times().next())
 }
 
 /// [`merge`]'ün kayıtları birleştirdiği sıra (başlangıç zamanına göre;
