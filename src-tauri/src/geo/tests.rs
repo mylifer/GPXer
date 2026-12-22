@@ -161,3 +161,18 @@ fn untimed_records_use_start_and_end_places() {
     assert_eq!(v, [(2 * 3_600_000, "TR".into(), "Şişli".into())]);
     assert!(untimed_visits(None, None, None).is_empty());
 }
+
+#[test]
+fn utc_offset_follows_the_place_and_season() {
+    let at = |lat, lon| gpx_core::parse::Point {
+        lat,
+        lon,
+        ..Default::default()
+    };
+    // 2024-01-15 ve 2024-07-15 12:00 UTC
+    let (winter, summer) = (1_705_320_000_000, 1_721_044_800_000);
+    assert_eq!(utc_offset_ms(&at(41.0, 29.0), winter), 3 * 3_600_000);
+    assert_eq!(utc_offset_ms(&at(51.5, -0.12), winter), 0);
+    assert_eq!(utc_offset_ms(&at(51.5, -0.12), summer), 3_600_000);
+    assert_eq!(utc_offset_ms(&at(28.6, 77.2), summer), 19_800_000);
+}

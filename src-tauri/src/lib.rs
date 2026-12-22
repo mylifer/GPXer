@@ -169,14 +169,15 @@ fn split_histories(library: &Library, paths: Vec<String>, dir: &std::path::Path)
             out.push(p);
             continue;
         }
-        let written: Option<Vec<String>> = gpx_core::google::split_by_month(gpx)
-            .into_iter()
-            .map(|(key, gpx)| {
-                let file = sub.join(format!("Google konum geçmişi {key}.gpx"));
-                std::fs::write(&file, gpx_core::write::write_gpx(&gpx)).ok()?;
-                Some(file.to_string_lossy().into_owned())
-            })
-            .collect();
+        let written: Option<Vec<String>> =
+            gpx_core::google::split_by_month(gpx, geo::utc_offset_ms)
+                .into_iter()
+                .map(|(key, gpx)| {
+                    let file = sub.join(format!("Google konum geçmişi {key}.gpx"));
+                    std::fs::write(&file, gpx_core::write::write_gpx(&gpx)).ok()?;
+                    Some(file.to_string_lossy().into_owned())
+                })
+                .collect();
         match written {
             Some(files) => out.extend(files),
             None => out.push(p),

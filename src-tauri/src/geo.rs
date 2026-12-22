@@ -13,6 +13,17 @@ pub(crate) fn time_zone_at(lon: f64, lat: f64) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// Noktanın konumundaki saat diliminin `t` anındaki UTC farkı (ms);
+/// bilinmiyorsa 0 (UTC).
+pub(crate) fn utc_offset_ms(p: &gpx_core::parse::Point, t: i64) -> i64 {
+    let offset = || {
+        let tz = jiff::tz::TimeZone::get(&time_zone_at(p.lon, p.lat)?).ok()?;
+        let at = jiff::Timestamp::from_millisecond(t).ok()?;
+        Some(i64::from(tz.to_offset(at).seconds()) * 1000)
+    };
+    offset().unwrap_or(0)
+}
+
 /// Konuma en yakın yerleşim yerinin adı (GeoNames, çevrimdışı). 25 km'den
 /// uzaktaki yerler (deniz, ıssız alan) ad vermez.
 pub(crate) fn place_at(lon: f64, lat: f64) -> Option<String> {

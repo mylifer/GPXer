@@ -1618,10 +1618,25 @@ fn splits_location_history_by_month() {
         {"startTime":"2024-08-02T08:00:00+00:00","endTime":"2024-08-02T09:00:00+00:00",
          "activity":{"start":{"latLng":"40.0°, 30.0°"},"end":{"latLng":"40.1°, 30.1°"}}}
     ],"userLocationProfile":{}}"#;
-    let months = split_by_month(parse_google(json.as_bytes()).unwrap());
+    let months = split_by_month(parse_google(json.as_bytes()).unwrap(), |_, _| 0);
     let keys: Vec<&str> = months.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, ["2024-05", "2024-06", "2024-08"]);
-    assert_eq!(months[1].1.tracks[0].segments[0].len(), 2);
+    let len = |g: &crate::parse::Gpx| g.tracks[0].segments[0].len();
+    let may = len(&months[0].1);
+    assert_eq!(len(&months[1].1), 2);
+    // İstanbul (UTC+3): 31 Mayıs 22:00 UTC yerelde 1 Haziran 01:00'dir.
+    let local = split_by_month(parse_google(json.as_bytes()).unwrap(), |_, _| 3 * 3_600_000);
+    let keys: Vec<&str> = local.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["2024-05", "2024-06", "2024-08"]);
+    assert_eq!(len(&local[0].1), may - 1);
+    assert_eq!(len(&local[1].1), 3);
+    // Ay sınırından uzak noktalar için fark hiç sorulmaz.
+    let asked = std::cell::Cell::new(0);
+    split_by_month(parse_google(json.as_bytes()).unwrap(), |_, _| {
+        asked.set(asked.get() + 1);
+        0
+    });
+    assert_eq!(asked.get(), may + 2);
     assert_eq!(
         months[2].1.name.as_deref(),
         Some("Google konum geçmişi 2024-08")

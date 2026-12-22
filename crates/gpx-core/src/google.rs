@@ -146,21 +146,30 @@ pub fn parse_google(bytes: &[u8]) -> Result<Gpx, ParseError> {
     })
 }
 
-/// Konum geçmişini (tek iz) UTC aylarına böler: ("2019-06", ayın kaydı).
+/// Konum geçmişini (tek iz) yerel aylara böler: ("2019-06", ayın kaydı).
 /// Yıllara yayılan geçmiş tek dev kayıt yerine aylık kayıtlar olarak
-/// eklenir; tek aylık geçmiş için tek öğe döner.
-pub fn split_by_month(gpx: Gpx) -> Vec<(String, Gpx)> {
+/// eklenir; tek aylık geçmiş için tek öğe döner. `offset_ms` noktanın
+/// konumundaki UTC farkını verir; yalnızca ay sınırına 14 saatten yakın
+/// noktalar için sorulur (öbürlerinde UTC ve yerel ay aynıdır).
+pub fn split_by_month(gpx: Gpx, offset_ms: impl Fn(&Point, i64) -> i64) -> Vec<(String, Gpx)> {
+    const MAX_OFFSET_MS: i64 = 14 * 3_600_000;
+    let month = |t: i64| crate::write::format_time(t).get(..7).map(str::to_owned);
     let mut out: Vec<(String, Vec<Point>)> = Vec::new();
     for p in gpx.tracks.into_iter().flat_map(|t| t.segments).flatten() {
         let Some(t) = p.time else { continue };
-        let Some(key) = crate::write::format_time(t).get(..7).map(str::to_owned) else {
+        let near_edge = month(t - MAX_OFFSET_MS) != month(t + MAX_OFFSET_MS);
+        let local = if near_edge { t + offset_ms(&p, t) } else { t };
+        let Some(key) = month(local) else {
             continue;
         };
-        match out.last_mut() {
-            Some((k, pts)) if *k == key => pts.push(p),
-            _ => out.push((key, vec![p])),
+        // Yolculukta saat dilimi değişince aynı ay iki kez başlayabilir: aynı
+        // dosyaya yazılsın diye aynı öğeye eklenir.
+        match out.iter_mut().rev().find(|(k, _)| *k == key) {
+            Some((_, pts)) => pts.push(p),
+            None => out.push((key, vec![p])),
         }
     }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
     out.into_iter()
         .map(|(key, pts)| {
             let name = Some(format!("Google konum geçmişi {key}"));
