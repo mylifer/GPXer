@@ -57,6 +57,9 @@ final class Recorder: NSObject {
         watch.activate()
         if recording {
             resume(note: byLocation ? "sistem açtı (konum)" : "açıldı")
+        } else {
+            // Kayıt kapalıyken de bugünün izi görünsün.
+            engine = savedEngine()
         }
         updateWarnings()
     }
@@ -71,7 +74,11 @@ final class Recorder: NSObject {
     func sceneChanged(active: Bool) {
         sceneActive = active
         if active {
-            if recording { openSessions() }
+            if recording {
+                openSessions()
+                // Eski sürümden gelen kullanıcıya da sorulur; yanıtlandıysa sessizdir.
+                Alerts.ask()
+            }
             updateWarnings()
             refresh(force: true)
             AppData.shared.reload()
@@ -117,9 +124,8 @@ final class Recorder: NSObject {
     /// Kaydı (yeniden) kurar: motorun durumu ham günlükten geri gelir.
     private func resume(note: String) {
         store.flush()
-        let t = now
-        engine = RawLog.replay(LogStore.events(days: [LogStore.utcDay(t - 86_400), LogStore.utcDay(t)]))
-        send(.note(t: t, text: note, launch: true))
+        engine = savedEngine()
+        send(.note(t: now, text: note, launch: true))
         openSessions()
         manager.allowsBackgroundLocationUpdates = true
         manager.startMonitoringSignificantLocationChanges()
@@ -131,6 +137,10 @@ final class Recorder: NSObject {
         Alerts.started()
         Alerts.alive(force: true)
         publish(force: true)
+    }
+
+    private func savedEngine() -> Engine {
+        RawLog.replay(LogStore.events(days: [LogStore.utcDay(now - 86_400), LogStore.utcDay(now)]))
     }
 
     /// Apple: oturumlar önplanda açılır; süreç yeniden başlarsa hemen yenilenir.
@@ -331,7 +341,8 @@ extension Recorder {
     }
 
     private func addHeart(_ beats: [(t: Double, bpm: Double)]) {
-        for b in beats { store.append(.heart(t: b.t, bpm: b.bpm)) }
+        // Telefonda kayıt olmayan günde nabız tek başına gün açmasın.
+        for b in beats where recording || FileManager.default.fileExists(atPath: LogStore.file(day: LogStore.utcDay(b.t)).path) { store.append(.heart(t: b.t, bpm: b.bpm)) }
         if let l = beats.last { heart = l }
         store.flush()
     }

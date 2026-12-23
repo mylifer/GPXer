@@ -27,7 +27,7 @@ for e in events {
     if case .tick(let t, let b?) = e { battery.append((t, b)) }
     engine.handle(e)
 }
-let track = engine.snapshot()
+let track = RawLog.attachHeart(engine.snapshot(), events: events)
 print(GPX.write(track, name: "GPXer Tracker"), terminator: "")
 
 let hours = ((events.last?.t ?? 0) - (events.first?.t ?? 0)) / 3600
