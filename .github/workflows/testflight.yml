@@ -1,0 +1,68 @@
+name: TestFlight
+
+# Yalnızca ios/SURUM.md değişince ya da elle çalışır. Çekme isteklerinde
+# çalışmaz: anahtarlar başkasının koduna verilmez.
+on:
+  push:
+    branches: [claude/gpx-file-viewer-da4btd]
+    paths: ["ios/SURUM.md", ".github/workflows/testflight.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Arşivle ve yükle
+    # App Store Connect en az Xcode 26 ister; Intel makineler daha çabuk bulunuyor.
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios/GPXerTracker
+    env:
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      HAS_KEY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      # İmza dışa aktarmada atılır: böylece her derlemede yeni bir geliştirme
+      # sertifikası açılmaz ve hesaba kayıtlı cihaz gerekmez.
+      - name: Arşivle
+        run: |
+          xcodebuild -version
+          xcodebuild archive -project GPXerTracker.xcodeproj -scheme GPXerTracker \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/a.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" -quiet
+          APP="$RUNNER_TEMP/a.xcarchive/Products/Applications/GPXerTracker.app"
+          plutil -p "$APP/Info.plist"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+      - name: Anahtar yok
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY ve APPLE_TEAM_ID eklenmediği için yüklenmedi."
+      - name: İmzala ve yükle
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          P8=~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
+          (umask 077; printf '%s\n' "$KEY" > "$P8")
+          trap 'rm -f "$P8"' EXIT
+          O="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$O"
+          plutil -insert method -string app-store-connect "$O"
+          plutil -insert destination -string export "$O"
+          plutil -insert signingStyle -string automatic "$O"
+          plutil -insert teamID -string "$TEAM" "$O"
+          plutil -insert testFlightInternalTestingOnly -bool YES "$O"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$O"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/a.xcarchive" -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$O" -allowProvisioningUpdates \
+            -authenticationKeyPath "$P8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/ipa/*.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER"

@@ -51,7 +51,26 @@ Benzetimdeki sonuçlar yalnızca motorun mantığını sınar. Asıl ölçütler
 | Uygulamanın gün içinde sessiz kaldığı süre | 5 dk'dan az |
 | Pil (tipik gün, iPhone'un Pil ekranı) | günde %8'den az |
 
-## Kurulum (Mac)
+## TestFlight
+
+`ios/SURUM.md` değişip gönderilince `.github/workflows/testflight.yml` uygulamayı
+arşivler, imzalar ve yükler. Bir kez hazırlanması gerekenler:
+
+1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list) →
+   **+** → App IDs → App → *Explicit* `com.mylifer.gpxer.tracker`.
+2. [App Store Connect → Apps](https://appstoreconnect.apple.com/apps) → **+** →
+   New App → iOS, bu kimlik. Ad App Store'da benzersiz olmalıdır; telefondaki adı
+   etkilemez.
+3. [Integrations → Team Keys](https://appstoreconnect.apple.com/access/integrations/api) →
+   **+** → yetki **Admin** (imzalama daha azını kabul etmiyor). `.p8` dosyası yalnızca
+   bir kez indirilebilir.
+4. [Depo gizlileri](https://github.com/mylifer/GPXer/settings/secrets/actions):
+   `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY` (`.p8` dosyasının bütün metni),
+   `APPLE_TEAM_ID` ([Membership](https://developer.apple.com/account#MembershipDetailsCard)).
+5. Uygulamanın **TestFlight** sekmesi → Internal Testing → **+** → grup açın,
+   *Enable automatic distribution* açık kalsın, kendinizi ekleyin.
+
+## Kurulum (Mac, TestFlight olmadan)
 
 1. `GPXerTracker/GPXerTracker.xcodeproj` dosyasını Xcode'la açın.
 2. Soldan **GPXerTracker** projesi → **Signing & Capabilities** → **Team**:
