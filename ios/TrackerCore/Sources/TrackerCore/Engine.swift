@@ -1,0 +1,549 @@
+import Foundation
+
+/// Ayarlar. Değerler saha kayıtlarıyla ayarlanacak; hepsi tek yerde.
+public struct EngineConfig: Sendable {
+    /// Bundan belirsiz ölçüm ize giremez (m); uçuşta daha gevşek.
+    public var maxAcc = 65.0
+    public var maxAccFlight = 250.0
+    /// Durma: bu süre boyunca aynı yerde kalınırsa (algılayıcı da
+    /// "hareketsiz" diyorsa kısa olanı yeter).
+    public var restWindow = 40.0
+    public var restWindowStill = 15.0
+    /// Son bu kadar saniye kesinleşmez: durulduğu anlaşılınca geriye dönük silinir.
+    public var pendingWindow = 90.0
+    /// Duruştan ne kadar sonra GPS uykuya geçer.
+    public var sleepAfter = 180.0
+    public var sleepAfterVehicle = 300.0
+    /// Kayıt başlayınca ilk yerin belirlenmesi.
+    public var settleTime = 240.0
+    /// Uyanınca hareketin doğrulanması için tanınan süre.
+    public var probeTime = 75.0
+    /// Bu kadar sinyalsizlikten sonra duraklama sayılır (araçta sayılmaz).
+    public var lostToRest = 180.0
+    /// Sinyalsizken GPS bu düzende yoklanır.
+    public var lostFull = 300.0
+    public var lostCycle = 300.0
+    public var lostProbe = 60.0
+
+    public init() {}
+}
+
+/// Ham olaylardan iz üretir ve GPS'in hangi güçte çalışacağını söyler.
+///
+/// Durakta titreme olmaması için iki durum vardır:
+/// - `rest`: tek bir çıpa noktası. Ölçümler çıpayı iyileştirir ama ize nokta
+///   yazmaz. İzde yalnızca varış ve ayrılış anı bulunur, ikisi de çıpada.
+/// - `moving`: noktalar önce bekletilir; durulduğu anlaşılırsa o yerdekiler
+///   silinip çıpaya bağlanır.
+/// Duruştan çıkmak için uzaklaşmak yetmez, *ilerlemek* gerekir: titreme
+/// sıçrar ama ilerlemez.
+///
+/// Belirlenimlidir: aynı olaylar aynı izi verir.
+public struct Engine: Sendable {
+    public private(set) var segments: [Segment] = []
+    public private(set) var isResting = true
+    /// Durulan yer (biliniyorsa).
+    public private(set) var anchor: (lat: Double, lon: Double, acc: Double)?
+    public private(set) var restSince: Double?
+    public private(set) var inFlight = false
+    public private(set) var motion: MotionKind = .unknown
+    public private(set) var lastFix: Fix?
+
+    let cfg: EngineConfig
+    private var now = 0.0
+    private var lastSeenT = -Double.infinity
+    private var relaunched = false
+
+    // rest
+    private var anchorWeight = 0.0
+    private var lastInsideT: Double?
+    private var away: [Fix] = []
+    private var awakeUntil = 0.0
+    private var walkWakes = 0
+    private var nextWalkWake = 0.0
+    private var motionSince: Double?
+    private var motionChanged = -Double.infinity
+    private var movedSinceRest = false
+    /// Çıpa, gerçekten durulduğu için değil kayıt yeni başladığı için var.
+    private var firstAnchor = false
+    private var early: [Fix] = []
+
+    // moving
+    private var pending: [Fix] = []
+    /// Kesinleşen son ölçümler (yumuşatmanın geriye bakışı).
+    private var passed: [Fix] = []
+    private var odd: [Fix] = []
+    private var fastCount = 0
+    private var pendingGap: GapReason?
+    private var startSegment = true
+    private var out = Compressor()
+    private var elevation = ElevationFilter()
+
+    public init(config: EngineConfig = EngineConfig()) { cfg = config }
+
+    // MARK: Girdi
+
+    public mutating func handle(_ e: RawEvent) {
+        now = max(now, e.t)
+        switch e {
+        case .fix(let f): fix(f)
+        case .motion(let t, let kind, let since): setMotion(kind, since: since, t: t)
+        case .baro(let t, let rel, _): elevation.baro(t: t, rel: rel)
+        case .regionExit(let t): wake(until: t + 120)
+        case .tick(let t, _):
+            // Yürüyüş sürüyorsa (yavaş çıkış) uyuyan GPS yeniden yoklanır.
+            if isResting, motion == .walking { walkWake(t) }
+        case .note(_, _, let launch):
+            if launch, lastFix != nil { relaunched = true }
+        }
+        if !isResting { checkLost() }
+    }
+
+    /// GPS'in şu anki istenen gücü.
+    public var mode: GpsMode { mode(at: now) }
+
+    public func mode(at t: Double) -> GpsMode {
+        if isResting { return t < awakeUntil || anchor == nil ? .probe : .sleep }
+        // Hareket türü değişince (metrodan çıkıp yürümek) yeniden tam güçle bakılır.
+        let since = max(lastFix?.t ?? t, motionChanged)
+        if t - since > cfg.lostFull {
+            let phase = (t - since).truncatingRemainder(dividingBy: cfg.lostCycle)
+            return phase < cfg.lostProbe ? .probe : .sleep
+        }
+        if inFlight { return .flight }
+        return motion == .automotive || (lastFix?.speed ?? 0) > 7 ? .vehicle : .foot
+    }
+
+    /// Bütün iz: kesinleşenler ve henüz bekleyenler (ekran ve dosya için).
+    public func snapshot() -> [Segment] {
+        var e = self
+        if e.isResting { e.closeRest(at: max(now, restSince ?? now)) } else { e.flush(upTo: .infinity) }
+        e.finish()
+        return e.segments
+    }
+
+    /// Belirtilen andan önce biten parçalar bellekten düşer (ham günlükte durur).
+    public mutating func forget(before t: Double) {
+        segments.removeAll { ($0.points.last?.t ?? 0) < t }
+        if segments.isEmpty { startSegment = true }
+    }
+
+    // MARK: Hareket algılayıcısı
+
+    private mutating func setMotion(_ kind: MotionKind, since: Double, t: Double) {
+        let was = motion
+        motion = kind
+        if was != kind { motionChanged = t }
+        guard kind.isMoving else { if kind == .stationary { motionSince = nil }; return }
+        if !was.isMoving || motionSince == nil { motionSince = since }
+        guard isResting else { return }
+        movedSinceRest = true
+        if kind == .walking { walkWake(t) } else { wake(until: t + cfg.probeTime) }
+    }
+
+    /// Evin içinde her yürüyüşte GPS açılmasın: sonuçsuz kaldıkça seyrekleşir.
+    private mutating func walkWake(_ t: Double) {
+        guard t >= nextWalkWake else { return }
+        let pause = [60.0, 120, 240, 480, 900][min(walkWakes, 4)]
+        walkWakes += 1
+        wake(until: t + cfg.probeTime)
+        nextWalkWake = t + cfg.probeTime + pause
+    }
+
+    private mutating func wake(until t: Double) {
+        guard isResting else { return }
+        awakeUntil = max(awakeUntil, t)
+    }
+
+    // MARK: Konum
+
+    private mutating func fix(_ raw: Fix) {
+        var f = raw
+        f.motion = motion
+        // Sistem uyanınca eski (önbellekteki) konumu yeniden verebilir.
+        guard f.t > lastSeenT, f.acc > 0, abs(f.lat) <= 90, abs(f.lon) <= 180 else { return }
+        guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else { return }
+        lastSeenT = f.t
+        elevation.gps(f, inFlight: inFlight)
+        if isResting { restFix(f) } else { movingFix(f) }
+    }
+
+    // MARK: Duruş
+
+    private mutating func restFix(_ f: Fix) {
+        settleFirstAnchor(f)
+        guard let a = anchor else {
+            anchor = (f.lat, f.lon, f.acc)
+            anchorWeight = weight(f)
+            restSince = f.t
+            lastInsideT = f.t
+            firstAnchor = true
+            early = [f]
+            lastFix = f
+            awakeUntil = max(awakeUntil, f.t + cfg.settleTime)
+            return
+        }
+        let d = meters(a.lat, a.lon, f.lat, f.lon)
+        // Algılayıcı "hareketsiz" diyorsa daha çok kanıt istenir; veto değildir
+        // (vapurda, trende telefon da hareketsiz sanılır).
+        let still = motion == .stationary
+        let radius = still ? max(60, 3 * f.acc) : max(25, 2 * f.acc)
+        let fast = (f.speed ?? 0) >= 2 && (f.speedAcc ?? 99) <= 1.5
+        guard d > radius || fast else {
+            away.removeAll()
+            lastInsideT = f.t
+            // Çıpa, içerideki ölçümlerin doğruluk ağırlıklı ortalamasıdır.
+            if d <= max(20, f.acc) {
+                let w = weight(f)
+                anchorWeight += w
+                let k = w / anchorWeight
+                anchor = (a.lat + (f.lat - a.lat) * k, a.lon + (f.lon - a.lon) * k, min(a.acc, f.acc))
+            }
+            lastFix = f
+            return
+        }
+        // Uykunun iki yanındaki kısa sıçramalar "uzun süredir orada" sayılmasın.
+        if let l = away.last, f.t - l.t > 20 { away.removeAll() }
+        away.append(f)
+        // Bakılırken uyunmasın; ama sıçrama kümesi GPS'i sonsuza dek açık
+        // tutmasın. Yer değiştirme şüphesinde kanıt toplayacak kadar beklenir.
+        if away.count == 1 { awakeUntil = max(awakeUntil, f.t + (d > 150 && movedSinceRest ? 140 : 30)) }
+        if away.count > 600 { away.removeFirst(300) }
+        if isDeparture(still: still) {
+            depart()
+        } else if isRelocation(from: a) {
+            relocate()
+        }
+    }
+
+    /// Kayıt bir sıçrama anında başlamış olabilir: ilk çıpa, ilk
+    /// dakikalardaki ölçümlerin en kalabalık kümesidir.
+    private mutating func settleFirstAnchor(_ f: Fix) {
+        guard firstAnchor, let r = restSince, f.t - r <= cfg.settleTime else { return }
+        early.append(f)
+        guard early.count % 10 == 0 else { return }
+        var best: [Fix] = []
+        for x in early {
+            let near = early.filter { meters($0, x) <= 30 }
+            if near.count > best.count { best = near }
+        }
+        anchor = center(best)
+        anchorWeight = best.reduce(0) { $0 + weight($1) }
+    }
+
+    private func weight(_ f: Fix) -> Double { 1 / pow(max(f.acc, 5), 2) }
+
+    /// Uzaktaki son ölçümler gerçekten ilerliyor mu?
+    private func isDeparture(still: Bool) -> Bool {
+        // Son 60 saniyeye bakılır: başta sıçrama olduysa sonraki gerçek hareketi gizlemesin.
+        guard let last = away.last else { return false }
+        let w = away.filter { last.t - $0.t <= 60 }
+        guard w.count >= 3, last.t - w[0].t >= (still ? 12 : 6) else { return false }
+        let accs = w.map(\.acc).sorted()
+        let acc = accs[accs.count / 2]
+        // Saniyelik titreme yolu şişirmesin diye altıda birlik ortalamalara
+        // bakılır (yavaş yürüyüşte adım, gürültüden küçüktür).
+        let bin = max(1, (last.t - w[0].t) / 6)
+        var steps: [(lat: Double, lon: Double, acc: Double)] = []
+        var i = 0
+        while i < w.count {
+            var j = i
+            while j < w.count, w[j].t < w[i].t + bin { j += 1 }
+            steps.append(center(Array(w[i..<max(j, i + 1)])))
+            i = max(j, i + 1)
+        }
+        guard steps.count >= 3 else { return false }
+        let hops = zip(steps, steps.dropFirst()).map { meters($0.lat, $0.lon, $1.lat, $1.lon) }
+        let net = meters(steps[0].lat, steps[0].lon, steps.last!.lat, steps.last!.lon)
+        // Konum ne kadar belirsizse o kadar çok yol istenir (bina içi).
+        guard net >= max(12, (still ? 3 : 2) * acc), net >= 0.7 * hops.reduce(0, +) else { return false }
+        // Sıçrama ilerleme sayılmaz: yolun çoğu tek adımda olamaz.
+        guard hops.max()! <= 0.6 * net else { return false }
+        // Uydu hızı varsa o da hareketi doğrulamalı.
+        let speeds = w.compactMap(\.speed).sorted()
+        guard speeds.count * 2 >= w.count else { return true }
+        let v = speeds[speeds.count / 2]
+        // … ve alınan yol o hızla alınabilecek kadar olmalı (sıçrama daha uzağa atar).
+        return v >= (still ? 1.2 : 0.4) && net <= 1.6 * v * (last.t - w[0].t) + acc
+    }
+
+    /// Uyurken yer değiştirilmiş ve yeni yerde duruluyor (ör. metrodan çıkış).
+    private func isRelocation(from a: (lat: Double, lon: Double, acc: Double)) -> Bool {
+        guard let first = away.first, let last = away.last, away.count >= 5, last.t - first.t >= 120 else { return false }
+        let w = away.filter { last.t - $0.t <= 120 }
+        let c = center(w)
+        guard w.allSatisfy({ $0.acc <= 25 && meters($0.lat, $0.lon, c.lat, c.lon) <= 40 }) else { return false }
+        let d = meters(a.lat, a.lon, c.lat, c.lon)
+        return d > 1000 || (d > 150 && movedSinceRest)
+    }
+
+    private mutating func depart() {
+        let last = away.last!
+        var move = away.filter { last.t - $0.t <= 60 }
+        // Baştaki sıçrama kalıntısı atılır.
+        while move.count > 3, meters(move[0], move[1]) > 25 + 3 * max(move[0].speed ?? 3, move[1].speed ?? 3) * (move[1].t - move[0].t) {
+            move.removeFirst()
+        }
+        let first = move[0]
+        // Ayrılış anı: algılayıcının bildirdiği başlangıç, yoksa içerideki son ölçüm.
+        var t = min(lastInsideT ?? first.t, first.t)
+        if let s = motionSince, s > (restSince ?? 0), s < first.t, first.t - s < 900 { t = max(t, s) }
+        // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
+        if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
+        let a = anchor!
+        let far = meters(a.lat, a.lon, first.lat, first.lon)
+        let gap = gapReason(from: (a.lat, a.lon, t), to: first)
+        closeRest(at: min(t, first.t - 0.001))
+        startMoving()
+        if far > 500 { breakSegment(gap) }
+        for f in move { movingFix(f) }
+    }
+
+    private mutating func relocate() {
+        let last = away.last!
+        let w = away.filter { last.t - $0.t <= 120 }
+        let a = anchor!, c = center(w)
+        let leave = min(motionSince.map { max($0, restSince ?? 0) } ?? lastInsideT ?? w[0].t, w[0].t - 0.001)
+        let reason = gapReason(from: (a.lat, a.lon, leave), to: w[0])
+        closeRest(at: leave)
+        if meters(a.lat, a.lon, c.lat, c.lon) > 500 { breakSegment(reason) }
+        beginRest(at: w[0].t, center: c, weight: w.reduce(0) { $0 + weight($1) })
+        lastFix = last
+        lastInsideT = last.t
+    }
+
+    private mutating func beginRest(at t: Double, center c: (lat: Double, lon: Double, acc: Double), weight: Double) {
+        isResting = true
+        anchor = c
+        anchorWeight = weight
+        restSince = t
+        lastInsideT = t
+        away.removeAll()
+        pending.removeAll()
+        odd.removeAll()
+        fastCount = 0
+        inFlight = false
+        walkWakes = 0
+        nextWalkWake = 0
+        movedSinceRest = false
+        firstAnchor = false
+        early.removeAll()
+        awakeUntil = max(max(now, t), t + (motion == .automotive ? cfg.sleepAfterVehicle : cfg.sleepAfter))
+    }
+
+    /// Duruşun izdeki karşılığı: çıpada varış ve ayrılış noktası.
+    private mutating func closeRest(at t: Double) {
+        guard let a = anchor, let since = restSince else { return }
+        let ele = elevation.value(at: since)
+        emit(TrackPoint(t: since, lat: a.lat, lon: a.lon, ele: ele, acc: a.acc, motion: .stationary, role: .arrive))
+        if t > since + 1 {
+            emit(TrackPoint(t: t, lat: a.lat, lon: a.lon, ele: ele, acc: a.acc, motion: .stationary, role: .depart))
+        }
+    }
+
+    // MARK: Hareket
+
+    private mutating func startMoving() {
+        isResting = false
+        away.removeAll()
+        passed.removeAll()
+        anchor = nil
+        restSince = nil
+        pending.removeAll()
+        odd.removeAll()
+    }
+
+    private mutating func movingFix(_ f: Fix) {
+        if let last = pending.last ?? lastFix, !pending.isEmpty {
+            let dt = f.t - last.t
+            guard dt > 0 else { return }
+            if !plausible(last, f) {
+                // Tek tük sıçrama atılır; üst üste tutarlıysa gerçekten oradayız.
+                if let o = odd.last, !plausible(o, f) { odd.removeAll() }
+                odd.append(f)
+                guard odd.count >= 4 else { return }
+                let back = odd
+                odd.removeAll()
+                let reason = gapReason(from: (last.lat, last.lon, last.t), to: back[0])
+                flush(upTo: .infinity)
+                pending.removeAll()
+                breakSegment(reason)
+                for x in back { accept(x) }
+                return
+            }
+            odd.removeAll()
+            let d = meters(last, f)
+            if relaunched || dt > 60 {
+                if d > 100 {
+                    let reason = gapReason(from: (last.lat, last.lon, last.t), to: f)
+                    flush(upTo: .infinity)
+                    pending.removeAll()
+                    breakSegment(reason)
+                }
+                relaunched = false
+            }
+        }
+        accept(f)
+    }
+
+    private mutating func accept(_ f: Fix) {
+        lastFix = f
+        pending.append(f)
+        detectFlight(f)
+        if !inFlight, let start = restStart() {
+            enterRest(from: start)
+        } else {
+            flush(upTo: f.t - cfg.pendingWindow)
+        }
+    }
+
+    /// Bu hızla oradan buraya gelinebilir mi?
+    private func plausible(_ a: Fix, _ b: Fix) -> Bool {
+        let dt = max(b.t - a.t, 0.5)
+        let known = max(a.speed ?? -1, b.speed ?? -1)
+        var v = known >= 0 ? known * 1.5 + 5 : 70
+        // Uzun boşlukta aradaki hız bilinmez: uçak hızına kadar olabilir.
+        if dt > 20 { v = 340 }
+        return meters(a, b) <= a.acc + b.acc + v * dt
+    }
+
+    private func gapReason(from: (lat: Double, lon: Double, t: Double), to f: Fix) -> GapReason {
+        let d = meters(from.lat, from.lon, f.lat, f.lon)
+        // Masaüstündeki uçuş ölçütüyle aynı: 20 km üstü, 300 km/sa üstü.
+        if d > 20_000, d / max(f.t - from.t, 1) > 300 / 3.6 { return .flight }
+        return relaunched ? .app : .signal
+    }
+
+    private mutating func breakSegment(_ r: GapReason) {
+        pendingGap = r
+        startSegment = true
+        passed.removeAll()
+        relaunched = false
+    }
+
+    private mutating func detectFlight(_ f: Fix) {
+        guard let v = f.speed else { return }
+        let fast = v >= 97 || (v >= 70 && (f.alt ?? 0) >= 3000)
+        if inFlight {
+            fastCount = v < 60 ? fastCount - 1 : 5
+            if fastCount <= 0 { inFlight = false }
+        } else {
+            fastCount = fast ? fastCount + 1 : 0
+            if fastCount >= 5 { inFlight = true }
+        }
+    }
+
+    /// Durulmuşsa duruşun başladığı noktanın `pending` içindeki yeri.
+    private func restStart() -> Int? {
+        guard let last = pending.last else { return nil }
+        let still = motion == .stationary
+        let span = still ? cfg.restWindowStill : cfg.restWindow
+        guard last.t - pending[0].t >= span else { return nil }
+        var i = pending.count - 1
+        while i > 0, last.t - pending[i].t < span { i -= 1 }
+        let w = Array(pending[i...])
+        guard w.count >= 4 else { return nil }
+        let speeds = w.compactMap(\.speed).sorted()
+        if let v = speeds.isEmpty ? nil : speeds[speeds.count / 2], v > (still ? 0.8 : 0.45) { return nil }
+        let accs = w.map(\.acc).sorted()
+        let acc = accs[accs.count / 2]
+        let c = center(w)
+        let radius = max(12, 1.2 * acc)
+        guard w.allSatisfy({ meters($0.lat, $0.lon, c.lat, c.lon) <= radius + ($0.acc - acc > 0 ? $0.acc : 0) }) else { return nil }
+        // Yavaş ama düzenli ilerleme (dik patika) duruş değildir.
+        let third = max(1, w.count / 3)
+        let head = center(Array(w.prefix(third))), tail = center(Array(w.suffix(third)))
+        let net = meters(head.lat, head.lon, tail.lat, tail.lon)
+        guard net < (still ? max(12, acc) : max(6, 0.5 * acc)) else { return nil }
+        // Duruş pencereden önce başlamış olabilir: aynı yerdekiler de içeri alınır.
+        while i > 0, meters(pending[i - 1].lat, pending[i - 1].lon, c.lat, c.lon) <= radius { i -= 1 }
+        return i
+    }
+
+    private mutating func enterRest(from i: Int) {
+        let w = Array(pending[i...])
+        let before = Array(pending[..<i])
+        pending = before
+        flush(upTo: .infinity)
+        // Varış noktası: ağırlıklı orta; ilk ölçüm hâlâ yaklaşırken alınmış olabilir.
+        beginRest(at: w[0].t, center: center(w), weight: w.reduce(0) { $0 + weight($1) })
+        lastInsideT = w.last!.t
+    }
+
+    /// Hareket halindeyken sinyal kesildi: bir binaya girilmiş olabilir.
+    private mutating func checkLost() {
+        guard let last = pending.last ?? lastFix, !inFlight else { return }
+        let silence = now - max(last.t, motionChanged)
+        let limit = motion == .automotive || motion == .cycling ? Double.infinity
+            : motion == .unknown ? cfg.lostToRest * 3 : cfg.lostToRest
+        guard silence > limit else { return }
+        flush(upTo: .infinity)
+        beginRest(at: last.t, center: (last.lat, last.lon, last.acc), weight: weight(last))
+        awakeUntil = motion.isMoving ? now + cfg.probeTime : now
+        movedSinceRest = motion.isMoving
+    }
+
+    // MARK: Çıktı
+
+    private mutating func flush(upTo t: Double) {
+        var n = 0
+        let around = passed + pending
+        while n < pending.count, pending[n].t <= t {
+            let f = smoothed(passed.count + n, in: around)
+            emit(TrackPoint(t: f.t, lat: f.lat, lon: f.lon, ele: elevation.value(at: f.t) ?? f.alt, acc: f.acc, motion: f.motion, role: .move))
+            n += 1
+        }
+        passed = Array(around[..<(passed.count + n)].suffix(12))
+        pending.removeFirst(n)
+    }
+
+    /// Yavaş harekette saniyelik titreme adımdan büyüktür ve yolu uzatır.
+    /// Nokta, iki yanındaki en çok ~4 m'lik yolun ortalamasına çekilir;
+    /// hızlandıkça pencere kapanır, araçta ham nokta kalır.
+    private func smoothed(_ i: Int, in a: [Fix]) -> Fix {
+        var f = a[i]
+        let v = f.speed ?? 2
+        // Uçlarda pencere simetrik daralır: baş ve son nokta yerinde kalır.
+        let h = min(4 / max(v, 0.5), f.t - a[0].t, a[a.count - 1].t - f.t)
+        guard h >= 1 else { return f }
+        var lo = i, hi = i
+        while lo > 0, f.t - a[lo - 1].t <= h { lo -= 1 }
+        while hi < a.count - 1, a[hi + 1].t - f.t <= h { hi += 1 }
+        let k = min(i - lo, hi - i)
+        guard k > 0 else { return f }
+        let c = center(Array(a[(i - k)...(i + k)]))
+        f.lat = c.lat; f.lon = c.lon
+        return f
+    }
+
+    private mutating func emit(_ p: TrackPoint) {
+        if startSegment {
+            finish()
+            segments.append(Segment(gap: segments.isEmpty ? nil : pendingGap, points: []))
+            pendingGap = nil
+            startSegment = false
+        }
+        let done = out.push(p, tolerance: inFlight ? 100 : p.motion == .automotive ? 3 : 1.5, maxGap: inFlight ? 30 : 10)
+        segments[segments.count - 1].points += done
+    }
+
+    private mutating func finish() {
+        guard !segments.isEmpty else { return }
+        segments[segments.count - 1].points += out.finish()
+    }
+
+    private func center(_ w: [Fix]) -> (lat: Double, lon: Double, acc: Double) {
+        var s = 0.0, la = 0.0, lo = 0.0
+        // ±180°'de ortalama bozulmasın diye ilk noktaya göre farkla.
+        let o = w[0]
+        for f in w {
+            let k = weight(f)
+            var dLon = f.lon - o.lon
+            if dLon > 180 { dLon -= 360 } else if dLon < -180 { dLon += 360 }
+            s += k; la += k * (f.lat - o.lat); lo += k * dLon
+        }
+        var lon = o.lon + lo / s
+        if lon > 180 { lon -= 360 } else if lon < -180 { lon += 360 }
+        return (o.lat + la / s, lon, w.map(\.acc).min()!)
+    }
+}

@@ -1,0 +1,290 @@
+import CoreLocation
+import CoreMotion
+import Observation
+import TrackerCore
+import UIKit
+
+/// Konum ve hareket donanımını motora bağlar. Karar vermez: her olayı ham
+/// günlüğe yazar, motora verir ve motorun istediği gücü donanıma uygular.
+@MainActor @Observable
+final class Recorder: NSObject {
+    private(set) var recording = UserDefaults.standard.bool(forKey: "recording")
+    private(set) var mode = GpsMode.sleep
+    private(set) var resting = true
+    private(set) var motion = MotionKind.unknown
+    private(set) var lastFix: Fix?
+    private(set) var today: [Segment] = []
+    private(set) var rawToday: [Fix] = []
+    private(set) var warnings: [String] = []
+    private(set) var battery: Double?
+
+    @ObservationIgnored private var engine = Engine()
+    @ObservationIgnored private var store = LogStore()
+    @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored private let activity = CMMotionActivityManager()
+    @ObservationIgnored private let altimeter = CMAltimeter()
+    @ObservationIgnored private var service: CLServiceSession?
+    @ObservationIgnored private var background: CLBackgroundActivitySession?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var appliedMode: GpsMode?
+    @ObservationIgnored private var fence: (lat: Double, lon: Double)?
+    @ObservationIgnored private var lastTick = 0.0
+    @ObservationIgnored private var lastBaro = 0.0
+    @ObservationIgnored private var lastRefresh = 0.0
+    @ObservationIgnored private var sceneActive = false
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.activityType = .otherNavigation
+        UIDevice.current.isBatteryMonitoringEnabled = true
+    }
+
+    // MARK: Yaşam döngüsü
+
+    func appLaunched(byLocation: Bool) {
+        // Benzetici denemesi: `-autostart YES` ile düğmeye basmadan başlar.
+        if UserDefaults.standard.bool(forKey: "autostart") { recording = true }
+        if recording {
+            resume(note: byLocation ? "sistem açtı (konum)" : "açıldı")
+        }
+        updateWarnings()
+    }
+
+    func appWillTerminate() {
+        guard recording else { return }
+        send(.note(t: now, text: "kapatılıyor", launch: false))
+        store.flush()
+    }
+
+    func sceneChanged(active: Bool) {
+        sceneActive = active
+        if active {
+            if recording { openSessions() }
+            updateWarnings()
+            refresh(force: true)
+        } else {
+            store.flush()
+        }
+    }
+
+    func start() {
+        guard !recording else { return }
+        recording = true
+        UserDefaults.standard.set(true, forKey: "recording")
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { manager.requestAlwaysAuthorization() }
+        resume(note: "kayıt başladı")
+        refresh(force: true)
+    }
+
+    func stop() {
+        guard recording else { return }
+        send(.note(t: now, text: "kayıt durduruldu", launch: false))
+        store.flush()
+        recording = false
+        UserDefaults.standard.set(false, forKey: "recording")
+        timer?.invalidate()
+        manager.stopUpdatingLocation()
+        manager.stopMonitoringSignificantLocationChanges()
+        manager.stopMonitoringVisits()
+        for r in manager.monitoredRegions { manager.stopMonitoring(for: r) }
+        activity.stopActivityUpdates()
+        altimeter.stopRelativeAltitudeUpdates()
+        background?.invalidate(); background = nil
+        service?.invalidate(); service = nil
+        appliedMode = nil
+        fence = nil
+        refresh(force: true)
+    }
+
+    /// Kaydı (yeniden) kurar: motorun durumu ham günlükten geri gelir.
+    private func resume(note: String) {
+        store.flush()
+        let t = now
+        engine = RawLog.replay(LogStore.events(days: [LogStore.utcDay(t - 86_400), LogStore.utcDay(t)]))
+        send(.note(t: t, text: note, launch: true))
+        openSessions()
+        manager.allowsBackgroundLocationUpdates = true
+        manager.startMonitoringSignificantLocationChanges()
+        manager.startMonitoringVisits()
+        startMotion()
+        appliedMode = nil
+        apply()
+        manager.startUpdatingLocation()
+    }
+
+    /// Apple: oturumlar önplanda açılır; süreç yeniden başlarsa hemen yenilenir.
+    private func openSessions() {
+        if service == nil { service = CLServiceSession(authorization: .always, fullAccuracyPurposeKey: "Track") }
+        if background == nil { background = CLBackgroundActivitySession() }
+    }
+
+    private func startMotion() {
+        if CMMotionActivityManager.isActivityAvailable() {
+            activity.startActivityUpdates(to: .main) { [weak self] a in
+                guard let a else { return }
+                MainActor.assumeIsolated { self?.motionChanged(a) }
+            }
+        }
+        if CMAltimeter.isRelativeAltitudeAvailable() {
+            altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
+                guard let d else { return }
+                MainActor.assumeIsolated { self?.pressure(rel: d.relativeAltitude.doubleValue, hPa: d.pressure.doubleValue * 10) }
+            }
+        }
+    }
+
+    private func motionChanged(_ a: CMMotionActivity) {
+        guard recording, a.confidence != .low else { return }
+        // Işıkta bekleyen arabada hem araç hem hareketsiz bildirilir: araç sayılır.
+        let kind: MotionKind = a.automotive ? .automotive : a.cycling ? .cycling : a.running ? .running : a.walking ? .walking
+            : a.stationary ? .stationary : .unknown
+        guard kind != engine.motion else { return }
+        send(.motion(t: now, kind: kind, since: min(a.startDate.timeIntervalSince1970, now)))
+    }
+
+    private func pressure(rel: Double, hPa: Double) {
+        guard recording, now - lastBaro >= 5, mode != .sleep else { return }
+        lastBaro = now
+        send(.baro(t: now, rel: rel, hPa: hPa))
+    }
+
+    // MARK: Olaylar
+
+    private var now: Double { Date().timeIntervalSince1970 }
+
+    private func send(_ e: RawEvent) {
+        store.append(e)
+        engine.handle(e)
+        apply()
+    }
+
+    private func tick() {
+        guard recording else { return }
+        if now - lastTick >= 55 {
+            lastTick = now
+            let level = Double(UIDevice.current.batteryLevel)
+            battery = level >= 0 ? level : nil
+            send(.tick(t: now, battery: battery))
+            engine.forget(before: now - 2 * 86_400)
+        } else {
+            apply()
+        }
+        refresh()
+    }
+
+    /// Motorun istediği gücü uygular.
+    private func apply() {
+        guard recording else { return }
+        let want = engine.mode(at: now)
+        if want != appliedMode {
+            appliedMode = want
+            switch want {
+            case .sleep:
+                // Tamamen durdurulmaz: durdurulan konum arka planda yeniden
+                // başlatılamayabilir ve uygulama uyutulur.
+                manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+                manager.distanceFilter = 200
+                store.flush()
+            case .flight:
+                manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+                manager.distanceFilter = kCLDistanceFilterNone
+            case .probe, .foot, .vehicle:
+                manager.desiredAccuracy = kCLLocationAccuracyBest
+                manager.distanceFilter = kCLDistanceFilterNone
+            }
+            schedule(every: want == .sleep ? 60 : 15)
+        }
+        updateFence()
+        mode = want
+        resting = engine.isResting
+        motion = engine.motion
+    }
+
+    private func schedule(every s: Double) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: s, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        t.tolerance = s / 5
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    /// Durulan yerin çevresine çit: uygulama uyusa ya da kapansa da çıkışta sistem uyandırır.
+    private func updateFence() {
+        guard engine.isResting, let a = engine.anchor else { return }
+        if let f = fence, meters(f.lat, f.lon, a.lat, a.lon) < 30 { return }
+        guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
+        fence = (a.lat, a.lon)
+        let r = CLCircularRegion(center: .init(latitude: a.lat, longitude: a.lon), radius: 100, identifier: "durak")
+        r.notifyOnEntry = false
+        r.notifyOnExit = true
+        manager.startMonitoring(for: r)
+    }
+
+    private func updateWarnings() {
+        var w: [String] = []
+        switch manager.authorizationStatus {
+        case .authorizedAlways: break
+        case .notDetermined: break
+        case .authorizedWhenInUse: w.append("Konum izni “Her Zaman” değil: ekran kapalıyken kayıt kesilebilir.")
+        default: w.append("Konum izni kapalı.")
+        }
+        if manager.authorizationStatus != .notDetermined, manager.accuracyAuthorization == .reducedAccuracy { w.append("Kesin Konum kapalı.") }
+        if CMMotionActivityManager.authorizationStatus() == .denied { w.append("Hareket ve Fitness izni kapalı: pil daha çok harcanır.") }
+        if UIApplication.shared.backgroundRefreshStatus != .available { w.append("Arka Planda Yenileme kapalı: sistem uygulamayı uyandıramaz.") }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { w.append("Düşük Güç Modu açık.") }
+        warnings = w
+    }
+
+    /// Ekrandaki izi yeniler (yalnızca ekran açıkken).
+    private func refresh(force: Bool = false) {
+        guard sceneActive, force || now - lastRefresh >= 5 else { return }
+        lastRefresh = now
+        lastFix = engine.lastFix
+        let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+        today = GPX.clip(engine.snapshot(), from: from, to: .infinity)
+        rawToday.removeAll { $0.t < from }
+    }
+}
+
+extension Recorder: @preconcurrency CLLocationManagerDelegate {
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard recording else { return }
+        for l in locations {
+            let f = Fix(
+                t: l.timestamp.timeIntervalSince1970, lat: l.coordinate.latitude, lon: l.coordinate.longitude, acc: l.horizontalAccuracy,
+                alt: l.verticalAccuracy > 0 ? l.altitude : nil, altAcc: l.verticalAccuracy > 0 ? l.verticalAccuracy : nil,
+                speed: l.speed >= 0 ? l.speed : nil, speedAcc: l.speedAccuracy >= 0 ? l.speedAccuracy : nil
+            )
+            send(.fix(f))
+            if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
+        }
+        if now - lastTick >= 60 { tick() } else { refresh() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        guard recording else { return }
+        send(.regionExit(t: now))
+    }
+
+    func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
+        guard recording else { return }
+        send(.note(t: now, text: visit.departureDate == .distantFuture ? "ziyaret: varış" : "ziyaret: ayrılış", launch: false))
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        updateWarnings()
+        guard recording else { return }
+        send(.note(t: now, text: "izin: \(manager.authorizationStatus.rawValue)", launch: false))
+        if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+        manager.startUpdatingLocation()
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard recording, (error as? CLError)?.code != .locationUnknown else { return }
+        send(.note(t: now, text: "hata: \(error.localizedDescription)", launch: false))
+    }
+}
