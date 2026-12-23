@@ -37,7 +37,9 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild build -project GPXerTracker.xcodeproj -scheme GPXerTracker -configuration Release \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
+          APP=build/Build/Products/Release-iphonesimulator/GPXerTracker.app
+          ls "$APP" "$APP/PlugIns" "$APP/Watch"
       # Açılır, izin verilir, sahte bir yolculuk oynatılır; ekran ve ham günlük saklanır.
       - name: Benzeticide çalıştır
         working-directory: ios/GPXerTracker
@@ -49,18 +51,41 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl privacy "$UDID" grant location-always $ID
           xcrun simctl privacy "$UDID" grant motion $ID || true
+          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
+          GUN=$(python3 ../deneme/sahte-gun.py "$DATA/Documents")
           xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740
           xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR
           sleep 100
           mkdir -p out
           xcrun simctl io "$UDID" screenshot out/kayit.png
+          # Widget durumu paylaşılan kapta olmalı (konum içermez).
+          G=$(xcrun simctl get_app_container "$UDID" $ID groups | awk '{print $2}')
+          plutil -p "$G"/Library/Preferences/group.*.plist
           # Arka planda da sürmeli.
           xcrun simctl launch "$UDID" com.apple.Preferences
           sleep 60
-          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
           cp -R "$DATA/Documents" out/belgeler
           tail -n 5 out/belgeler/ham/*.jsonl
-          test "$(cat out/belgeler/ham/*.jsonl | grep -c '"k":"f"')" -gt 30
+          test "$(cat out/belgeler/ham/ham-"$(date -u +%F)".jsonl | grep -c '"k":"f"')" -gt 30
+          # Öteki ekranlar uydurma günle açılır.
+          ekran() {
+            AD=$1; shift
+            xcrun simctl terminate "$UDID" $ID || true
+            xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@"
+            sleep 20
+            xcrun simctl io "$UDID" screenshot "out/$AD.png"
+          }
+          ekran gunler -sekme 1
+          ekran gun -sekme 1 -gun "$GUN"
+          ekran arsiv -sekme 2
+          ekran ayarlar -sekme 3
+          ekran kilit -sekme 1 -kilit YES
+          # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
+          for f in out/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
+            echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
+          done
+          test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:

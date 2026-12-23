@@ -16,6 +16,14 @@
 	<string>Telefon cebinizdeyken de iz kaydedilebilsin diye “Her Zaman” gerekir. Konum telefonunuzdan çıkmaz.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Durduğunuzda GPS'i kapatıp pil korumak ve yürüyüş, araç, bisiklet ayrımı için kullanılır.</string>
+	<key>AppGroup</key>
+	<string>$(APP_GROUP)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O gün çektiğiniz fotoğrafları izin üstünde göstermek için kullanılır. Fotoğraflar kopyalanmaz, telefonunuzdan çıkmaz.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bulunduğunuz yere sesli not bırakmak için kullanılır.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Kayıtlarınızı yalnızca siz açabilin diye kullanılır.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

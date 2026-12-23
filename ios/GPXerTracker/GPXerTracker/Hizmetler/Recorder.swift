@@ -17,6 +17,7 @@ final class Recorder: NSObject {
     private(set) var rawToday: [Fix] = []
     private(set) var warnings: [String] = []
     private(set) var battery: Double?
+    private(set) var heart: (t: Double, bpm: Double)?
 
     @ObservationIgnored private var engine = Engine()
     @ObservationIgnored private var store = LogStore()
@@ -33,6 +34,11 @@ final class Recorder: NSObject {
     @ObservationIgnored private var lastBaro = 0.0
     @ObservationIgnored private var lastRefresh = 0.0
     @ObservationIgnored private var sceneActive = false
+    @ObservationIgnored private var storageAlerted = false
+    @ObservationIgnored private var lastPublish = 0.0
+    @ObservationIgnored private var published: String?
+    @ObservationIgnored private var lastHousekeeping = 0.0
+    @ObservationIgnored private var watch = WatchLink()
 
     override init() {
         super.init()
@@ -47,6 +53,8 @@ final class Recorder: NSObject {
     func appLaunched(byLocation: Bool) {
         // Benzetici denemesi: `-autostart YES` ile düğmeye basmadan başlar.
         if UserDefaults.standard.bool(forKey: "autostart") { recording = true }
+        watch.onHeart = { [weak self] in self?.addHeart($0) }
+        watch.activate()
         if recording {
             resume(note: byLocation ? "sistem açtı (konum)" : "açıldı")
         }
@@ -57,6 +65,7 @@ final class Recorder: NSObject {
         guard recording else { return }
         send(.note(t: now, text: "kapatılıyor", launch: false))
         store.flush()
+        Alerts.closed()
     }
 
     func sceneChanged(active: Bool) {
@@ -65,6 +74,9 @@ final class Recorder: NSObject {
             if recording { openSessions() }
             updateWarnings()
             refresh(force: true)
+            AppData.shared.reload()
+            AppData.shared.retrySeed()
+            housekeeping(force: true)
         } else {
             store.flush()
         }
@@ -75,6 +87,7 @@ final class Recorder: NSObject {
         recording = true
         UserDefaults.standard.set(true, forKey: "recording")
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { manager.requestAlwaysAuthorization() }
+        Alerts.ask()
         resume(note: "kayıt başladı")
         refresh(force: true)
     }
@@ -96,7 +109,9 @@ final class Recorder: NSObject {
         service?.invalidate(); service = nil
         appliedMode = nil
         fence = nil
+        Alerts.stopped()
         refresh(force: true)
+        publish(force: true)
     }
 
     /// Kaydı (yeniden) kurar: motorun durumu ham günlükten geri gelir.
@@ -113,6 +128,9 @@ final class Recorder: NSObject {
         appliedMode = nil
         apply()
         manager.startUpdatingLocation()
+        Alerts.started()
+        Alerts.alive(force: true)
+        publish(force: true)
     }
 
     /// Apple: oturumlar önplanda açılır; süreç yeniden başlarsa hemen yenilenir.
@@ -177,6 +195,12 @@ final class Recorder: NSObject {
             battery = level >= 0 ? level : nil
             send(.tick(t: now, battery: battery))
             engine.forget(before: now - 2 * 86_400)
+            Alerts.alive()
+            if store.isHealthy { storageAlerted = false } else if !storageAlerted, UIApplication.shared.isProtectedDataAvailable {
+                storageAlerted = true
+                Alerts.storage()
+            }
+            housekeeping()
         } else {
             apply()
         }
@@ -210,6 +234,7 @@ final class Recorder: NSObject {
         mode = want
         resting = engine.isResting
         motion = engine.motion
+        publish()
     }
 
     private func schedule(every s: Double) {
@@ -260,6 +285,58 @@ final class Recorder: NSObject {
     }
 }
 
+// MARK: Çevredekiler
+
+extension Recorder {
+    /// Durumun ekranda, widget'ta ve saatte görünen adı.
+    var statusText: String {
+        guard recording else { return "Kayıt kapalı" }
+        if resting { return "Duruyor" }
+        if mode == .flight { return "Uçuyor" }
+        return switch motion {
+        case .walking: "Yürüyor"
+        case .running: "Koşuyor"
+        case .cycling: "Bisiklette"
+        case .automotive: "Araçta"
+        case .stationary, .unknown: "Hareket ediyor"
+        }
+    }
+
+    /// Widget'ı durum değişince ve en çok 15 dakikada bir yeniler (sistemin
+    /// yenileme hakkı sınırlıdır).
+    private func publish(force: Bool = false) {
+        let s = resting ? "rest" : "move"
+        guard force || s != published || now - lastPublish > 900 else { return }
+        published = s
+        lastPublish = now
+        let from = Calendar.current.startOfDay(for: .now)
+        let km = recording || force ? GPX.clip(engine.snapshot(), from: from.timeIntervalSince1970, to: .infinity).distance : 0
+        WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
+    }
+
+    /// Yarım saatte bir: biten günleri aktarır.
+    private func housekeeping(force: Bool = false) {
+        guard force || now - lastHousekeeping > 1800 else { return }
+        lastHousekeeping = now
+        store.flush()
+        Transfer.shared.sendFinishedDays()
+    }
+
+    /// Not için en iyi bilinen yer.
+    var here: (lat: Double, lon: Double)? {
+        if let l = manager.location, l.horizontalAccuracy > 0, l.horizontalAccuracy <= 30, l.timestamp.timeIntervalSinceNow > -30 {
+            return (l.coordinate.latitude, l.coordinate.longitude)
+        }
+        return engine.isResting ? engine.anchor.map { ($0.lat, $0.lon) } : engine.lastFix.map { ($0.lat, $0.lon) }
+    }
+
+    private func addHeart(_ beats: [(t: Double, bpm: Double)]) {
+        for b in beats { store.append(.heart(t: b.t, bpm: b.bpm)) }
+        if let l = beats.last { heart = l }
+        store.flush()
+    }
+}
+
 extension Recorder: @preconcurrency CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard recording else { return }
@@ -271,6 +348,7 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
             )
             send(.fix(f))
             if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
+            if !engine.isResting, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
         }
         if now - lastTick >= 60 { tick() } else { refresh() }
     }
@@ -290,6 +368,7 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
         guard recording else { return }
         send(.note(t: now, text: "izin: \(manager.authorizationStatus.rawValue)", launch: false))
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+        if manager.authorizationStatus != .authorizedAlways, manager.authorizationStatus != .notDetermined, !sceneActive { Alerts.permission() }
         manager.startUpdatingLocation()
     }
 

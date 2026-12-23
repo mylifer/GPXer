@@ -1,0 +1,57 @@
+"""Benzetici denemesi için uydurma bir gün yazar: durak, yürüyüş, araç, uçuş.
+Yerler herkese açık noktalardır. Kullanım: sahte-gun.py BELGELER_KLASÖRÜ"""
+import datetime as dt, json, math, os, random, sys
+
+docs, rnd, out = sys.argv[1], random.Random(1), {}
+day = dt.datetime.now(dt.timezone.utc).replace(hour=5, minute=0, second=0, microsecond=0) - dt.timedelta(days=1)
+t, lat, lon, motion = day.timestamp(), 41.0370, 28.9850, "stationary"
+
+def put(**e):
+    d = dt.datetime.fromtimestamp(e["t"], dt.timezone.utc).strftime("%Y-%m-%d")
+    out.setdefault(d, []).append(json.dumps(e))
+
+def fix(acc=5, speed=0.0):
+    k = 111195
+    put(k="f", t=t, la=lat + rnd.gauss(0, acc / 3) / k, lo=lon + rnd.gauss(0, acc / 3) / k / math.cos(math.radians(lat)), a=acc, h=50, ha=3, v=speed, va=0.5)
+
+def mode(m):
+    global motion
+    motion = m
+    put(k="m", t=t, m=m, s=t)
+
+def stay(sec):
+    global t
+    mode("stationary")
+    end = t + sec
+    while t < end:
+        t += 1 if end - t > sec - 300 else 60
+        fix(5 if end - t > sec - 300 else 65)
+
+def go(m, la, lo, speed):
+    global t, lat, lon
+    mode(m)
+    d = math.hypot((la - lat) * 111195, (lo - lon) * 111195 * math.cos(math.radians(lat)))
+    n = int(d / speed)
+    a, o = (la - lat) / n, (lo - lon) / n
+    for i in range(n):
+        t += 1; lat += a; lon += o
+        fix(5, speed)
+        if m == "walking" and i % 5 == 0: put(k="h", t=t, q=rnd.randint(95, 125))
+
+put(k="L", t=t, n="deneme")
+stay(7200)
+go("walking", 41.0415, 28.9870, 1.4)
+go("automotive", 41.0620, 28.9880, 11); go("automotive", 41.0780, 29.0120, 11)
+stay(5400); mark = (t, lat, lon)
+go("automotive", 41.1100, 29.0000, 18); go("automotive", 41.2753, 28.7520, 28)
+stay(3600)
+t += 3900; lat, lon = 38.2924, 27.1570   # uçuş: gökyüzünde ölçüm yok
+go("automotive", 38.4180, 27.1290, 15)
+stay(3600)
+
+os.makedirs(docs + "/ham", exist_ok=True); os.makedirs(docs + "/veri", exist_ok=True)
+for d, lines in out.items():
+    with open(f"{docs}/ham/ham-{d}.jsonl", "w") as f: f.write("\n".join(lines) + "\n")
+json.dump([dict(id="a", name="Taksim", lat=41.0370, lon=28.9850, radiusM=150, private=True)], open(docs + "/veri/yerler.json", "w"))
+json.dump([dict(id="n", t=mark[0] - 60, lat=mark[1], lon=mark[2], text="Kahve güzeldi")], open(docs + "/veri/notlar.json", "w"))
+print(day.strftime("%Y-%m-%d"))

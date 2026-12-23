@@ -88,11 +88,13 @@ public struct Engine: Sendable {
     // MARK: Girdi
 
     public mutating func handle(_ e: RawEvent) {
+        if case .heart = e { return }
         now = max(now, e.t)
         switch e {
         case .fix(let f): fix(f)
         case .motion(let t, let kind, let since): setMotion(kind, since: since, t: t)
         case .baro(let t, let rel, _): elevation.baro(t: t, rel: rel)
+        case .heart: return
         case .regionExit(let t): wake(until: t + 120)
         case .tick(let t, _):
             // Yürüyüş sürüyorsa (yavaş çıkış) uyuyan GPS yeniden yoklanır.
@@ -308,12 +310,14 @@ public struct Engine: Sendable {
         }
         let first = move[0]
         // Ayrılış anı: algılayıcının bildirdiği başlangıç, yoksa içerideki son ölçüm.
-        var t = min(lastInsideT ?? first.t, first.t)
-        if let s = motionSince, s > (restSince ?? 0), s < first.t, first.t - s < 900 { t = max(t, s) }
-        // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
-        if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
         let a = anchor!
         let far = meters(a.lat, a.lon, first.lat, first.lon)
+        var t = min(lastInsideT ?? first.t, first.t)
+        // İnişten sonraki hareket bildirimi kalkış değildir: o kadar kısa sürede
+        // buraya gelinemezdi.
+        if let s = motionSince, s > (restSince ?? 0), s < first.t, first.t - s < 900, far < 500 || far / (first.t - s) < 70 { t = max(t, s) }
+        // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
+        if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
         let gap = gapReason(from: (a.lat, a.lon, t), to: first)
         closeRest(at: min(t, first.t - 0.001))
         startMoving()

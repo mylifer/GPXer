@@ -12,6 +12,7 @@ public enum RawLog {
         var r: Double?, p: Double?
         var b: Double?
         var n: String?
+        var q: Double?
     }
 
     public static func encode(_ e: RawEvent) -> String {
@@ -24,6 +25,7 @@ public enum RawLog {
         case .regionExit(let t): l = Line(k: "x", t: t)
         case .tick(let t, let battery): l = Line(k: "t", t: t, b: battery)
         case .note(let t, let text, let launch): l = Line(k: launch ? "L" : "n", t: t, n: text)
+        case .heart(let t, let bpm): l = Line(k: "h", t: t, q: bpm)
         }
         let enc = JSONEncoder()
         enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -41,6 +43,7 @@ public enum RawLog {
         case "x": return .regionExit(t: l.t)
         case "t": return .tick(t: l.t, battery: l.b)
         case "n", "L": return .note(t: l.t, text: l.n ?? "", launch: l.k == "L")
+        case "h": return l.q.map { .heart(t: l.t, bpm: $0) }
         default: return nil
         }
     }
@@ -54,5 +57,22 @@ public enum RawLog {
         var e = Engine(config: config)
         for x in events { e.handle(x) }
         return e
+    }
+
+    /// Nabzı en yakın (15 sn içindeki) noktalara işler.
+    public static func attachHeart(_ segments: [Segment], events: [RawEvent]) -> [Segment] {
+        var beats: [(t: Double, bpm: Double)] = []
+        for case .heart(let t, let b) in events { beats.append((t, b)) }
+        guard !beats.isEmpty else { return segments }
+        beats.sort { $0.t < $1.t }
+        var out = segments, k = 0
+        for i in out.indices {
+            for j in out[i].points.indices {
+                let t = out[i].points[j].t
+                while k + 1 < beats.count, abs(beats[k + 1].t - t) <= abs(beats[k].t - t) { k += 1 }
+                if abs(beats[k].t - t) <= 15 { out[i].points[j].hr = beats[k].bpm }
+            }
+        }
+        return out
     }
 }

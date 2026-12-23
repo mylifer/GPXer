@@ -1,0 +1,90 @@
+import SwiftUI
+import TrackerCore
+import WidgetKit
+
+@main
+struct TrackerWidgets: WidgetBundle {
+    var body: some Widget { TodayWidget() }
+}
+
+struct TodayEntry: TimelineEntry {
+    let date: Date
+    let state: WidgetState?
+
+    /// Durum dünden kaldıysa bugünün mesafesi henüz bilinmiyordur.
+    var meters: Double {
+        guard let state, state.day == date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) else { return 0 }
+        return state.meters
+    }
+    var stale: Bool { state?.isStale(at: date.timeIntervalSince1970) ?? false }
+    var title: String { state == nil ? "Uygulamayı açın" : stale ? "Haber yok" : state!.status }
+    var distance: String { "\((meters / 1000).formatted(.number.precision(.fractionLength(meters < 100_000 ? 1 : 0)))) km" }
+    var icon: String { state?.recording != true ? "location.slash" : stale ? "exclamationmark.triangle.fill" : "location.fill" }
+    var color: Color { state?.recording != true ? .secondary : stale ? .orange : .green }
+}
+
+struct TodayProvider: TimelineProvider {
+    private func state() -> WidgetState? {
+        guard let g = Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String,
+              let d = UserDefaults(suiteName: g)?.data(forKey: "durum") else { return nil }
+        return try? JSONDecoder().decode(WidgetState.self, from: d)
+    }
+
+    func placeholder(in context: Context) -> TodayEntry {
+        TodayEntry(date: .now, state: WidgetState(recording: true, status: "Duruyor", meters: 12_400, day: "", updated: Date().timeIntervalSince1970))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (TodayEntry) -> Void) { completion(TodayEntry(date: .now, state: state())) }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
+        let s = state(), now = Date()
+        // Uygulama susarsa bir saat sonra, gün dönünce gece yarısı kendiliğinden değişir.
+        var dates = [now, Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))]
+        if let s, s.recording { dates.append(Date(timeIntervalSince1970: s.updated + 3601)) }
+        completion(Timeline(entries: dates.filter { $0 >= now }.sorted().map { TodayEntry(date: $0, state: s) }, policy: .atEnd))
+    }
+}
+
+struct TodayWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "bugun", provider: TodayProvider()) { TodayView(entry: $0) }
+            .configurationDisplayName("Bugün")
+            .description("Bugünkü mesafe ve kaydın açık olup olmadığı.")
+            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+private struct TodayView: View {
+    let entry: TodayEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryInline:
+                Label("\(entry.distance) · \(entry.title)", systemImage: entry.icon)
+            case .accessoryCircular:
+                VStack(spacing: 1) {
+                    Image(systemName: entry.icon)
+                    Text((entry.meters / 1000).formatted(.number.precision(.fractionLength(entry.meters < 10_000 ? 1 : 0)))).font(.headline).monospacedDigit()
+                    Text("km").font(.caption2)
+                }
+            case .accessoryRectangular:
+                VStack(alignment: .leading) {
+                    Label(entry.title, systemImage: entry.icon).font(.caption)
+                    Text(entry.distance).font(.title2.bold()).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            default:
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(entry.title, systemImage: entry.icon).font(.footnote).foregroundStyle(entry.color).lineLimit(1)
+                    Spacer()
+                    Text(entry.distance).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                    Text("bugün").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .containerBackground(.background, for: .widget)
+    }
+}

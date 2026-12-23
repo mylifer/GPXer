@@ -1,0 +1,141 @@
+import Foundation
+
+public enum TravelMode: String, Codable, CaseIterable, Sendable {
+    case foot, run, bike, vehicle, train, ferry, flight
+}
+
+/// Kullanıcının düzelttiği ulaşım türü.
+public struct ModeFix: Codable, Equatable, Sendable {
+    public var from: Double
+    public var to: Double
+    public var mode: TravelMode
+    public init(from: Double, to: Double, mode: TravelMode) { self.from = from; self.to = to; self.mode = mode }
+}
+
+/// Gün akışının bir satırı.
+public struct DayItem: Equatable, Identifiable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case stay
+        case trip(TravelMode)
+        /// Kayıt yok: sinyal ya da uygulama.
+        case gap(GapReason)
+    }
+
+    public var kind: Kind
+    public var from: Double
+    public var to: Double
+    public var start: (lat: Double, lon: Double)
+    public var end: (lat: Double, lon: Double)
+    public var distance: Double
+    /// Uçuşta kalkış ve iniş (bulunabildiyse).
+    public var airports: [Airport] = []
+
+    public var id: Double { from }
+    public var duration: Double { to - from }
+
+    public static func == (a: DayItem, b: DayItem) -> Bool {
+        a.kind == b.kind && a.from == b.from && a.to == b.to && a.start == b.start && a.end == b.end && a.distance == b.distance && a.airports == b.airports
+    }
+}
+
+/// İzden okunur gün akışı: duruş → yolculuk → duruş.
+public enum DayFlow {
+    /// Bundan kısa duruş (ışık, yolcu indirme) yolculuğun parçasıdır.
+    static let minStay = 300.0
+    /// Bundan hızlı giden uçuyordur (m/s).
+    static let flightSpeed = 70.0
+
+    public static func items(_ segments: [Segment], fixes: [ModeFix] = [], airports: Airports? = nil) -> [DayItem] {
+        var raw = legs(segments)
+        absorbShortStays(&raw)
+        smooth(&raw)
+        for i in raw.indices {
+            guard case .trip = raw[i].kind else { continue }
+            let x = raw[i]
+            if let f = fixes.last(where: { min($0.to, x.to) - max($0.from, x.from) > 0.5 * x.duration }) { raw[i].kind = .trip(f.mode) }
+        }
+        merge(&raw)
+        for i in raw.indices where raw[i].kind == .trip(.flight) {
+            let a = airports?.nearest(lat: raw[i].start.lat, lon: raw[i].start.lon), b = airports?.nearest(lat: raw[i].end.lat, lon: raw[i].end.lon)
+            if let a, let b, a != b { raw[i].airports = [a, b] }
+        }
+        return raw
+    }
+
+    private static func legs(_ segments: [Segment]) -> [DayItem] {
+        var out: [DayItem] = []
+        var prev: TrackPoint?
+        for s in segments {
+            for (i, p) in s.points.enumerated() {
+                defer { prev = p }
+                guard let a = prev else {
+                    if p.role == .depart || s.points.count == 1 { out.append(item(.stay, p, p, 0)) }
+                    continue
+                }
+                let d = meters(a.lat, a.lon, p.lat, p.lon), dt = p.t - a.t
+                let kind: DayItem.Kind
+                if i == 0 {
+                    if s.gap == .flight || (dt > 0 && d > 20_000 && d / dt > flightSpeed * 0.7) { kind = .trip(.flight) }
+                    else if d < 300 { kind = .stay }
+                    else { kind = .gap(s.gap ?? .signal) }
+                } else if a.role == .arrive && p.role == .depart { kind = .stay }
+                else { kind = .trip(mode(p.motion, speed: dt > 0 ? d / dt : 0)) }
+                push(&out, item(kind, a, p, kind == .stay ? 0 : d))
+            }
+            if s.points.count == 1, prev?.role == .arrive, out.isEmpty { out.append(item(.stay, prev!, prev!, 0)) }
+        }
+        return out
+    }
+
+    private static func mode(_ m: MotionKind, speed: Double) -> TravelMode {
+        if speed > flightSpeed { return .flight }
+        switch m {
+        // Algılayıcı bir süre eskisini söyleyebilir; hız yalanlarsa hıza bakılır.
+        case .walking: return speed > 4 ? .vehicle : .foot
+        case .running: return speed > 7 ? .vehicle : .run
+        case .cycling: return speed > 16 ? .vehicle : .bike
+        case .automotive: return .vehicle
+        case .stationary, .unknown: return speed > 3 ? .vehicle : .foot
+        }
+    }
+
+    private static func item(_ k: DayItem.Kind, _ a: TrackPoint, _ b: TrackPoint, _ d: Double) -> DayItem {
+        DayItem(kind: k, from: a.t, to: b.t, start: (a.lat, a.lon), end: (b.lat, b.lon), distance: d)
+    }
+
+    private static func push(_ out: inout [DayItem], _ x: DayItem) {
+        if let l = out.last, l.kind == x.kind {
+            out[out.count - 1].to = x.to
+            out[out.count - 1].end = x.end
+            out[out.count - 1].distance += x.distance
+        } else { out.append(x) }
+    }
+
+    private static func merge(_ a: inout [DayItem]) {
+        var out: [DayItem] = []
+        for x in a { push(&out, x) }
+        a = out
+    }
+
+    private static func isTrip(_ x: DayItem) -> Bool { if case .trip = x.kind { true } else { false } }
+
+    private static func absorbShortStays(_ a: inout [DayItem]) {
+        for i in a.indices.dropFirst().dropLast() where a[i].kind == .stay && a[i].duration < minStay {
+            if isTrip(a[i - 1]), isTrip(a[i + 1]) { a[i].kind = a[i - 1].kind }
+        }
+        merge(&a)
+    }
+
+    /// Kısa tür değişimleri (ışıkta yavaşlayan araç) komşusuna katılır.
+    private static func smooth(_ a: inout [DayItem]) {
+        while let i = a.indices.filter({ i in
+            guard isTrip(a[i]), a[i].kind != .trip(.flight) else { return false }
+            let near = (i > 0 && isTrip(a[i - 1])) || (i + 1 < a.count && isTrip(a[i + 1]))
+            return near && (a[i].duration < 120 || (a[i].kind == .trip(.foot) && a[i].distance < 100))
+        }).min(by: { a[$0].duration < a[$1].duration }) {
+            let l = i > 0 && isTrip(a[i - 1]) ? a[i - 1] : nil, r = i + 1 < a.count && isTrip(a[i + 1]) ? a[i + 1] : nil
+            a[i].kind = (l?.duration ?? -1) >= (r?.duration ?? -1) ? l!.kind : r!.kind
+            merge(&a)
+        }
+    }
+}

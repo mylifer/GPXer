@@ -1,0 +1,74 @@
+import CoreLocation
+import SwiftUI
+import TrackerCore
+
+extension TravelMode {
+    var title: String {
+        switch self {
+        case .foot: "Yürüyüş"
+        case .run: "Koşu"
+        case .bike: "Bisiklet"
+        case .vehicle: "Araç"
+        case .train: "Tren / metro"
+        case .ferry: "Vapur"
+        case .flight: "Uçuş"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .foot: "figure.walk"
+        case .run: "figure.run"
+        case .bike: "bicycle"
+        case .vehicle: "car.fill"
+        case .train: "tram.fill"
+        case .ferry: "ferry.fill"
+        case .flight: "airplane"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .foot: .green
+        case .run: .orange
+        case .bike: .teal
+        case .vehicle: .blue
+        case .train: .purple
+        case .ferry: .cyan
+        case .flight: .pink
+        }
+    }
+}
+
+extension GapReason {
+    var title: String {
+        switch self {
+        case .signal: "Sinyal yoktu"
+        case .flight: "Uçuş"
+        case .app: "Uygulama kapalıydı"
+        }
+    }
+}
+
+enum Fmt {
+    static func distance(_ m: Double) -> String {
+        m < 950 ? "\(Int((m / 10).rounded()) * 10) m" : "\((m / 1000).formatted(.number.precision(.fractionLength(m < 100_000 ? 1 : 0)))) km"
+    }
+
+    static func duration(_ s: Double) -> String {
+        let m = Int((s / 60).rounded())
+        return m < 60 ? "\(m) dk" : m % 60 == 0 ? "\(m / 60) sa" : "\(m / 60) sa \(m % 60) dk"
+    }
+
+    static func clock(_ t: Double) -> String { Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .shortened) }
+}
+
+extension [Segment] {
+    /// Verilen aralıktaki çizgi parçaları.
+    func lines(from: Double, to: Double) -> [[CLLocationCoordinate2D]] {
+        compactMap { s in
+            let p = s.points.filter { $0.t >= from && $0.t <= to }.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+            return p.count > 1 ? p : nil
+        }
+    }
+}

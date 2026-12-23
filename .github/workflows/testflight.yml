@@ -42,6 +42,11 @@ jobs:
           APP="$RUNNER_TEMP/a.xcarchive/Products/Applications/GPXerTracker.app"
           plutil -p "$APP/Info.plist"
           test -f "$APP/PrivacyInfo.xcprivacy"
+          # Yetkiler imzasız arşivde yoktur; dışa aktarma bunları imzadan okur.
+          for P in "Widget:PlugIns/GPXerWidget.appex" "Saat:Watch/GPXerSaat.app" "GPXerTracker:"; do
+            sed 's/$(APP_GROUP)/group.com.mylifer.gpxer.tracker/' "${P%%:*}.entitlements" > "$RUNNER_TEMP/e.plist"
+            codesign -f -s - --entitlements "$RUNNER_TEMP/e.plist" "$APP/${P#*:}"
+          done
       - name: Anahtar yok
         if: env.HAS_KEY != 'true'
         run: echo "::notice::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY ve APPLE_TEAM_ID eklenmediği için yüklenmedi."

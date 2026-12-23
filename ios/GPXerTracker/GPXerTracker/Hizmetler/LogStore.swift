@@ -9,6 +9,8 @@ struct LogStore {
     static let gpx = documents.appending(path: "gpx", directoryHint: .isDirectory)
 
     private var lines: [(day: String, text: String)] = []
+    /// Yazılamayan satırlar birikiyorsa (disk dolu) false.
+    var isHealthy: Bool { lines.count < 600 }
 
     init() {
         for d in [Self.raw, Self.gpx] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
@@ -65,40 +67,76 @@ struct LogStore {
     /// değişmemiş olabilir, bugün yine de görünmelidir.
     static func localDays() -> [String] {
         var d = days()
-        let today = Date().formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        // Gece yarısı ile UTC gününün başı arasında duran kayıt yalnızca bir
+        // önceki UTC dosyasındadır; o günün kendi dosyası yoktur.
+        for x in d {
+            guard let next = date(x).flatMap({ Calendar.current.date(byAdding: .day, value: 1, to: $0) }), !d.contains(dayName(next)),
+                  let last = lastTime(file(day: x)), last >= next.timeIntervalSince1970 else { continue }
+            d.append(dayName(next))
+        }
+        d.sort(by: >)
+        let today = dayName(Date())
         if let newest = d.first, newest < today, newest == utcDay(Date().timeIntervalSince1970) { d.insert(today, at: 0) }
         return d
     }
 
+    private static func lastTime(_ u: URL) -> Double? {
+        guard let h = try? FileHandle(forReadingFrom: u) else { return nil }
+        defer { try? h.close() }
+        guard let end = try? h.seekToEnd(), (try? h.seek(toOffset: end > 4096 ? end - 4096 : 0)) != nil, let d = try? h.readToEnd() else { return nil }
+        return RawLog.events(in: String(decoding: d, as: UTF8.self)).last?.t
+    }
+
+    static func dayRange(_ localDay: Date) -> (from: Double, to: Double) {
+        let from = Calendar.current.startOfDay(for: localDay)
+        return (from.timeIntervalSince1970, Calendar.current.date(byAdding: .day, value: 1, to: from)!.timeIntervalSince1970)
+    }
+
+    static func dayName(_ d: Date) -> String { d.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
+    static func date(_ day: String) -> Date? { try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
+
+    /// Motor değişince artırılır: önbellekteki günler yeniden üretilir.
+    private static let engineVersion = 2
+
     /// Yerel günün izi; önceki gün de oynatılır ki gece süren duruş bilinsin.
+    /// Bitmiş günler önbellekte tutulur. Ana iş parçacığında çağrılmamalı.
     static func track(localDay: Date) -> [Segment] {
-        let cal = Calendar.current
-        let from = cal.startOfDay(for: localDay)
-        let to = cal.date(byAdding: .day, value: 1, to: from)!
+        let (from, to) = dayRange(localDay)
         var days: [String] = []
         for h in stride(from: -24.0, through: 48, by: 12) {
-            let d = utcDay(from.timeIntervalSince1970 + h * 3600)
+            let d = utcDay(from + h * 3600)
             if !days.contains(d) { days.append(d) }
         }
-        let events = events(days: days).filter { $0.t < to.timeIntervalSince1970 + 7200 }
-        return GPX.clip(RawLog.replay(events).snapshot(), from: from.timeIntervalSince1970, to: to.timeIntervalSince1970)
+        let sizes = days.map { d in ((try? FileManager.default.attributesOfItem(atPath: file(day: d).path)[.size]) as? Int) ?? 0 }
+        let key = "\(engineVersion)|\(TimeZone.current.identifier)|\(sizes)"
+        let cache = URL.cachesDirectory.appending(path: "gunler/\(dayName(localDay)).json")
+        if let d = try? Data(contentsOf: cache), let c = try? JSONDecoder().decode(CachedDay.self, from: d), c.key == key { return c.segments }
+
+        let events = events(days: days)
+        let track = GPX.clip(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot(), from: from, to: to)
+        let out = RawLog.attachHeart(track, events: events)
+        if to + 7200 < Date().timeIntervalSince1970, let d = try? JSONEncoder().encode(CachedDay(key: key, segments: out)) {
+            try? FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? d.write(to: cache, options: .atomic)
+        }
+        return out
     }
+
+    private struct CachedDay: Codable { var key: String; var segments: [Segment] }
 
     /// Yerel günün ham dosyaları. Günlük UTC gününe göre bölündüğü için
     /// (Türkiye'de 03.00) bir gün iki dosyaya yayılabilir.
     static func rawFiles(localDay: Date) -> [URL] {
-        let from = Calendar.current.startOfDay(for: localDay)
-        let to = Calendar.current.date(byAdding: .day, value: 1, to: from)!.addingTimeInterval(-1)
-        return Set([from, to].map { utcDay($0.timeIntervalSince1970) }).sorted().map { file(day: $0) }
+        let (from, to) = dayRange(localDay)
+        return Set([from, to - 1].map(utcDay)).sorted().map { file(day: $0) }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// Günün GPX dosyasını yazar; dosya ve mesafe (km) döner.
-    static func exportGPX(localDay: Date) throws -> (URL, Double) {
-        let day = localDay.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
-        let url = gpx.appending(path: "GPXer-\(day).gpx")
-        let track = track(localDay: localDay)
-        try GPX.write(track, name: "GPXer \(day)").write(to: url, atomically: true, encoding: .utf8)
-        return (url, track.distance / 1000)
+    /// Paylaşılacak GPX'i geçici klasöre yazar.
+    static func shareFile(day: Date, track: [Segment], notes: [UserNote], suffix: String = "") throws -> URL {
+        let name = "GPXer-\(dayName(day))\(suffix)"
+        let url = gpx.appending(path: name + ".gpx")
+        try GPX.write(track, name: "GPXer \(dayName(day))", notes: notes).write(to: url, atomically: true, encoding: .utf8)
+        return url
     }
 }

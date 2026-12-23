@@ -33,6 +33,10 @@ print(GPX.write(track, name: "GPXer Tracker"), terminator: "")
 let hours = ((events.last?.t ?? 0) - (events.first?.t ?? 0)) / 3600
 var used = 0.0
 for (a, b) in zip(battery, battery.dropFirst()) where b.1 < a.1 { used += a.1 - b.1 }
+for i in DayFlow.items(track) {
+    let k = switch i.kind { case .stay: "duruş"; case .trip(let m): m.rawValue; case .gap(let g): "boşluk (\(g.rawValue))" }
+    FileHandle.standardError.write(Data(String(format: "%6.0f dk  %6.2f km  \(k)\n", i.duration / 60, i.distance / 1000).utf8))
+}
 let text = String(format: "%.1f saat, %d ham olay, %d nokta, %d parça, %.2f km\nGPS açık: %.0f dk (%%%.0f) · uygulama sessiz: %.0f dk · pil: %%%.0f harcandı\n",
                   hours, events.count, track.reduce(0) { $0 + $1.points.count }, track.count, track.distance / 1000,
                   on / 60, hours > 0 ? on / 36 / hours : 0, silent / 60, used * 100)

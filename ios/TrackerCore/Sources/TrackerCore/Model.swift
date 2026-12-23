@@ -42,18 +42,20 @@ public enum RawEvent: Equatable, Sendable {
     case tick(t: Double, battery: Double?)
     /// Uygulama açıldı/kapandı, izin değişti… `launch`: yeni süreç.
     case note(t: Double, text: String, launch: Bool)
+    /// Saatten gelen nabız; toplu ve geç gelebilir, izi etkilemez.
+    case heart(t: Double, bpm: Double)
 
     public var t: Double {
         switch self {
         case .fix(let f): f.t
-        case .motion(let t, _, _), .baro(let t, _, _), .regionExit(let t), .tick(let t, _), .note(let t, _, _): t
+        case .motion(let t, _, _), .baro(let t, _, _), .regionExit(let t), .tick(let t, _), .note(let t, _, _), .heart(let t, _): t
         }
     }
 }
 
 /// İzin bir noktası.
-public struct TrackPoint: Equatable, Sendable {
-    public enum Role: String, Sendable { case move, arrive, depart }
+public struct TrackPoint: Equatable, Codable, Sendable {
+    public enum Role: String, Codable, Sendable { case move, arrive, depart }
     public var t: Double
     public var lat: Double
     public var lon: Double
@@ -61,10 +63,11 @@ public struct TrackPoint: Equatable, Sendable {
     public var acc: Double
     public var motion: MotionKind
     public var role: Role
+    public var hr: Double?
 }
 
 /// Önceki parçayla arada neden kayıt yok.
-public enum GapReason: String, Sendable {
+public enum GapReason: String, Codable, Sendable {
     /// Uydu sinyali yoktu (tünel, metro, bina).
     case signal
     case flight
@@ -72,7 +75,7 @@ public enum GapReason: String, Sendable {
     case app
 }
 
-public struct Segment: Equatable, Sendable {
+public struct Segment: Equatable, Codable, Sendable {
     public var gap: GapReason?
     public var points: [TrackPoint]
 }
