@@ -84,6 +84,15 @@ struct LogStore {
         return GPX.clip(RawLog.replay(events).snapshot(), from: from.timeIntervalSince1970, to: to.timeIntervalSince1970)
     }
 
+    /// Yerel günün ham dosyaları. Günlük UTC gününe göre bölündüğü için
+    /// (Türkiye'de 03.00) bir gün iki dosyaya yayılabilir.
+    static func rawFiles(localDay: Date) -> [URL] {
+        let from = Calendar.current.startOfDay(for: localDay)
+        let to = Calendar.current.date(byAdding: .day, value: 1, to: from)!.addingTimeInterval(-1)
+        return Set([from, to].map { utcDay($0.timeIntervalSince1970) }).sorted().map { file(day: $0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// Günün GPX dosyasını yazar; dosya ve mesafe (km) döner.
     static func exportGPX(localDay: Date) throws -> (URL, Double) {
         let day = localDay.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())

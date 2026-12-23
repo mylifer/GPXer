@@ -16,6 +16,9 @@ public struct EngineConfig: Sendable {
     public var sleepAfterVehicle = 300.0
     /// Kayıt başlayınca ilk yerin belirlenmesi.
     public var settleTime = 240.0
+    public var maxSpeedAcc = 2.5
+    /// "Araçta" bildirimi sürerken yola çıkış bu kadar beklenir.
+    public var driveWait = 900.0
     /// Uyanınca hareketin doğrulanması için tanınan süre.
     public var probeTime = 75.0
     /// Bu kadar sinyalsizlikten sonra duraklama sayılır (araçta sayılmaz).
@@ -94,6 +97,8 @@ public struct Engine: Sendable {
         case .tick(let t, _):
             // Yürüyüş sürüyorsa (yavaş çıkış) uyuyan GPS yeniden yoklanır.
             if isResting, motion == .walking { walkWake(t) }
+            // Araca binildi ama daha yola çıkılmadı: başı kaçmasın diye beklenir.
+            if isResting, motion == .automotive, t - motionChanged < cfg.driveWait { wake(until: t + 90) }
         case .note(let t, _, let launch):
             guard launch else { break }
             if lastFix != nil { relaunched = true }
@@ -164,6 +169,9 @@ public struct Engine: Sendable {
     private mutating func fix(_ raw: Fix) {
         var f = raw
         f.motion = motion
+        // Uydu hızı oturmadan bildirilen değer gerçeğin beşte biri olabiliyor;
+        // güvenilmez hız hiç yokmuş sayılır.
+        if let va = f.speedAcc, va > cfg.maxSpeedAcc { f.speed = nil; f.speedAcc = nil }
         // Sistem uyanınca eski (önbellekteki) konumu yeniden verebilir.
         guard f.t > lastSeenT, f.acc > 0, abs(f.lat) <= 90, abs(f.lon) <= 180 else { return }
         if isResting { coarseWake(f) }

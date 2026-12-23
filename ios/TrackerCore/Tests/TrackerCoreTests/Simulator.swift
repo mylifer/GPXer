@@ -32,6 +32,8 @@ struct Simulator {
     /// Karşılaştırma: titremeyi süzmeyen sıradan izleyici (GPS hep açık).
     var naive = 0.0
     var log: [RawEvent] = []
+    /// Garajdan çıkarken görülen durum: hız çok düşük ve doğruluğu kötü bildirilir.
+    var badSpeed = false
 
     private var ex = 0.0, ey = 0.0
     private var spike: (x: Double, y: Double, until: Double)?
@@ -78,9 +80,9 @@ struct Simulator {
             if onSince == nil { onSince = t }
             // Uyanan GPS'in ilk konumu birkaç saniye sürer.
             guard t - onSince! >= 4 else { continue }
-            let speed = max(0, v + rng.normal() * (sky == .indoor ? 0.35 : 0.15))
+            let speed = max(0, (badSpeed ? 0.2 : 1) * v + rng.normal() * (sky == .indoor ? 0.35 : 0.15))
             send(.fix(Fix(t: t, lat: Self.lat0 + py / Self.ky, lon: Self.lon0 + px / Self.kx, acc: acc,
-                          alt: alt + rng.normal() * 3, altAcc: 5, speed: speed, speedAcc: 0.5)))
+                          alt: alt + rng.normal() * 3, altAcc: 5, speed: speed, speedAcc: badSpeed ? 3.7 : 0.5)))
         }
     }
 

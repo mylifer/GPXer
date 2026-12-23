@@ -267,4 +267,39 @@ final class EngineTests: XCTestCase {
         s.send(.note(t: s.t, text: "açıldı", launch: true))
         XCTAssertEqual(s.engine.mode(at: s.t), .probe)
     }
+
+    /// Sahadan: garaj çıkışında hız ~1 m/sn bildirildi, gerçekte 5 m/sn idi;
+    /// gidiş sıçrama sanılıp ilk tur kaybedildi.
+    func testDepartureWithUnreliableSpeed() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.motion(.stationary); s.go(3600)
+            s.motion(.automotive); s.go(40)
+            s.badSpeed = true
+            s.go(30, vx: 5); s.go(20, vx: -5); s.go(60, vy: 5)
+            s.badSpeed = false
+            s.go(120, vy: 10)
+            XCTAssertEqual(s.track.distance, s.truth, accuracy: s.truth * 0.06, "tohum \(seed)")
+        }
+    }
+
+    /// Sahadan: "araçta" bildirimi hareketten iki buçuk dakika önce geldi.
+    /// O sırada uyunursa yolun başı kaçar.
+    func testAutomotiveKeepsGpsAwakeUntilDeparture() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.motion(.stationary); s.go(3600)
+            s.motion(.automotive); s.go(300)
+            s.go(20, vx: 5)
+            let fixes = s.log.filter { if case .fix(let f) = $0 { return f.t > s.t - 20 }; return false }
+            XCTAssertGreaterThan(fixes.count, 15, "tohum \(seed)")
+            // Motoru çalışan araçta uzun beklemek pili bitirmez.
+            var p = Simulator(seed: seed)
+            p.motion(.stationary); p.go(3600)
+            let before = p.gpsOn
+            p.motion(.automotive); p.go(7200)
+            XCTAssertLessThan(p.gpsOn - before, 1500, "tohum \(seed)")
+            XCTAssertEqual(p.track.distance, 0, "tohum \(seed)")
+        }
+    }
 }

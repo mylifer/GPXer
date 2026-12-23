@@ -47,8 +47,8 @@ struct ElevationFilter: Sendable {
     private var history: [(t: Double, ele: Double)] = []
 
     mutating func baro(t: Double, rel v: Double) {
-        // Göreli yükseklik yeniden sıfırlanmış (uygulama yeniden açılmış) olabilir.
-        if let r = rel, t - r.t > 300 || abs(v - r.v) > 30 + 15 * (t - r.t) { offset = nil }
+        // Basınç ölçer uykuda durur ve her açılışta sıfırdan başlar.
+        if let r = rel, t - r.t > 30 || abs(v - r.v) > 30 + 15 * (t - r.t) { offset = nil }
         rel = (t, v)
     }
 

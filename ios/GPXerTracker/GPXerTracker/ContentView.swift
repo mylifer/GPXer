@@ -122,8 +122,9 @@ private struct DayRow: View {
             }
             HStack(spacing: 20) {
                 if let url { ShareLink("GPX", item: url) } else if let error { Text(error).foregroundStyle(.red) } else { ProgressView() }
-                if FileManager.default.fileExists(atPath: LogStore.file(day: day).path) {
-                    ShareLink("Ham günlük", item: LogStore.file(day: day))
+                if let date {
+                    let raw = LogStore.rawFiles(localDay: date)
+                    if !raw.isEmpty { ShareLink("Ham günlük", items: raw) }
                 }
             }
             .buttonStyle(.borderless)

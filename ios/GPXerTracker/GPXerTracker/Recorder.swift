@@ -28,6 +28,7 @@ final class Recorder: NSObject {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var appliedMode: GpsMode?
     @ObservationIgnored private var fence: (lat: Double, lon: Double)?
+    @ObservationIgnored private var altimeterOn = false
     @ObservationIgnored private var lastTick = 0.0
     @ObservationIgnored private var lastBaro = 0.0
     @ObservationIgnored private var lastRefresh = 0.0
@@ -90,7 +91,7 @@ final class Recorder: NSObject {
         manager.stopMonitoringVisits()
         for r in manager.monitoredRegions { manager.stopMonitoring(for: r) }
         activity.stopActivityUpdates()
-        altimeter.stopRelativeAltitudeUpdates()
+        setAltimeter(false)
         background?.invalidate(); background = nil
         service?.invalidate(); service = nil
         appliedMode = nil
@@ -127,11 +128,19 @@ final class Recorder: NSObject {
                 MainActor.assumeIsolated { self?.motionChanged(a) }
             }
         }
-        if CMAltimeter.isRelativeAltitudeAvailable() {
+    }
+
+    /// Saniyede bir haber verir; uykuda durdurulur ki işlemciyi uyandırmasın.
+    private func setAltimeter(_ on: Bool) {
+        guard on != altimeterOn, CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        altimeterOn = on
+        if on {
             altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in
                 guard let d else { return }
                 MainActor.assumeIsolated { self?.pressure(rel: d.relativeAltitude.doubleValue, hPa: d.pressure.doubleValue * 10) }
             }
+        } else {
+            altimeter.stopRelativeAltitudeUpdates()
         }
     }
 
@@ -180,6 +189,7 @@ final class Recorder: NSObject {
         let want = engine.mode(at: now)
         if want != appliedMode {
             appliedMode = want
+            setAltimeter(want != .sleep)
             switch want {
             case .sleep:
                 // Tamamen durdurulmaz: durdurulan konum arka planda yeniden
