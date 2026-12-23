@@ -66,6 +66,7 @@ public struct Engine: Sendable {
     private var movedSinceRest = false
     /// Çıpa, gerçekten durulduğu için değil kayıt yeni başladığı için var.
     private var firstAnchor = false
+    private var nextCoarseWake = -Double.infinity
     private var early: [Fix] = []
 
     // moving
@@ -93,8 +94,11 @@ public struct Engine: Sendable {
         case .tick(let t, _):
             // Yürüyüş sürüyorsa (yavaş çıkış) uyuyan GPS yeniden yoklanır.
             if isResting, motion == .walking { walkWake(t) }
-        case .note(_, _, let launch):
-            if launch, lastFix != nil { relaunched = true }
+        case .note(let t, _, let launch):
+            guard launch else { break }
+            if lastFix != nil { relaunched = true }
+            // Kapalıyken yer değişmiş olabilir.
+            wake(until: t + cfg.probeTime)
         }
         if !isResting { checkLost() }
     }
@@ -162,10 +166,20 @@ public struct Engine: Sendable {
         f.motion = motion
         // Sistem uyanınca eski (önbellekteki) konumu yeniden verebilir.
         guard f.t > lastSeenT, f.acc > 0, abs(f.lat) <= 90, abs(f.lon) <= 180 else { return }
+        if isResting { coarseWake(f) }
         guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else { return }
         lastSeenT = f.t
         elevation.gps(f, inFlight: inFlight)
         if isResting { restFix(f) } else { movingFix(f) }
+    }
+
+    /// Uykuda gelen kaba konum ize girmez, ama kesin olarak uzaktaysa GPS'i
+    /// uyandırır. Baz istasyonu yanılabildiği için sonuçsuz kalınca ara verilir.
+    private mutating func coarseWake(_ f: Fix) {
+        guard f.acc > cfg.maxAcc, let a = anchor, f.t >= nextCoarseWake else { return }
+        guard meters(a.lat, a.lon, f.lat, f.lon) > f.acc + 300 else { return }
+        wake(until: f.t + 120)
+        nextCoarseWake = f.t + 900
     }
 
     // MARK: Duruş

@@ -241,4 +241,30 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.track.count, 1)
         XCTAssertEqual(s.track.distance, s.truth, accuracy: s.truth * 0.03)
     }
+
+    /// Hareket algılayıcı ve çit susarsa kaba (baz istasyonu) konum uyandırır.
+    func testCoarseFixWakes() {
+        var s = Simulator(seed: 4)
+        s.motion(.stationary); s.go(3600)
+        XCTAssertEqual(s.engine.mode(at: s.t), .sleep)
+        // Evin çevresindeki baz istasyonu oynamaları uyandırmaz.
+        s.send(.fix(Fix(t: s.t, lat: 41.008, lon: 29, acc: 1400)))
+        XCTAssertEqual(s.engine.mode(at: s.t), .sleep)
+        s.send(.fix(Fix(t: s.t + 1, lat: 41.03, lon: 29, acc: 1400)))
+        XCTAssertEqual(s.engine.mode(at: s.t + 1), .probe)
+        // Sonuçsuz kalırsa hemen yeniden uyandırmaz.
+        s.t += 200
+        s.send(.fix(Fix(t: s.t, lat: 41.03, lon: 29, acc: 1400)))
+        XCTAssertEqual(s.engine.mode(at: s.t), .sleep)
+        XCTAssertEqual(s.track.distance, 0)
+    }
+
+    /// Dururken kapanıp başka yerde açılan uygulama hemen konumuna bakar.
+    func testLaunchWhileRestingProbes() {
+        var s = Simulator(seed: 4)
+        s.motion(.stationary); s.go(3600)
+        s.t += 7200
+        s.send(.note(t: s.t, text: "açıldı", launch: true))
+        XCTAssertEqual(s.engine.mode(at: s.t), .probe)
+    }
 }
