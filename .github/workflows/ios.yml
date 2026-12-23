@@ -71,9 +71,16 @@ jobs:
           ekran() {
             AD=$1; shift
             xcrun simctl terminate "$UDID" $ID || true
-            xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@"
+            PID=$(xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
             sleep 20
             xcrun simctl io "$UDID" screenshot "out/$AD.png"
+            # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
+            if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
+              ps -o pid,%cpu,time -p "$PID" || true
+              sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
+              sleep 25
+              xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
+            fi
           }
           ekran gunler -sekme 1
           ekran gun -sekme 1 -gun "$GUN"
