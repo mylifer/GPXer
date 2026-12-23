@@ -82,9 +82,15 @@ jobs:
               xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
             fi
           }
-          ekran gunler -sekme 1
+          ekran gunler -sekme 1 -deneme YES
           ekran gun -sekme 1 -gun "$GUN"
-          ekran arsiv -sekme 2
+          # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
+          D="$DATA/Documents/deneme"; ls -la "$D"
+          grep -q '<wpt ' "$D/GPXer-$GUN.gpx"
+          grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
+          grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
+          test ! -e "$D/GPXer-$(date +%F).gpx"
+          ekran arsiv -sekme 2 -deneme YES
           ekran ayarlar -sekme 3
           ekran kilit -sekme 1 -kilit YES
           # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).

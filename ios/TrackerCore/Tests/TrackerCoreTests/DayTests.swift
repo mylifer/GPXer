@@ -102,6 +102,9 @@ final class DayTests: XCTestCase {
     func testDistricts() {
         XCTAssertEqual(Self.districts.name(lat: 40.99, lon: 29.03), "Kadıköy, İstanbul")
         XCTAssertNil(Self.districts.name(lat: 35, lon: 20))
+        // Kordon: sadeleştirilmiş sınırda nokta denizde kalıyor.
+        XCTAssertNotNil(Self.districts.nearestName(lat: 38.4180, lon: 27.1290))
+        XCTAssertNil(Self.districts.nearestName(lat: 35, lon: 20))
         var w = DistrictWatcher(visited: ["Kadıköy, İstanbul"])
         XCTAssertNil(w.visit(lat: 40.99, lon: 29.03, in: Self.districts))
         // İlk ölçüm yetmez; ikinci uzak ölçüm doğrular, bir daha bildirilmez.

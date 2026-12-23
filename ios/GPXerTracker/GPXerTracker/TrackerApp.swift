@@ -38,6 +38,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Lock.shared.start()
         recorder.appLaunched(byLocation: options?[.location] != nil)
+        #if targetEnvironment(simulator)
+        // Klasör seçme penceresi benzetici denemesinde kullanılamıyor: aktarma
+        // ve arşiv aynı deneme klasörüne bağlanır.
+        if UserDefaults.standard.bool(forKey: "deneme") {
+            let d = LogStore.documents.appending(path: "deneme", directoryHint: .isDirectory)
+            try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+            Transfer.shared.choose(d)
+            Archive.shared.choose(d)
+        }
+        #endif
         return true
     }
 

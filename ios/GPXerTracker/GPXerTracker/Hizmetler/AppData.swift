@@ -90,7 +90,7 @@ final class AppData {
 
     /// Verilen ad, yoksa ilçe. Çevrimdışıdır; konum hiçbir yere sorulmaz.
     func name(at lat: Double, _ lon: Double) -> String {
-        place(at: lat, lon)?.name ?? districts?.name(lat: lat, lon: lon) ?? "Duruş"
+        place(at: lat, lon)?.name ?? districts?.nearestName(lat: lat, lon: lon) ?? "Duruş"
     }
 
     // MARK: Notlar

@@ -39,6 +39,20 @@ public struct Districts: Sendable {
         }?.key
     }
 
+    /// Ad vermek için: sadeleştirilmiş sınırın azıcık dışında (kıyıda, iskelede)
+    /// kalan nokta 1 km içindeki ilçeye verilir. Gezildi sayımında kullanılmaz.
+    public func nearestName(lat: Double, lon: Double) -> String? {
+        if let n = name(lat: lat, lon: lon) { return n }
+        let k = 111_195.0, c = cos(lat * .pi / 180)
+        for r in [250.0, 500, 1000] {
+            for i in 0..<12 {
+                let a = Double(i) * .pi / 6
+                if let n = name(lat: lat + r * sin(a) / k, lon: lon + r * cos(a) / k / c) { return n }
+            }
+        }
+        return nil
+    }
+
     private static func inside(_ x: Double, _ y: Double, _ ring: [(Double, Double)]) -> Bool {
         var hit = false, j = ring.count - 1
         for i in ring.indices {
