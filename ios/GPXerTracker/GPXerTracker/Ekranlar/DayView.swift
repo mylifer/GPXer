@@ -25,7 +25,8 @@ struct DayView: View {
     var body: some View {
         let items = items
         VStack(spacing: 0) {
-            map(items).frame(height: 300)
+            // Harita etiketleri sonradan yenilenmiyor: ilçeler yüklenince bir kez yeniden kurulur.
+            map(items).id(data.districts != nil).frame(height: 300)
             List {
                 if !photoState.isEmpty { Text(photoState).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(items) { row($0) }
