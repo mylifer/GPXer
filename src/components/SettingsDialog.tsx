@@ -334,7 +334,7 @@ export function SettingsDialog({
           <legend>Cihazlar arası eşitleme</legend>
           <small>
             Google Drive, iCloud Drive, Dropbox ya da OneDrive'daki bir klasör seçin; kayıtlar, etiket ve notlar, adlandırılmış
-            yerler ve yer imleri bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada
+            yerler, yer imleri ve etiket kuralları bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada
             bir). Her bilgisayarda aynı klasörü seçin. Bir cihazda silinen kayıt öbürlerinde çöp kutusuna taşınır.
           </small>
           {syncFolder ? (

@@ -94,7 +94,7 @@ export interface Prefs {
   customLayers: CustomLayer[];
   /** Yıllık hedefler (0: hedef yok). */
   goals: Goals;
-  /** Otomatik etiket kuralları. */
+  /** Etiket kurallarının eski yeri; açılışta arka uca taşınır (`useRuleList`). */
   tagRules: TagRule[];
   /** Haritada 3B arazi (eğik görünüm, gölgeli kabartma). */
   terrain3d: boolean;

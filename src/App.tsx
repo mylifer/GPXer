@@ -74,6 +74,7 @@ import { useBaseLayer, usePrefs } from "./hooks/usePrefs";
 import { useNotices } from "./hooks/useNotices";
 import { useFileLoader } from "./hooks/useFileLoader";
 import { usePlaces } from "./hooks/usePlaces";
+import { useRuleList } from "./hooks/useRuleList";
 import { META_CHANGED, EMPTY_META, useMeta } from "./hooks/useMeta";
 import { useFilteredFiles } from "./hooks/useFilteredFiles";
 import { usePhotos } from "./hooks/usePhotos";
@@ -177,7 +178,17 @@ export default function App() {
   } = useFileLoader({ prefsRef, persistedSel, up, say, fail, setErrors, setDuplicates, setEmpties, mapRef, setCompare, setMulti, routeInfoRef });
   const { places, setPlacesState, namePrompt, setNamePrompt, updatePlaces, onNamePlace, namePlace } = usePlaces(say, fail);
   const { meta, setMetaState, allTags, allPeople, updateMeta, tagMany, attach, detach, openDoc, refreshMeta } = useMeta({ fail, say, patchFiles, multi, setDialog });
-  const { applyAll: applyTagRules } = useTagRules({ files, rules: prefs.tagRules, places, meta, setMetaState, initialLoad, loading: !!loading, say, fail });
+  const clearOldRules = useCallback(() => up({ tagRules: [] }), [up]);
+  const ruleList = useRuleList(prefs.tagRules, clearOldRules, fail);
+  const { applyAll: applyTagRules, markKnown } = useTagRules({ files, rules: ruleList.rules, places, meta, setMetaState, loading: !!loading, say, fail });
+  /** Öbür cihazdan ya da yedekten gelen kayıtlar: etiket kuralları uygulanmaz. */
+  const addKnown = useCallback(
+    (results: LoadResult[]) => {
+      markKnown(results.flatMap((r) => (r.status === "ok" ? [r.file.path] : [])));
+      return addResults(results);
+    },
+    [markKnown, addResults],
+  );
 
   // ---------- Türetilen veriler ----------
 
@@ -498,11 +509,11 @@ export default function App() {
   const pinsOf = useCallback((p: string) => meta[p]?.pins ?? [], [meta]);
   const { makeStory, makeTripStory, saveImage } = useStory({ selectedEntry, detail, placedPhotos, places, zones, mapRef, notes: journal.days, pinsOf, say, fail });
   // ---------- Yedek ve geri yükleme ----------
-  const { pwAsk, setPwAsk, backup, restore } = useBackup({ addResults, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, setDialog, say, fail });
+  const { pwAsk, setPwAsk, backup, restore } = useBackup({ addResults: addKnown, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, setDialog, say, fail });
   // ---------- Cihazlar arası eşitleme ----------
   const syncFolder = settings?.syncFolder ?? null;
   useArchive({ settings, records: files.length, say, fail });
-  const runSync = useSync({ syncFolder, addResults, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, say, fail });
+  const runSync = useSync({ syncFolder, addResults: addKnown, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, refreshRules: ruleList.refresh, say, fail });
 
   const { trim, split, merge, openMerge } = useTrackEdits({
     selected,
@@ -548,6 +559,7 @@ export default function App() {
     prefsRef,
     filesRef,
     initialLoad,
+    markKnown,
   });
 
   useMenuHandlers({
@@ -1395,8 +1407,8 @@ export default function App() {
       )}
       {dialog === "tagRules" && (
         <TagRulesDialog
-          rules={prefs.tagRules}
-          onChange={(tagRules) => up({ tagRules })}
+          rules={ruleList.rules}
+          onSave={ruleList.save}
           files={files}
           places={places}
           meta={meta}

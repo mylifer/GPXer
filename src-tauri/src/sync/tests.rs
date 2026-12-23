@@ -452,3 +452,99 @@ fn hashes_survive_a_restart() {
         assert_eq!(value_hash(&back), value_hash(&p));
     }
 }
+
+fn rule(id: &str, tag: &str, updated: i64) -> TagRule {
+    TagRule {
+        id: id.into(),
+        tag: tag.into(),
+        min_km: 1.5,
+        updated,
+        ..Default::default()
+    }
+}
+
+fn rule_tags(d: &Device) -> Vec<&str> {
+    d.data.rules.values().map(|r| r.tag.as_str()).collect()
+}
+
+#[test]
+fn tag_rules_merge_and_follow_changes() {
+    let (root, cloud, mut a, mut b) = setup("rules");
+    // İki cihazda ayrı kurallar: ilk eşitlemede hiçbiri silinmez.
+    a.data.rules.insert("1".into(), rule("1", "işe gidiş", 10));
+    b.data.rules.insert("2".into(), rule("2", "tatil", 20));
+    a.sync(&cloud, 100);
+    assert!(b.sync(&cloud, 200).rules_changed);
+    assert!(a.sync(&cloud, 300).rules_changed);
+    assert_eq!(rule_tags(&a), ["işe gidiş", "tatil"]);
+    assert_eq!(a.data.rules, b.data.rules);
+    // Kurallar eski sürümlerin okuduğu durum dosyasına karışmaz.
+    let state: Remote = read_json(&cloud.join(STATE)).unwrap();
+    assert_eq!(state.version, 1);
+    // Değişiklik ve silme öbürüne geçer; sonra her şey durulur.
+    a.data.rules.insert("1".into(), rule("1", "iş", 310));
+    a.data.rules.remove("2");
+    a.sync(&cloud, 400);
+    b.sync(&cloud, 500);
+    assert_eq!(rule_tags(&b), ["iş"]);
+    assert!(!a.sync(&cloud, 600).rules_changed && !b.sync(&cloud, 700).rules_changed);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn tag_rule_conflicts_newest_edit_wins() {
+    let (root, cloud, mut a, mut b) = setup("rules-conflict");
+    for id in ["1", "2", "3"] {
+        a.data.rules.insert(id.into(), rule(id, id, 10));
+    }
+    a.sync(&cloud, 100);
+    b.sync(&cloud, 200);
+    // 1: A'daki yeni; 2: B'deki yeni; 3: B siler, A düzenler.
+    a.data.rules.insert("1".into(), rule("1", "A yeni", 250));
+    b.data.rules.insert("1".into(), rule("1", "B eski", 210));
+    a.data.rules.insert("2".into(), rule("2", "A eski", 210));
+    b.data.rules.insert("2".into(), rule("2", "B yeni", 250));
+    a.data
+        .rules
+        .insert("3".into(), rule("3", "düzenlendi", 220));
+    b.data.rules.remove("3");
+    a.sync(&cloud, 300);
+    b.sync(&cloud, 400);
+    a.sync(&cloud, 500);
+    assert_eq!(rule_tags(&a), ["A yeni", "B yeni", "düzenlendi"]);
+    assert_eq!(a.data.rules, b.data.rules);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn same_rule_written_on_both_devices_is_kept_once() {
+    let (root, cloud, mut a, mut b) = setup("rules-dup");
+    a.data.rules.insert("x".into(), rule("x", "işe gidiş", 10));
+    b.data.rules.insert("k".into(), rule("k", "işe gidiş", 20));
+    for t in 1..=3 {
+        a.sync(&cloud, t * 100);
+        b.sync(&cloud, t * 100 + 50);
+    }
+    assert_eq!(a.data.rules.keys().collect::<Vec<_>>(), ["k"]);
+    assert_eq!(a.data.rules, b.data.rules);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn lost_rules_file_is_not_a_deletion() {
+    let (root, cloud, mut a, mut b) = setup("rules-lost");
+    a.data.rules.insert("1".into(), rule("1", "iş", 10));
+    a.sync(&cloud, 100);
+    b.sync(&cloud, 200);
+    // Cihazın kural dosyası okunamadı: boş başlar, geçmişi unutulur.
+    let data = root.join("veri");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::rename(&a.base, data.join("esitleme.json")).unwrap();
+    a.base = data.join("esitleme.json");
+    forget_lost(&data, &[(RULES, true)]);
+    a.data.rules.clear();
+    a.sync(&cloud, 300);
+    b.sync(&cloud, 400);
+    assert_eq!((rule_tags(&a), rule_tags(&b)), (vec!["iş"], vec!["iş"]));
+    let _ = std::fs::remove_dir_all(&root);
+}

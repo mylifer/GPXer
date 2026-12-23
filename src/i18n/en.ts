@@ -420,8 +420,8 @@ export const EN: Record<string, string> = {
   "ör. işe gidiş": "e.g. commute",
   "ör. Bursa": "e.g. Bursa",
   "Kurallara uyan, etiketi eksik kayıt yok.": "No matching recordings are missing the tag.",
-  "Bütün koşullarına uyan kayıtlara kuralın etiketi eklenir. Kurallar yeni eklenen kayıtlara kendiliğinden uygulanır; mevcut kayıtlar için “Uygula”ya basın. Kaldırdığınız etiket yeniden eklenmez, yalnızca kuralı yeniden uygularsanız eklenir.":
-    "Recordings that meet all of a rule's conditions get its tag. Rules are applied to newly added recordings automatically; press “Apply” for existing ones. A tag you remove is not added again unless you re-apply the rule.",
+  "Bütün koşullarına uyan kayıtlara kuralın etiketi eklenir. Kurallar yeni eklenen kayıtlara kendiliğinden uygulanır; mevcut kayıtlar için “Uygula”ya basın. Kaldırdığınız etiket yeniden eklenmez, yalnızca kuralı yeniden uygularsanız eklenir. Eşitleme açıksa kurallar öbür cihazlarınıza da geçer.":
+    "Recordings that meet all of a rule's conditions get its tag. Rules are applied to newly added recordings automatically; press “Apply” for existing ones. A tag you remove is not added again unless you re-apply the rule. If sync is on, rules are shared with your other devices.",
   Yaya: "On foot",
   Ulaşım: "Transport",
   "Ulaşım türü": "Transport mode",
@@ -759,10 +759,10 @@ export const EN: Record<string, string> = {
   "Önce ayarları kaydedin": "Save the settings first",
   "Eşitlemeyi kapat": "Turn sync off",
   "Eşitleme: her şey güncel.": "Sync: everything is up to date.",
-  "etiket, not, yer ya da yer imleri güncellendi": "tags, notes, places or bookmarks updated",
+  "etiket, not, yer, yer imi, günlük ya da etiket kuralları güncellendi": "tags, notes, places, bookmarks, journal or tag rules updated",
   "Eşitleme zaten sürüyor": "Sync is already running",
   "Eşitleme klasörü seçilmemiş (Ayarlar → Eşitleme)": "No sync folder chosen (Settings → Sync)",
-  "Google Drive, iCloud Drive, Dropbox ya da OneDrive'daki bir klasör seçin; kayıtlar, etiket ve notlar, adlandırılmış yerler ve yer imleri bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada bir). Her bilgisayarda aynı klasörü seçin. Bir cihazda silinen kayıt öbürlerinde çöp kutusuna taşınır.": "Choose a folder in Google Drive, iCloud Drive, Dropbox or OneDrive; recordings, tags and notes, named places and bookmarks are synced through it with GPXer on your other computers (at start-up and every 15 minutes). Choose the same folder on each computer. A recording deleted on one device is moved to the trash on the others.",
+  "Google Drive, iCloud Drive, Dropbox ya da OneDrive'daki bir klasör seçin; kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada bir). Her bilgisayarda aynı klasörü seçin. Bir cihazda silinen kayıt öbürlerinde çöp kutusuna taşınır.": "Choose a folder in Google Drive, iCloud Drive, Dropbox or OneDrive; recordings, tags and notes, named places, bookmarks and tag rules are synced through it with GPXer on your other computers (at start-up and every 15 minutes). Choose the same folder on each computer. A recording deleted on one device is moved to the trash on the others.",
   "Haritada yer ara: şehir, kasaba, adres; adlandırılmış yerler ve yer imleri": "Search the map: cities, towns, addresses; named places and bookmarks",
   "Haritada ara": "Search the map",
   "Haritada ara… (Ctrl/⌘+F)": "Search the map… (Ctrl/⌘+F)",

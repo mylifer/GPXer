@@ -1,4 +1,4 @@
-import { answer, emit, expect, test } from "./app";
+import { answer, emit, expect, ruleStore, test } from "./app";
 
 /** Genel denetimde bulunan hataların gerileme testleri. */
 
@@ -94,12 +94,13 @@ test("paletten açılan pencere kapanınca odak eski yerine döner", async ({ ap
   await expect(search).toBeFocused();
 });
 
-test("etiket kuralları: ondalıklı km, ters aralık uyarısı; yarım kural saklanmaz", async ({ app }) => {
-  const saved = () => app.evaluate(() => Object.values(localStorage).join("\n"));
+test("etiket kuralları: ondalıklı km, ters aralık uyarısı; yarım kural saklanmaz", async ({ app, mock }) => {
+  const store = ruleStore(mock);
+  const saved = () => JSON.stringify(store.rules);
   await openPalette(app, "Etiket kuralları");
   await app.getByRole("button", { name: "Kural ekle" }).click();
   await app.getByPlaceholder("ör. işe gidiş").pressSequentially("yarim-etiket");
-  expect(await saved()).not.toContain("yarim-etiket");
+  expect(saved()).not.toContain("yarim-etiket");
   const min = app.getByLabel("En az km");
   await min.pressSequentially("0,5");
   await expect(min).toHaveValue("0,5");

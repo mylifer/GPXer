@@ -1,9 +1,9 @@
 //! Cihazlar arası eşitleme: kullanıcının seçtiği bulut klasörü (Drive, iCloud,
 //! Dropbox, OneDrive…) üzerinden kayıtlar, kayıt bilgileri (etiket, not, tür),
-//! adlandırılmış yerler ve yer imleri.
+//! adlandırılmış yerler, yer imleri ve etiket kuralları.
 //!
 //! Klasörde `GPXer-esitleme/kayitlar/` (GPX dosyaları) ve `durum.json` (her
-//! öğenin son hali ve zamanı) bulunur. Her cihaz son eşitlemedeki durumu
+//! öğenin son hali ve zamanı) bulunur; etiket kuralları `kurallar.json`dadır. Her cihaz son eşitlemedeki durumu
 //! (`esitleme.json`) saklar; üç yönlü karşılaştırmayla hangi tarafın neyi
 //! değiştirdiği bulunur. Veri kaybına karşı:
 //! - Bir kayıt öbür cihazda yalnızca açık bir silme işareti varsa silinir;
@@ -24,6 +24,7 @@ use crate::meta::{FileMeta, MetaStore};
 use crate::places::{NamedPlace, PlacesStore};
 use crate::run_blocking;
 use crate::settings::SettingsStore;
+use crate::tagrules::{TagRule, TagRuleStore};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -40,12 +41,17 @@ const DIR: &str = "GPXer-esitleme";
 const RECORDS: &str = "kayitlar";
 const ATTACHMENTS: &str = "ekler";
 const STATE: &str = "durum.json";
+/// Etiket kuralları ayrı dosyada: kuralları tanımayan sürümler (0.9.46 ve
+/// öncesi) `durum.json`u yeniden yazarken bilmedikleri bölümü atardı.
+const RULES_FILE: &str = "kurallar.json";
+const RULES_VERSION: u32 = 1;
 
 /// Kayıt dışı bölümlerin adları.
 pub(crate) const META: &str = "meta";
 pub(crate) const PLACES: &str = "places";
 pub(crate) const BOOKMARKS: &str = "bookmarks";
 pub(crate) const JOURNAL: &str = "journal";
+pub(crate) const RULES: &str = "rules";
 /// `Base::times` içinde kayıtların bölümü.
 const FILES: &str = "records";
 
@@ -98,6 +104,14 @@ struct Remote {
     journal: BTreeMap<String, Stamped<String>>,
 }
 
+/// Klasördeki etiket kuralları.
+#[derive(Serialize, Deserialize, Default, Debug)]
+#[serde(default)]
+struct RemoteRules {
+    version: u32,
+    rules: BTreeMap<String, Stamped<TagRule>>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct BaseRecord {
     hash: String,
@@ -124,6 +138,7 @@ struct Base {
     places: BTreeMap<String, String>,
     bookmarks: BTreeMap<String, String>,
     journal: BTreeMap<String, String>,
+    rules: BTreeMap<String, String>,
     last: i64,
 }
 
@@ -201,6 +216,8 @@ pub(crate) struct LocalData {
     pub bookmarks: BTreeMap<String, Bookmark>,
     /// Günlük notları: gün → metin.
     pub journal: BTreeMap<String, String>,
+    /// Etiket kuralları: kimlik → kural.
+    pub rules: BTreeMap<String, TagRule>,
 }
 
 #[derive(Serialize, Default, Debug, PartialEq)]
@@ -219,6 +236,7 @@ pub(crate) struct SyncCounts {
     pub places_changed: bool,
     pub bookmarks_changed: bool,
     pub journal_changed: bool,
+    pub rules_changed: bool,
     /// Cihazlar arasında kopyalanan ek (belge) sayısı.
     pub attachments_copied: usize,
 }
@@ -281,6 +299,7 @@ pub(crate) fn forget_lost(root: &Path, sections: &[(&str, bool)]) {
             PLACES => &mut base.places,
             BOOKMARKS => &mut base.bookmarks,
             JOURNAL => &mut base.journal,
+            RULES => &mut base.rules,
             _ => continue,
         };
         changed |= !hashes.is_empty() || base.times.contains_key(*name);
@@ -295,7 +314,8 @@ pub(crate) fn forget_lost(root: &Path, sections: &[(&str, bool)]) {
 }
 
 /// Bilgi, yer ve yer imleri için üç yönlü birleştirme. Yerel değişiklik ve
-/// uzaktaki değişiklik çakışırsa yerel kazanır.
+/// uzaktaki değişiklik çakışırsa yerel kazanır; `remote_wins(yerel, uzak)`
+/// doğruysa uzaktaki (yerel `None`: burada silinmiş).
 /// `times`: öğelerin bilinen son değişiklik zamanları; uzaktaki daha eskiyse
 /// (başka cihaz eski kopyasını yazmış) yereldeki yeniden gönderilir.
 /// `applicable`: uzaktaki öğe yerelde uygulanabilir mi (bilgiler için kayıt yerelde var mı).
@@ -306,6 +326,7 @@ fn merge_values<T: Serialize + Clone>(
     times: &mut BTreeMap<String, i64>,
     now: i64,
     applicable: impl Fn(&str) -> bool,
+    remote_wins: impl Fn(Option<&T>, &T) -> bool,
 ) -> (bool, bool) {
     let keys: BTreeSet<String> = local
         .keys()
@@ -326,7 +347,13 @@ fn merge_values<T: Serialize + Clone>(
         let rt = r.map(|r| r.t);
         let next = next_time(now, known, rt);
         let stale = r_changed && rt.is_some_and(|t| t < known);
-        if l_changed || stale {
+        let yields = l_changed
+            && r_changed
+            && !stale
+            && lh != rh
+            && r.and_then(|r| r.v.as_ref())
+                .is_some_and(|v| remote_wins(local.get(&k), v));
+        if (l_changed || stale) && !yields {
             if lh == rh && r.is_some() {
                 // İki taraf aynı sonuca varmış.
                 times.insert(k.clone(), known.max(rt.unwrap_or(0)));
@@ -413,7 +440,9 @@ fn sync_core(
         .map_err(|e| format!("Eşitleme klasörü oluşturulamadı: {e}"))?;
     let state_path = root.join(STATE);
     let mut remote: Remote = read_json(&state_path)?;
-    if remote.version > VERSION {
+    let rules_path = root.join(RULES_FILE);
+    let mut remote_rules: RemoteRules = read_json(&rules_path)?;
+    if remote.version > VERSION || remote_rules.version > RULES_VERSION {
         return Err(
             "Eşitleme klasörü GPXer'in daha yeni bir sürümüyle oluşturulmuş; önce güncelleyin"
                 .into(),
@@ -662,6 +691,7 @@ fn sync_core(
         base.times.entry(META.into()).or_default(),
         now,
         |k| present.contains(k),
+        |_, _| false,
     );
     c.meta_changed = lc;
     remote_changed |= rc;
@@ -672,6 +702,7 @@ fn sync_core(
         base.times.entry(PLACES.into()).or_default(),
         now,
         |_| true,
+        |_, _| false,
     );
     c.places_changed = lc;
     remote_changed |= rc;
@@ -682,6 +713,7 @@ fn sync_core(
         base.times.entry(BOOKMARKS.into()).or_default(),
         now,
         |_| true,
+        |_, _| false,
     );
     c.bookmarks_changed = lc;
     remote_changed |= rc;
@@ -692,13 +724,34 @@ fn sync_core(
         base.times.entry(JOURNAL.into()).or_default(),
         now,
         |_| true,
+        |_, _| false,
     );
     c.journal_changed = lc;
     remote_changed |= rc;
+    // Kural iki cihazda da değiştiyse son düzenlenen geçerli olur; düzenleme
+    // silmeye üstündür.
+    let (lc, rules_remote_changed) = merge_values(
+        &mut data.rules,
+        &mut base.rules,
+        &mut remote_rules.rules,
+        base.times.entry(RULES.into()).or_default(),
+        now,
+        |_| true,
+        |mine, theirs| mine.is_none_or(|m| theirs.updated > m.updated),
+    );
+    c.rules_changed = lc;
+    if lc {
+        // Atılan kopya sonraki eşitlemede "silindi" olarak bildirilir.
+        crate::tagrules::drop_duplicates(&mut data.rules);
+    }
 
     remote.version = remote.version.max(needed_version(&remote));
     if remote_changed || c.pushed > 0 || c.removed_remote > 0 || !state_path.exists() {
         write_json(&state_path, &remote)?;
+    }
+    if rules_remote_changed {
+        remote_rules.version = RULES_VERSION;
+        write_json(&rules_path, &remote_rules)?;
     }
     base.last = now;
     Ok((c, base))
@@ -829,6 +882,10 @@ pub(crate) struct SyncInfo {
     last: Option<i64>,
 }
 
+fn rule_map(list: Vec<TagRule>) -> BTreeMap<String, TagRule> {
+    list.into_iter().map(|r| (r.id.clone(), r)).collect()
+}
+
 fn base_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
@@ -887,6 +944,7 @@ pub(crate) async fn sync_now(
             app.state::<PlacesStore>().problem(),
             app.state::<BookmarkStore>().problem(),
             app.state::<crate::journal::JournalStore>().problem(),
+            app.state::<TagRuleStore>().problem(),
         ]
         .into_iter()
         .flatten()
@@ -920,11 +978,13 @@ pub(crate) async fn sync_now(
                 .map(|b| (b.id.clone(), b))
                 .collect(),
             journal: app.state::<crate::journal::JournalStore>().all(),
+            rules: rule_map(app.state::<TagRuleStore>().all()),
         };
         let before_meta = data.meta.clone();
         let before_places = data.places.clone();
         let before_bookmarks = data.bookmarks.clone();
         let before_journal = data.journal.clone();
+        let before_rules = data.rules.clone();
         let mut records = AppRecords {
             app: &app,
             added: Vec::new(),
@@ -1009,6 +1069,16 @@ pub(crate) async fn sync_now(
             store
                 .set_all(merged)
                 .map_err(|e| format!("Günlük yazılamadı: {e}"))?;
+        }
+        if counts.rules_changed {
+            let mut merged = data.rules;
+            app.state::<TagRuleStore>()
+                .edit(|list| {
+                    let now = rule_map(std::mem::take(list));
+                    keep_local_edits(&mut merged, &before_rules, &now);
+                    list.extend(merged.into_values());
+                })
+                .map_err(|e| format!("Etiket kuralları yazılamadı: {e}"))?;
         }
         // Yerel veriler yazıldı: bu cihazın durumu ancak şimdi ilerler.
         write_json(&base_file, &base)?;

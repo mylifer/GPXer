@@ -209,8 +209,8 @@ ile yazılmıştır.
   çevrimdışı aramaya ekle* ile önceden indirilebilir. Aranan çıkmazsa arama
   panelindeki *Tanılama* her kaynağın ne döndürdüğünü gösterir.
 - Cihazlar arası eşitleme (Ayarlar → Cihazlar arası eşitleme): Drive, iCloud,
-  Dropbox ya da OneDrive klasörü üzerinden kayıtlar, etiket/notlar, yerler ve
-  yer imleri; açılışta ve 15 dakikada bir. Bir kayıt yalnızca öbür cihazda
+  Dropbox ya da OneDrive klasörü üzerinden kayıtlar, etiket/notlar, yerler,
+  yer imleri ve etiket kuralları; açılışta ve 15 dakikada bir. Bir kayıt yalnızca öbür cihazda
   açıkça silindiyse silinir; aynı adla farklı içerik çakışma olarak bildirilir.
 - On binlerce kayıtlık kütüphanede de akıcı: filtre değişince harita verisi
   yeniden gönderilmez, özet önbelleği yalnızca değişen kayıtları yazar.

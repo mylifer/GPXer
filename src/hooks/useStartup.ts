@@ -35,6 +35,7 @@ export function useStartup({
   prefsRef,
   filesRef,
   initialLoad,
+  markKnown,
 }: {
   openPaths(paths: string[], opts?: OpenOptions): Promise<void>;
   fail(message: string): void;
@@ -47,6 +48,8 @@ export function useStartup({
   prefsRef: RefObject<Prefs>;
   filesRef: RefObject<FileEntry[]>;
   initialLoad: RefObject<boolean>;
+  /** Açılışta kütüphanede duran kayıtlar (yeni sayılmaz). */
+  markKnown(paths: string[]): void;
 }) {
   const [dragging, setDragging] = useState(false);
   /** Açılışta kayıtlı bir harita konumu var mıydı (harita kendi ilk konumunu da kaydeder). */
@@ -98,7 +101,9 @@ export function useStartup({
         .then((p) => Array.isArray(p) && setPlacesState(p))
         .catch(() => {});
       try {
-        await openPaths(await libraryFiles(), { quiet: true, noFit: hadView.current, noSelect: true });
+        const library = await libraryFiles();
+        markKnown(library);
+        await openPaths(library, { quiet: true, noFit: hadView.current, noSelect: true });
         if (s?.watchedFolders.length) await openPaths(s.watchedFolders, { quiet: true, noFit: true, noSelect: true });
       } catch (e) {
         fail(`Kütüphane yüklenemedi: ${e}`);

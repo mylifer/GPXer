@@ -1,3 +1,4 @@
+import type { TagRule } from "./tagRules";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface Stats {
@@ -316,6 +317,10 @@ export interface Bookmark {
   created: number;
 }
 export const getBookmarks = () => invoke<Bookmark[]>("get_bookmarks");
+/** Otomatik etiket kuralları. */
+export const getTagRules = () => invoke<TagRule[]>("get_tag_rules");
+/** Yalnızca değişen kuralları kaydeder; güncel listeyi döndürür. */
+export const updateTagRules = (upsert: TagRule[], remove: string[]) => invoke<TagRule[]>("update_tag_rules", { upsert, remove });
 export const setBookmarks = (items: Bookmark[]) => invoke<void>("set_bookmarks", { items });
 export interface PlannedRoute {
   /** [enlem, boylam] */
@@ -420,6 +425,7 @@ export interface SyncReport {
   placesChanged: boolean;
   bookmarksChanged: boolean;
   journalChanged?: boolean;
+  rulesChanged?: boolean;
   /** Cihazlar arasında kopyalanan belge sayısı. */
   attachmentsCopied?: number;
   added: LoadResult[];

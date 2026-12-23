@@ -25,6 +25,7 @@ mod store;
 mod streetat;
 mod streets;
 mod sync;
+mod tagrules;
 mod tiles;
 mod weather;
 
@@ -552,6 +553,7 @@ pub fn run() {
             let journal = journal::JournalStore::open(&root);
             let places = PlacesStore::open(&root);
             let marks = bookmarks::BookmarkStore::open(&root);
+            let rules = tagrules::TagRuleStore::open(&root);
             sync::forget_lost(
                 &root,
                 &[
@@ -559,12 +561,14 @@ pub fn run() {
                     (sync::PLACES, places.fresh),
                     (sync::BOOKMARKS, marks.fresh),
                     (sync::JOURNAL, journal.fresh),
+                    (sync::RULES, rules.fresh),
                 ],
             );
             app.manage(journal);
             app.manage(meta);
             app.manage(places);
             app.manage(marks);
+            app.manage(rules);
             // Harita karoları: önbellek klasöründe (yoksa veri klasöründe).
             let cache_dir = app
                 .path()
@@ -625,6 +629,8 @@ pub fn run() {
             menu::set_menu_language,
             bookmarks::get_bookmarks,
             bookmarks::set_bookmarks,
+            tagrules::get_tag_rules,
+            tagrules::update_tag_rules,
             tiles::tile,
             tiles::prefetch_tiles,
             tiles::tile_cache_info,

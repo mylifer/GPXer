@@ -62,13 +62,30 @@ const DEFAULTS: Record<string, Handler> = {
   list_trash: () => [],
 };
 
+/** Etiket kurallarını arka uç gibi saklar (testler `rules`ı okuyup değiştirebilir). */
+export function ruleStore(mock: Record<string, Handler>, rules: { id: string; tag: string; [k: string]: unknown }[] = []) {
+  const store = { rules };
+  mock.get_tag_rules = () => store.rules;
+  mock.update_tag_rules = (a) => {
+    const up = a.upsert as typeof rules;
+    const gone = [...(a.remove as string[]), ...up.map((r) => r.id)];
+    store.rules = [...store.rules.filter((r) => !gone.includes(r.id)), ...up.map((r) => ({ ...r, updated: Date.now() }))];
+    return store.rules;
+  };
+  return store;
+}
+
 export const test = base.extend<AppOptions & { mock: Record<string, Handler>; app: Page; errors: string[] }>({
   classic: [false, { option: true }],
   en: [false, { option: true }],
   records: [0, { option: true }],
   commutes: [false, { option: true }],
   now: ["", { option: true }],
-  mock: async ({}, use) => use({ ...DEFAULTS }),
+  mock: async ({}, use) => {
+    const mock = { ...DEFAULTS };
+    ruleStore(mock);
+    await use(mock);
+  },
   errors: async ({}, use) => use([]),
   app: async ({ page, classic, en, records, commutes, now, mock, errors }, use) => {
     if (now) await page.clock.setFixedTime(new Date(now));

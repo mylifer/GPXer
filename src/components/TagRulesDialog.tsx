@@ -3,7 +3,7 @@ import type { FileMeta, NamedPlace } from "../api";
 import type { FileEntry } from "../types";
 import { ACTIVITIES } from "../types";
 import { fmtNumber } from "../format";
-import { fold, isEmptyRule, newRule, ruleMatches, type TagRule } from "../tagRules";
+import { applyDiff, diffRules, fold, isBlankRule, isEmptyRule, newRule, ruleMatches, type RuleDiff, type TagRule } from "../tagRules";
 import { KmInput } from "./KmInput";
 import { Modal } from "./Modal";
 
@@ -11,7 +11,7 @@ const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 interface Props {
   rules: TagRule[];
-  onChange(rules: TagRule[]): void;
+  onSave(d: RuleDiff): void;
   files: FileEntry[];
   places: NamedPlace[];
   meta: Record<string, FileMeta>;
@@ -22,7 +22,7 @@ interface Props {
 
 /** Otomatik etiket kuralları: koşullara uyan kayıtlara etiket eklenir. Yeni
  * gelen kayıtlara kendiliğinden, eskilere "Uygula" ile. */
-export function TagRulesDialog({ rules: saved, onChange: save, files, places, meta, allTags, onApply, onClose }: Props) {
+export function TagRulesDialog({ rules: saved, onSave: save, files, places, meta, allTags, onApply, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   // Yazılmakta olan kural saklanmaz: bu sırada gelen kayda yarım etiket
   // ("işe gi") eklenmesin. Kutudan çıkınca ya da pencere kapanınca saklanır.
@@ -31,12 +31,23 @@ export function TagRulesDialog({ rules: saved, onChange: save, files, places, me
   draft.current = { rules, saved: draft.current.saved, save };
   const [commit] = useState(() => () => {
     const d = draft.current;
-    if (d.rules === d.saved) return;
-    d.saved = d.rules;
-    d.save(d.rules);
+    const now = d.rules.filter((r) => !isBlankRule(r));
+    const diff = diffRules(d.saved, now);
+    if (!diff.upsert.length && !diff.remove.length) return;
+    d.saved = now;
+    d.save(diff);
   });
   useEffect(() => commit, [commit]);
-  const set = (id: string, patch: Partial<TagRule>) => onChange(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  // Pencere açıkken eşitlemeyle gelen kurallar listeye girer; burada
+  // yazılmakta olan değişiklik korunur.
+  useEffect(() => {
+    const d = draft.current;
+    const before = d.saved;
+    d.saved = saved;
+    // Sıradaki tuş vuruşları da korunsun diye en güncel değer üzerinden.
+    onChange((cur) => applyDiff(saved, diffRules(before, cur)));
+  }, [saved]);
+  const set = (id: string, patch: Partial<TagRule>) => onChange((cur) => cur.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const counts = useMemo(
     () =>
       new Map(
@@ -78,7 +89,7 @@ export function TagRulesDialog({ rules: saved, onChange: save, files, places, me
       <p className="muted small-note">
         Bütün koşullarına uyan kayıtlara kuralın etiketi eklenir. Kurallar yeni eklenen kayıtlara kendiliğinden uygulanır;
         mevcut kayıtlar için “Uygula”ya basın. Kaldırdığınız etiket yeniden eklenmez, yalnızca kuralı yeniden uygularsanız
-        eklenir.
+        eklenir. Eşitleme açıksa kurallar öbür cihazlarınıza da geçer.
       </p>
       <datalist id="rule-tags">
         {allTags.map((t) => (
@@ -151,7 +162,7 @@ export function TagRulesDialog({ rules: saved, onChange: save, files, places, me
                 <button className="btn" disabled={busy || c.missing === 0} onClick={() => void run([r])}>
                   Uygula
                 </button>
-                <button className="btn danger" onClick={() => onChange(rules.filter((x) => x.id !== r.id))}>
+                <button className="btn danger" onClick={() => onChange((cur) => cur.filter((x) => x.id !== r.id))}>
                   Kuralı sil
                 </button>
               </div>
@@ -160,7 +171,7 @@ export function TagRulesDialog({ rules: saved, onChange: save, files, places, me
         })}
       </div>
       <div className="modal-actions">
-        <button className="btn" onClick={() => onChange([...rules, newRule()])}>
+        <button className="btn" onClick={() => onChange((cur) => [...cur, newRule()])}>
           Kural ekle
         </button>
         <button className="btn" disabled={busy || ![...counts.values()].some((c) => c.missing > 0)} onClick={() => void run(rules)}>

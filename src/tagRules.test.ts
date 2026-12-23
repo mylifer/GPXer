@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileSummary, NamedPlace } from "./api";
-import { newRule, ruleMatches, sanitizeRules, tagsToAdd } from "./tagRules";
+import { applyDiff, diffRules, newRule, ruleMatches, sanitizeRules, tagsToAdd } from "./tagRules";
 
 const home: NamedPlace = { id: "ev", name: "Ev", lat: 40.98, lon: 29.06, radiusM: 200 };
 const work: NamedPlace = { id: "is", name: "İş", lat: 41.08, lon: 29.01, radiusM: 200 };
@@ -62,5 +62,19 @@ describe("etiket kuralları", () => {
     expect(ok).toHaveLength(1);
     expect(ok![0]).toMatchObject({ days: [1], minKm: 0, activity: "", from: "" });
     expect(sanitizeRules("x")).toBeNull();
+  });
+});
+
+describe("kural listesi değişiklikleri", () => {
+  it("yalnızca değişen gönderilir; araya giren kurallar korunur", () => {
+    const a = { ...newRule("a"), id: "1" };
+    const b = { ...newRule("b"), id: "2" };
+    const d = diffRules([a, b], [{ ...a, minKm: 2 }]);
+    expect(d).toEqual({ upsert: [{ ...a, minKm: 2 }], remove: ["2"] });
+    // Bu arada eşitlemeyle "3" gelmiş.
+    const c = { ...newRule("c"), id: "3" };
+    expect(applyDiff([a, b, c], d).map((r) => [r.id, r.minKm])).toEqual([["1", 2], ["3", 0]]);
+    // Yalnızca zaman damgası farklıysa değişiklik yok.
+    expect(diffRules([a], [{ ...a, updated: 5 }])).toEqual({ upsert: [], remove: [] });
   });
 });

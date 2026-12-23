@@ -19,6 +19,7 @@ export function useSync({
   setPlacesState,
   setMarks,
   refreshJournal,
+  refreshRules,
   say,
   fail,
 }: {
@@ -32,6 +33,7 @@ export function useSync({
   setPlacesState(p: NamedPlace[]): void;
   setMarks(b: Bookmark[]): void;
   refreshJournal(): void;
+  refreshRules(): void;
   say(msg: string): void;
   fail(message: string): void;
 }) {
@@ -66,9 +68,11 @@ export function useSync({
         forgetPaths(r.removed);
         if (r.metaChanged) await refreshMeta();
         if (r.placesChanged)
-          getPlaces()
+          await getPlaces()
             .then((p) => Array.isArray(p) && setPlacesState(p))
             .catch(() => {});
+        // Kurallar yerlere dayanır: yerlerden sonra.
+        if (r.rulesChanged) refreshRules();
         if (r.journalChanged) refreshJournal();
         if (r.bookmarksChanged)
           getBookmarks()
@@ -80,7 +84,8 @@ export function useSync({
           r.attachmentsCopied && `${fmtNumber(r.attachmentsCopied)} belge eşitlendi`,
           r.removedLocal && `${fmtNumber(r.removedLocal)} kayıt öbür cihazda silindiği için çöp kutusuna taşındı`,
           r.removedRemote && `${fmtNumber(r.removedRemote)} silme öbür cihazlara bildirildi`,
-          (r.metaChanged || r.placesChanged || r.bookmarksChanged || r.journalChanged) && "etiket, not, yer, yer imleri ya da günlük güncellendi",
+          (r.metaChanged || r.placesChanged || r.bookmarksChanged || r.journalChanged || r.rulesChanged) &&
+            "etiket, not, yer, yer imi, günlük ya da etiket kuralları güncellendi",
           r.waiting && `${fmtNumber(r.waiting)} dosya bulut klasörüne henüz inmedi (sonraki eşitlemede)`,
         ]
           .filter((x): x is string => !!x)
@@ -103,7 +108,7 @@ export function useSync({
         syncing.current = false;
       }
     },
-    [addResults, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks, refreshJournal, say, fail],
+    [addResults, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks, refreshJournal, refreshRules, say, fail],
   );
   // Klasör seçiliyse açılıştan biraz sonra ve 15 dakikada bir kendiliğinden.
   const runSyncRef = useRef(runSync);

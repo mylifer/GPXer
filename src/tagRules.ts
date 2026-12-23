@@ -19,6 +19,9 @@ export interface TagRule {
   activity: Activity | "";
   /** Başlangıç, bitiş ya da geçilen yer adlarından birinde geçen metin. */
   text: string;
+  /** Oluşturulma (listedeki sıra) ve son düzenleme zamanı (ms). */
+  created: number;
+  updated: number;
 }
 
 export const newRule = (tag = ""): TagRule => ({
@@ -31,6 +34,8 @@ export const newRule = (tag = ""): TagRule => ({
   maxKm: 0,
   activity: "",
   text: "",
+  created: Date.now(),
+  updated: 0,
 });
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -55,6 +60,8 @@ export function sanitizeRules(v: unknown): TagRule[] | null {
         maxKm: isNum(r.maxKm) && r.maxKm >= 0 ? r.maxKm : 0,
         activity: (["walk", "run", "bike", "car", "unknown"] as const).find((a) => a === r.activity) ?? "",
         text: isStr(r.text) ? r.text : "",
+        created: isNum(r.created) ? r.created : 0,
+        updated: isNum(r.updated) ? r.updated : 0,
       },
     ];
   });
@@ -63,6 +70,35 @@ export function sanitizeRules(v: unknown): TagRule[] | null {
 /** Kuralın hiç koşulu yok mu (her kayda uyardı: uygulanmaz). */
 export const isEmptyRule = (r: TagRule) =>
   !r.from && !r.to && r.days.length === 0 && !r.minKm && !r.maxKm && !r.activity && !r.text.trim();
+
+/** Kural listesindeki değişiklik. */
+export interface RuleDiff {
+  upsert: TagRule[];
+  remove: string[];
+}
+
+const content = (r: TagRule) => JSON.stringify({ ...r, updated: 0 });
+
+/** `before`dan `after`a: eklenen/değişen kurallar ve silinenler. */
+export function diffRules(before: readonly TagRule[], after: readonly TagRule[]): RuleDiff {
+  const old = new Map(before.map((r) => [r.id, content(r)]));
+  const now = new Set(after.map((r) => r.id));
+  return {
+    upsert: after.filter((r) => old.get(r.id) !== content(r)),
+    remove: before.filter((r) => !now.has(r.id)).map((r) => r.id),
+  };
+}
+
+/** Değişikliği başka bir listeye (ör. eşitlemeyle yenilenmiş) uygular. */
+export function applyDiff(list: readonly TagRule[], d: RuleDiff): TagRule[] {
+  const up = new Map(d.upsert.map((r) => [r.id, r]));
+  const out = list.filter((r) => !d.remove.includes(r.id)).map((r) => up.get(r.id) ?? r);
+  const have = new Set(out.map((r) => r.id));
+  return [...out, ...d.upsert.filter((r) => !have.has(r.id))];
+}
+
+/** Henüz hiçbir şey yazılmamış kural (saklanmaz). */
+export const isBlankRule = (r: TagRule) => !r.tag.trim() && isEmptyRule(r);
 
 const WEEKDAY: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
 const weekdayFmt = new Map<string, Intl.DateTimeFormat>();
