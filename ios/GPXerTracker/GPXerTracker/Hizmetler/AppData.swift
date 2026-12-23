@@ -108,7 +108,7 @@ final class AppData {
 
     func notes(from: Double, to: Double) -> [UserNote] { notes.filter { $0.t >= from && $0.t < to }.sorted { $0.t < $1.t } }
 
-    static let audioFolder = LogStore.documents.appending(path: "notlar", directoryHint: .isDirectory)
+    nonisolated static let audioFolder = LogStore.documents.appending(path: "notlar", directoryHint: .isDirectory)
 
     // MARK: Ulaşım türü
 

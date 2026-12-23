@@ -11,9 +11,16 @@ struct ArchiveView: View {
         query.isEmpty ? archive.records : archive.records.filter { r in r.name.localizedStandardContains(query) || r.districts.contains { $0.localizedStandardContains(query) } }
     }
 
-    private var years: [(title: String, records: [ArchiveRecord])] {
-        Dictionary(grouping: shown) { r in r.start.map { String(Calendar.current.component(.year, from: Date(timeIntervalSince1970: $0))) } ?? "Tarihsiz" }
-            .map { (title: $0.key, records: $0.value) }.sorted { $0.title > $1.title }
+    private struct Year { let title: String; var records: [ArchiveRecord] = []; var meters = 0.0 }
+
+    private var years: [Year] {
+        var out: [String: Year] = [:]
+        for r in shown {
+            let title = r.start.map { String(Calendar.current.component(.year, from: Date(timeIntervalSince1970: $0))) } ?? "Tarihsiz"
+            out[title, default: Year(title: title)].records.append(r)
+            out[title]!.meters += r.distance
+        }
+        return out.values.sorted { $0.title > $1.title }
     }
 
     var body: some View {
@@ -28,7 +35,7 @@ struct ArchiveView: View {
                         NavigationLink { DistrictsView() } label: { Label("Gezilen ilçeler", systemImage: "flag") }
                     } footer: { status }
                     ForEach(years, id: \.title) { y in
-                        Section("\(y.title) · \(y.records.count) kayıt · \(Fmt.distance(y.records.reduce(0) { $0 + $1.distance }))") {
+                        Section("\(y.title) · \(y.records.count) kayıt · \(Fmt.distance(y.meters))") {
                             ForEach(y.records) { r in
                                 NavigationLink { RecordView(record: r) } label: {
                                     HStack {
@@ -109,9 +116,10 @@ struct ArchiveMap: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let m = MKMapView()
         m.delegate = context.coordinator
-        let lines = records.flatMap(\.lines).map { l in
-            var c = stride(from: 0, to: l.count - 1, by: 2).map { CLLocationCoordinate2D(latitude: l[$0], longitude: l[$0 + 1]) }
-            return MKPolyline(coordinates: &c, count: c.count)
+        let lines = records.flatMap(\.lines).map { (l: [Double]) -> MKPolyline in
+            var c: [CLLocationCoordinate2D] = []
+            for i in stride(from: 0, to: l.count - 1, by: 2) { c.append(CLLocationCoordinate2D(latitude: l[i], longitude: l[i + 1])) }
+            return MKPolyline(coordinates: c, count: c.count)
         }
         let all = MKMultiPolyline(lines)
         m.addOverlay(all)
@@ -136,13 +144,24 @@ struct ArchiveMap: UIViewRepresentable {
 private struct DistrictsView: View {
     private var data: AppData { .shared }
 
-    private var provinces: [(name: String, seen: [String], missing: [String])] {
-        Dictionary(grouping: data.districts?.all.map(\.key) ?? []) { String($0.split(separator: ",").last ?? "").trimmingCharacters(in: .whitespaces) }
-            .map { p, keys in
-                let s = keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-                return (name: p, seen: s.filter(data.visited.contains), missing: s.filter { !data.visited.contains($0) })
-            }
-            .sorted { $0.seen.count != $1.seen.count ? $0.seen.count > $1.seen.count : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    private struct Province { let name: String; let seen: [String]; let missing: [String] }
+
+    /// Çok gezilen il önce, sonra ada göre.
+    private var provinces: [Province] {
+        var groups: [String: [String]] = [:]
+        for d in data.districts?.all ?? [] {
+            let il = d.key.components(separatedBy: ", ").last ?? ""
+            groups[il, default: []].append(d.key)
+        }
+        var out: [Province] = []
+        for (il, keys) in groups {
+            let sorted = keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            out.append(Province(name: il, seen: sorted.filter { data.visited.contains($0) }, missing: sorted.filter { !data.visited.contains($0) }))
+        }
+        return out.sorted { a, b in
+            if a.seen.count != b.seen.count { return a.seen.count > b.seen.count }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
     }
 
     var body: some View {

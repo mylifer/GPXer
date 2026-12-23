@@ -7,7 +7,7 @@ import TrackerCore
 @MainActor @Observable
 final class Transfer {
     static let shared = Transfer()
-    static let folder = PickedFolder(key: "aktarmaKlasoru")
+    nonisolated static let folder = PickedFolder(key: "aktarmaKlasoru")
 
     private(set) var sent = Set<String>()
     private(set) var error: String?

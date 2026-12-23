@@ -1,15 +1,21 @@
 # GPXer Tracker (iPhone)
 
-Telefon cepteyken iz kaydeden iPhone uygulaması. Bu, **1. aşama: saha
-prototipi**. Amacı tek soruyu yanıtlamak: iz temiz mi, pil dayanıyor mu,
-iOS kaydı kesiyor mu?
+Telefon cepteyken iz kaydeden iPhone uygulaması ve Apple Watch eşi. Konum
+telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur.
 
-| Aşama | İçerik | Durum |
-| --- | --- | --- |
-| 1 | Kayıt, ham günlük, GPX paylaşma, pil ölçümü | saha denemesi bekliyor |
-| 2 | Günlük kullanılacak izleyici (duraklar, düzeltme, bildirimler) | |
-| 3 | iCloud Drive ile masaüstü GPXer'a kendiliğinden aktarma | |
-| 4 | Telefonda arşiv görüntüleyici | |
+| Özellik | Nasıl |
+| --- | --- |
+| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. |
+| Kayıt güvencesi | Uygulama 45 dakika ses vermezse, kayıt kapalı unutulursa, izin değişirse ya da disk dolarsa bildirim. "Sustu" bildirimi önceden kurulup ertelenir; uygulama ölse de çalar. |
+| Gün akışı | Duruş → yolculuk → duruş. Duruşa dokununca ad, yolculuğa dokununca ulaşım türü değişir. |
+| Not | Yazı ya da ses. GPX'te `<wpt>`; ses dosyası aynı klasördeki `notlar/` içinde. |
+| Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
+| Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
+| Arşiv | Seçilen klasördeki GPX'ler bir kez okunur, 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
+| Gizlilik | Face ID kilidi; gizli yerlerin çevresi (en az 300 m) paylaşılan dosyadan çıkarılabilir. |
+| Widget | Bugünkü mesafe ve kaydın durumu; ana ekran ve kilit ekranı. |
+| Apple Watch | Yürüyüş, koşu, bisiklet antrenmanı (Sağlık'a yazılır); nabız telefondaki ize işlenir. |
 
 ## Nasıl çalışır?
 
@@ -35,7 +41,14 @@ Uçuş; hız ve GPS yüksekliğiyle tanınır, basınç ölçer kabinde kullanı
 - `TrackerCore/`: motor, günlük, GPX yazıcısı. Yalnızca Foundation; Linux'ta
   da sınanır: `swift test -c release -Xswiftc -enable-testing`
   (`SEEDS=300` daha çok senaryo dener).
-- `GPXerTracker/`: uygulama kabuğu. Karar vermez, donanımı motora bağlar.
+  Gün akışı, ilçe, gizlilik ve GPX okuma da buradadır.
+- `GPXerTracker/GPXerTracker/`: uygulama. `Hizmetler/` donanımı ve dosyaları,
+  `Ekranlar/` arayüzü tutar; iz kararı vermezler.
+- `GPXerTracker/Widget/` ve `GPXerTracker/Saat/`: widget ve Apple Watch uygulaması.
+- `deneme/sahte-gun.py`: benzetici için uydurma gün.
+
+Havalimanları [airportsdata](https://github.com/mborsetti/airportsdata)'dan
+(MIT, © Mike Borsetti).
 
 ## Başarı ölçütleri
 
@@ -74,8 +87,10 @@ arşivler, imzalar ve yükler. Bir kez hazırlanması gerekenler:
 
 1. `GPXerTracker/GPXerTracker.xcodeproj` dosyasını Xcode'la açın.
 2. Soldan **GPXerTracker** projesi → **Signing & Capabilities** → **Team**:
-   geliştirici hesabınız. Kimlik kullanılıyor derse *Bundle Identifier*'ı
-   değiştirin.
+   geliştirici hesabınız. Aynısını **GPXerWidget** ve **GPXerSaat** için de yapın;
+   App Group ve HealthKit yetkilerini Xcode kendisi kaydeder. Saat uygulaması için
+   Xcode → Settings → Components'ta **watchOS** kurulu olmalıdır
+   (`xcodebuild -downloadPlatform watchOS`).
 3. iPhone'u kabloyla bağlayın. Telefonda **Ayarlar → Gizlilik ve Güvenlik →
    Geliştirici Modu** açık olmalı.
 4. Xcode'da telefonu seçip ▶︎'ya basın. Kurulunca Xcode'u durdurup uygulamayı

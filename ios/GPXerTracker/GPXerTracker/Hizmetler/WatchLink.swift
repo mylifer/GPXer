@@ -13,7 +13,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     func session(_ s: WCSession, didReceiveUserInfo info: [String: Any]) {
         guard let a = info["nabiz"] as? [Double], a.count % 2 == 0 else { return }
-        let beats = stride(from: 0, to: a.count, by: 2).map { (t: a[$0], bpm: a[$0 + 1]) }.filter { $0.bpm > 20 && $0.bpm < 260 }
+        var found: [(t: Double, bpm: Double)] = []
+        for i in stride(from: 0, to: a.count, by: 2) where a[i + 1] > 20 && a[i + 1] < 260 { found.append((a[i], a[i + 1])) }
+        let beats = found
         Task { @MainActor in self.onHeart?(beats) }
     }
 

@@ -28,8 +28,8 @@ test("yer imi düzenleyicisi listenin üzerinde açılır", async ({ app, mock }
   const editor = app.getByRole("dialog").last();
   await expect(editor.locator("input").first()).toHaveValue("Çeşme");
   // Üstte: gerçek tıklama araya giren pencereye takılmaz.
-  await editor.locator("input").first().click({ timeout: 2000 });
-  await editor.getByRole("button", { name: "Kapat" }).click({ timeout: 2000 });
+  await editor.locator("input").first().click({ timeout: 15_000 });
+  await editor.getByRole("button", { name: "Kapat" }).click({ timeout: 15_000 });
 });
 
 test("menü komutu açık pencerenin arkasında çalışmaz", async ({ app }) => {

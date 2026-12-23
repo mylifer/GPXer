@@ -7,7 +7,7 @@ import TrackerCore
 @MainActor @Observable
 final class Archive {
     static let shared = Archive()
-    static let folder = PickedFolder(key: "arsivKlasoru")
+    nonisolated static let folder = PickedFolder(key: "arsivKlasoru")
 
     struct Index: Codable, Sendable {
         var records: [String: ArchiveRecord] = [:]
@@ -22,7 +22,7 @@ final class Archive {
     private(set) var folderName = folder.url?.lastPathComponent
     @ObservationIgnored private var index = Index()
 
-    private static let file = URL.applicationSupportDirectory.appending(path: "arsiv.json")
+    private nonisolated static let file = URL.applicationSupportDirectory.appending(path: "arsiv.json")
 
     private init() {
         Task {
