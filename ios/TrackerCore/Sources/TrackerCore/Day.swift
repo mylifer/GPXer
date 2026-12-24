@@ -36,7 +36,8 @@ public struct DayItem: Equatable, Identifiable, Sendable {
     /// Uçuşta kalkış ve iniş (bulunabildiyse).
     public var airports: [Airport] = []
 
-    public var id: Double { from }
+    /// Sıfır süreli duruş kendinden sonraki satırla aynı anda başlar.
+    public var id: String { to > from ? "\(from)" : "\(from)-\(kind)" }
     public var duration: Double { to - from }
 
     public static func == (a: DayItem, b: DayItem) -> Bool {
@@ -59,7 +60,7 @@ public enum DayFlow {
             guard case .trip = raw[i].kind else { continue }
             let x = raw[i]
             if let f = fixes.last(where: { min($0.to, x.to) - max($0.from, x.from) > 0.5 * x.duration }) { raw[i].kind = .trip(f.mode); continue }
-            if x.kind == .trip(.flight) { continue }
+            if x.kind == .trip(.flight) || learned.isEmpty { continue }
             let own = LearnedRoute(segments, from: x.from, to: x.to)
             if let own, let f = learned.last(where: { $0.route?.matches(own) == true }) { raw[i].kind = .trip(f.mode) }
         }

@@ -105,6 +105,19 @@ jobs:
           sleep 30
           cmp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
           grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
+          # Silinip kurulan uygulamada yedekleme geri yüklemeden açılırsa klasördeki
+          # yedek ezilmez, önce telefona eklenir.
+          xcrun simctl terminate "$UDID" $ID || true
+          rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
+          xcrun simctl launch "$UDID" $ID -deneme YES -yedekKasa baska
+          sleep 30
+          cmp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
+          python3 - "$DATA/Documents" "$GUN" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1] + "/veri/aktarilan.json"))
+          assert s[sys.argv[2]]["to"] - s[sys.argv[2]]["from"] > 80000, s
+          PY
           grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
           grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
           test ! -e "$D/GPXer-$(date +%F).gpx"

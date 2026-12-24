@@ -8,16 +8,19 @@ import TrackerCore
 struct JSONStore<T: Codable> {
     let url: URL
     private(set) var loaded = false
+    /// Dosya yoktu ya da bozuktu.
+    private(set) var fresh = false
 
     init(_ name: String) {
         url = LogStore.documents.appending(path: "veri/\(name).json")
     }
 
     mutating func load() -> T? {
-        guard FileManager.default.fileExists(atPath: url.path) else { loaded = true; return nil }
+        guard FileManager.default.fileExists(atPath: url.path) else { loaded = true; fresh = true; return nil }
         guard let d = try? Data(contentsOf: url) else { return nil }
         loaded = true
         if let v = try? JSONDecoder().decode(T.self, from: d) { return v }
+        fresh = true
         try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("bozuk-\(Int(Date().timeIntervalSince1970))"))
         return nil
     }
@@ -38,6 +41,13 @@ struct Journey: Codable, Equatable, Identifiable {
     var to: String
 }
 
+/// Kullanıcının türünü kaldırdığı yolculuk: öğrenilen tür yeniden konmaz.
+struct Cleared: Codable, Equatable, Sendable {
+    var from: Double
+    var to: Double
+    func covers(_ f: ModeFix) -> Bool { min(to, f.to) - max(from, f.from) > 0.5 * (f.to - f.from) }
+}
+
 /// Kullanıcının verdiği bilgiler: yer adları, notlar, tür düzeltmeleri, gezilen ilçeler.
 @MainActor @Observable
 final class AppData {
@@ -48,6 +58,7 @@ final class AppData {
     private(set) var fixes: [ModeFix] = []
     private(set) var edits: [TrackEdit] = []
     private(set) var journeys: [Journey] = []
+    private(set) var cleared: [Cleared] = []
     private(set) var visited: Set<String> = []
     private(set) var districts: Districts?
     let airports: Airports?
@@ -57,6 +68,10 @@ final class AppData {
     @ObservationIgnored private var fixStore = JSONStore<[ModeFix]>("turler")
     @ObservationIgnored private var editStore = JSONStore<[TrackEdit]>("duzeltmeler")
     @ObservationIgnored private var journeyStore = JSONStore<[Journey]>("geziler")
+    @ObservationIgnored private var clearedStore = JSONStore<[Cleared]>("ogrenilmeyen")
+    /// Dosyası bulunamayan listeler: ilk eşitlemede ortak listeden doldurulur,
+    /// "hepsi silindi" sayılmaz.
+    @ObservationIgnored private(set) var lost: (places: Bool, notes: Bool, fixes: Bool) = (false, false, false)
     @ObservationIgnored private var visitedStore = JSONStore<[String]>("ilceler")
     @ObservationIgnored private var watcher = DistrictWatcher(visited: [])
     @ObservationIgnored private var seeded = false
@@ -74,11 +89,12 @@ final class AppData {
 
     /// Açılışta okunamamış dosyaları (kilitli telefon) yeniden dener.
     func reload() {
-        if !placeStore.loaded { places = placeStore.load() ?? [] }
-        if !noteStore.loaded { notes = noteStore.load() ?? [] }
-        if !fixStore.loaded { fixes = fixStore.load() ?? [] }
+        if !placeStore.loaded { places = placeStore.load() ?? []; lost.places = placeStore.fresh }
+        if !noteStore.loaded { notes = noteStore.load() ?? []; lost.notes = noteStore.fresh }
+        if !fixStore.loaded { fixes = fixStore.load() ?? []; lost.fixes = fixStore.fresh }
         if !editStore.loaded { edits = editStore.load() ?? [] }
         if !journeyStore.loaded { journeys = journeyStore.load() ?? [] }
+        if !clearedStore.loaded { cleared = clearedStore.load() ?? [] }
         if !visitedStore.loaded {
             let v = visitedStore.load()
             seeded = v != nil
@@ -88,7 +104,7 @@ final class AppData {
     }
 
     /// Bütün dosyalar okundu mu; okunmadan eşitlenirse her şey silinmiş sanılır.
-    var ready: Bool { placeStore.loaded && noteStore.loaded && fixStore.loaded && editStore.loaded && journeyStore.loaded }
+    var ready: Bool { placeStore.loaded && noteStore.loaded && fixStore.loaded && editStore.loaded && journeyStore.loaded && clearedStore.loaded }
 
     /// Eşitleme ya da yedekten dönüş: listelerin tamamı değişir.
     func replace(places p: [NamedPlace]? = nil, notes n: [UserNote]? = nil, fixes f: [ModeFix]? = nil) {
@@ -97,21 +113,34 @@ final class AppData {
         if let f, f != fixes { fixes = f; fixStore.save(f) }
     }
 
-    /// Yedekten dönüş: eksikler eklenir, yereldekiler kalır.
-    func restore(_ name: String, _ d: Data) {
+    /// Eşitleme bitti: listeler artık ortak listeyle aynıdır.
+    func synced() { lost = (false, false, false) }
+
+    /// Yedekten dönüş: eksikler eklenir, yereldekiler kalır. Okunamayan dosyada `false`.
+    func restore(_ name: String, _ d: Data) -> Bool {
         let j = JSONDecoder()
-        switch name {
-        case "yerler": if let v = try? j.decode([NamedPlace].self, from: d) { places = BackupMerge.list(places, v); placeStore.save(places) }
-        case "notlar": if let v = try? j.decode([UserNote].self, from: d) { notes = BackupMerge.list(notes, v); noteStore.save(notes) }
-        case "duzeltmeler": if let v = try? j.decode([TrackEdit].self, from: d) { edits = BackupMerge.list(edits, v); editStore.save(edits) }
-        case "geziler": if let v = try? j.decode([Journey].self, from: d) { journeys = BackupMerge.list(journeys, v); journeyStore.save(journeys) }
-        case "ilceler": if let v = try? j.decode([String].self, from: d) { seeded = true; addVisited(v) }
-        case "turler":
-            guard let v = try? j.decode([ModeFix].self, from: d) else { return }
-            fixes = v.filter { x in !fixes.contains { $0.from < x.to && $0.to > x.from } } + fixes
-            fixStore.save(fixes)
-        default: break
-        }
+        do {
+            switch name {
+            case "yerler": places = BackupMerge.list(places, try j.decode([NamedPlace].self, from: d)); placeStore.save(places)
+            case "notlar": notes = BackupMerge.list(notes, try j.decode([UserNote].self, from: d)); noteStore.save(notes)
+            case "geziler": journeys = BackupMerge.list(journeys, try j.decode([Journey].self, from: d)); journeyStore.save(journeys)
+            case "ilceler":
+                let v = try j.decode([String].self, from: d)
+                seeded = true
+                addVisited(v)
+            case "duzeltmeler":
+                let had = Set(edits.map(\.id))
+                edits = BackupMerge.list(edits, try j.decode([TrackEdit].self, from: d))
+                editStore.save(edits)
+                for e in edits where !had.contains(e.id) { editChanged(e) }
+            case "turler":
+                let v = try j.decode([ModeFix].self, from: d)
+                fixes = v.filter { x in !fixes.contains { $0.from < x.to && $0.to > x.from } } + fixes
+                fixStore.save(fixes)
+            default: break
+            }
+            return true
+        } catch { return false }
     }
 
     // MARK: İz düzeltmeleri
@@ -121,14 +150,7 @@ final class AppData {
 
     func edits(from: Double, to: Double) -> [TrackEdit] { edits.filter { $0.to > from && $0.from < to }.sorted { $0.made < $1.made } }
 
-    private func editChanged(_ e: TrackEdit) {
-        var t = e.from
-        while t < e.to + 86_400 {
-            let day = LogStore.dayName(Date(timeIntervalSince1970: min(t, e.to)))
-            Transfer.shared.changed(day)
-            t += 86_400
-        }
-    }
+    private func editChanged(_ e: TrackEdit) { Transfer.shared.changed(from: e.from, to: e.to) }
 
     // MARK: Geziler
 
@@ -189,6 +211,9 @@ final class AppData {
     func setMode(_ m: TravelMode?, from: Double, to: Double, track: [Segment]) {
         // Öğrenilenler yeni düzeltmeye göre baştan bulunur (bkz. History).
         fixes.removeAll { $0.learned == true || min($0.to, to) - max($0.from, from) > 0.5 * min($0.to - $0.from, to - from) }
+        cleared.removeAll { min($0.to, to) - max($0.from, from) > 0.5 * min($0.to - $0.from, to - from) }
+        if m == nil { cleared.append(Cleared(from: from, to: to)) }
+        clearedStore.save(cleared)
         if let m { fixes.append(ModeFix(from: from, to: to, mode: m, route: LearnedRoute(track, from: from, to: to))) }
         fixStore.save(fixes)
         PhoneSync.shared.soon()
@@ -197,11 +222,19 @@ final class AppData {
 
     /// Öğrenilen yollardan bulunan türler (geçmiş günler dahil).
     func learn(_ found: [ModeFix]) {
-        let new = found.filter { f in !fixes.contains { min($0.to, f.to) - max($0.from, f.from) > 0.5 * (f.to - f.from) } }
+        let new = found.filter { f in !cleared.contains { $0.covers(f) } && !fixes.contains { min($0.to, f.to) - max($0.from, f.from) > 0.5 * (f.to - f.from) } }
         guard !new.isEmpty else { return }
         fixes.insert(contentsOf: new, at: 0)
         fixStore.save(fixes)
         PhoneSync.shared.soon()
+    }
+
+    /// Türü masaüstünde kaldırılan yolculuklar.
+    func clear(_ list: [Cleared]) {
+        let new = list.filter { !cleared.contains($0) }
+        guard !new.isEmpty else { return }
+        cleared += new
+        clearedStore.save(cleared)
     }
 
     /// Masaüstünde düzeltilen yolculuğun yolu sonradan bulunur.

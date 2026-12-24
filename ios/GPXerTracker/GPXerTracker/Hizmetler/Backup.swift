@@ -23,6 +23,12 @@ final class Backup {
 
     private init() { folderName = Self.folder.url?.lastPathComponent }
 
+    /// Bu telefonun yazdığı kasanın kimliği.
+    private static var known: String? {
+        get { UserDefaults.standard.string(forKey: "yedekKasa") }
+        set { UserDefaults.standard.set(newValue, forKey: "yedekKasa") }
+    }
+
     var isOn: Bool { folderName != nil && Vault.key != nil }
 
     /// Yedeklemeyi açar. Klasörde yedek varsa aynı parola gerekir.
@@ -35,8 +41,16 @@ final class Backup {
         defer { busy = false; status = nil }
         do {
             try Self.folder.set(u)
-            let key = try await Task.detached { try Self.folder.use { try Vault.open(in: $0, password: password, create: true) } }.value
+            let (key, id, names) = try await Task.detached {
+                try Self.folder.use { (try Vault.open(in: $0, password: password, create: true), Vault.id(in: $0), Vault.names(in: $0)) }
+            }.value
+            // Bu telefonun yazmadığı bir yedek (eski telefon, uygulama silinip
+            // kuruldu): üzerine yazılmadan önce içindekiler buraya eklenir.
+            if !names.isEmpty, id != Self.known {
+                guard AppData.shared.ready, await load(u, names, key) == 0 else { throw Vault.Failure.partial }
+            }
             try Vault.save(key)
+            Self.known = id
             folderName = u.lastPathComponent
             done = [:]
             _ = store.load()
@@ -76,11 +90,12 @@ final class Backup {
         guard store.loaded, let key = Vault.key else { return }
         status = "Yedekleniyor…"
         let old = done
-        let r = await Task.detached { () -> (done: [String: String], error: String?) in
-            var out = old
+        let r = await Task.detached { () -> (done: [String: String], id: String?, error: String?) in
+            var out = old, id: String?
             do {
                 try Self.folder.use { root in
                     let dir = try Vault.folder(in: root)
+                    id = Vault.id(in: root)
                     for (name, url) in Self.sources() {
                         guard let a = try? FileManager.default.attributesOfItem(atPath: url.path), let size = a[.size] as? Int else { continue }
                         let stamp = "\(size)|\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
@@ -92,14 +107,15 @@ final class Backup {
                         out[name] = stamp
                     }
                 }
-                return (out, nil)
-            } catch { return (out, error.localizedDescription) }
+                return (out, id, nil)
+            } catch { return (out, id, error.localizedDescription) }
         }.value
         done = r.done
         store.save(done)
         error = r.error
         if r.error == nil {
             last = Date()
+            if let id = r.id { Self.known = id }
             UserDefaults.standard.set(last, forKey: "sonYedek")
         }
     }
@@ -125,32 +141,42 @@ final class Backup {
         do {
             let ok = u.startAccessingSecurityScopedResource()
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
-            let (key, names) = try await Task.detached { () -> (SymmetricKey, [String]) in
-                let key = try Vault.open(in: u, password: password, create: false)
-                let all = try FileManager.default.contentsOfDirectory(atPath: Vault.folder(in: u).path)
-                // Henüz inmemiş iCloud dosyası: ".ad.gpxyedek.icloud"
-                let names = all.map { $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 }
-                return (key, names.filter { $0.hasSuffix(Vault.ext) }.map { String($0.dropLast(Vault.ext.count)) }.sorted())
-            }.value
-            var bad = 0
-            Recorder.shared.flush()
-            for (i, n) in names.enumerated() {
-                status = "Geri yükleniyor: \(i + 1) / \(names.count)"
-                let d = await Task.detached { () -> Data? in
-                    guard let dir = try? Vault.folder(in: u), let c = try? Coordinated.read(dir.appending(path: n + Vault.ext)) else { return nil }
-                    return try? Vault.unseal(c, name: n, key: key)
-                }.value
-                guard let d else { bad += 1; continue }
-                if !place(n, d) { bad += 1 }
-            }
+            let (key, names) = try await Task.detached { (try Vault.open(in: u, password: password, create: false), Vault.names(in: u)) }.value
+            let bad = await load(u, names, key)
             if bad > 0 { error = "\(bad) dosya okunamadı; internet varken yeniden deneyin." }
-            History.shared.refresh()
-            Transfer.shared.sendFinishedDays()
             return bad == 0
         } catch {
             self.error = error.localizedDescription
             return false
         }
+    }
+
+    /// Yedekteki dosyaları buradakilere ekler; okunamayanların sayısını döner.
+    private func load(_ u: URL, _ names: [String], _ key: SymmetricKey) async -> Int {
+        var bad = 0, edits = true
+        // Önce kullanıcının bilgileri: günler düzeltmeleri olmadan aktarılmasın.
+        let order = names.filter { $0.hasPrefix("veri-") } + names.filter { !$0.hasPrefix("veri-") }
+        Transfer.shared.hold = true
+        Recorder.shared.flush()
+        for (i, n) in order.enumerated() {
+            status = "Geri yükleniyor: \(i + 1) / \(order.count)"
+            let d = await Task.detached { () -> Data? in
+                guard let dir = try? Vault.folder(in: u), let c = try? Coordinated.read(dir.appending(path: n + Vault.ext)) else { return nil }
+                return try? Vault.unseal(c, name: n, key: key)
+            }.value
+            guard let d, place(n, d) else {
+                bad += 1
+                if n == "veri-duzeltmeler" { edits = false }
+                continue
+            }
+        }
+        History.shared.refresh()
+        PhoneSync.shared.soon()
+        if edits {
+            Transfer.shared.hold = false
+            Transfer.shared.sendFinishedDays()
+        }
+        return bad
     }
 
     /// Ana iş parçacığında: kaydedici aynı günlüğe bu sırada yazamaz.
@@ -160,12 +186,20 @@ final class Backup {
             if name.hasPrefix("ham-") {
                 let day = String(name.dropFirst(4)), to = LogStore.file(day: day)
                 guard !day.contains("/") else { return false }
-                guard fm.fileExists(atPath: to.path) else { try d.write(to: to, options: [.atomic, protection]); return true }
+                guard fm.fileExists(atPath: to.path) else {
+                    try d.write(to: to, options: [.atomic, protection])
+                    touched(day)
+                    return true
+                }
                 Recorder.shared.flush()
                 let mine = try String(contentsOf: to, encoding: .utf8), theirs = String(decoding: d, as: UTF8.self)
-                if mine != theirs { try Data(BackupMerge.raw(mine, theirs).utf8).write(to: to, options: [.atomic, protection]) }
+                let merged = BackupMerge.raw(mine, theirs)
+                if merged != mine {
+                    try Data(merged.utf8).write(to: to, options: [.atomic, protection])
+                    touched(day)
+                }
             } else if name.hasPrefix("veri-") {
-                AppData.shared.restore(String(name.dropFirst(5)), d)
+                return AppData.shared.restore(String(name.dropFirst(5)), d)
             } else if name.hasPrefix("ses-") {
                 let n = String(name.dropFirst(4)), to = AppData.audioFolder.appending(path: n)
                 guard !n.contains("/"), !fm.fileExists(atPath: to.path) else { return true }
@@ -174,6 +208,12 @@ final class Backup {
             }
             return true
         } catch { return false }
+    }
+
+    /// Günlüğü değişen (UTC) gün aktarılmışsa yeniden yazılır.
+    private func touched(_ day: String) {
+        guard let t = try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()).timeIntervalSince1970 else { return }
+        Transfer.shared.changed(from: t, to: t + 86_400)
     }
 }
 
@@ -185,12 +225,14 @@ enum Vault {
     private struct Header: Codable { var version = 1; var salt: Data; var rounds: Int; var check: Data }
 
     enum Failure: LocalizedError {
-        case password, missing, broken
+        case password, missing, broken, orphan, partial
         var errorDescription: String? {
             switch self {
             case .password: "Parola bu yedeğin parolası değil."
             case .missing: "Bu klasörde yedek bulunamadı."
             case .broken: "Yedek okunamadı."
+            case .orphan: "Klasörde parola bilgisi eksik bir yedek var. iCloud indirmesi bitince yeniden deneyin ya da başka bir klasör seçin."
+            case .partial: "Klasördeki önceki yedek bütünüyle okunamadı; üzerine yazılmadı. İnternet varken yeniden deneyin."
             }
         }
     }
@@ -199,6 +241,20 @@ enum Vault {
     static func folder(in root: URL) throws -> URL {
         if root.lastPathComponent == "GPXer-yedek" { return root }
         return root.appending(path: "GPXer-yedek", directoryHint: .isDirectory)
+    }
+
+    /// Yedekteki dosyaların adları.
+    static func names(in root: URL) -> [String] {
+        guard let dir = try? folder(in: root), let all = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+        // Henüz inmemiş iCloud dosyası: ".ad.gpxyedek.icloud"
+        return all.map { $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 }
+            .filter { $0.hasSuffix(ext) }.map { String($0.dropLast(ext.count)) }.sorted()
+    }
+
+    /// Kasayı ötekilerden ayıran kimlik.
+    static func id(in root: URL) -> String? {
+        guard let dir = try? folder(in: root), let d = try? Coordinated.read(dir.appending(path: header)) else { return nil }
+        return (try? JSONDecoder().decode(Header.self, from: d))?.salt.base64EncodedString()
     }
 
     static func open(in root: URL, password: String, create: Bool) throws -> SymmetricKey {
@@ -210,6 +266,7 @@ enum Vault {
             guard (try? unseal(h.check, name: header, key: key)) != nil else { throw Failure.password }
             return key
         }
+        guard names(in: root).isEmpty else { throw Failure.orphan }
         guard create else { throw Failure.missing }
         var salt = Data(count: 16)
         let ok = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }

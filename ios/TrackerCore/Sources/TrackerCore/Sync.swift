@@ -65,6 +65,13 @@ public struct SharedDoc: Codable, Equatable, Sendable {
         }
     }
 
+    /// Bu cihazın eski damgaları yokken (yeni telefon, yedekten dönüş) ilk
+    /// eşitleme: ortak listede bilinen öğede (silinmiş olsa da) liste geçerlidir,
+    /// yereldeki eski hali yeni bir değişiklik sayılmaz; bilinmeyenler eklenir.
+    public static func adopt<T>(_ state: inout [String: Stamped<T>], _ known: [String: T], now: Int64) {
+        for (k, v) in known where state[k] == nil { state[k] = Stamped(v: v, t: now) }
+    }
+
     /// Öbür cihazın daha yeni öğeleri alınır. Aynı damgada iki cihaz da aynı
     /// sonuca varsın diye metni büyük olan kazanır.
     public static func merge<T>(_ state: inout [String: Stamped<T>], _ other: [String: Stamped<T>]) {
@@ -106,6 +113,11 @@ public struct SharedDoc: Codable, Equatable, Sendable {
 public enum BackupMerge {
     public static func raw(_ a: String, _ b: String) -> String {
         if a == b { return a }
+        // Biri ötekini kapsıyorsa o olduğu gibi kalır: satır sırası (olayların
+        // geliş sırası) değişirse yeniden üretilen iz de değişebilir.
+        let la = Set(a.split(whereSeparator: \.isNewline)), lb = Set(b.split(whereSeparator: \.isNewline).filter { RawLog.decode($0) != nil })
+        if lb.isSubset(of: la) { return a }
+        if la.filter({ RawLog.decode($0) != nil }).allSatisfy(lb.contains) { return b }
         var seen = Set<Substring>(), rows: [(t: Double, i: Int, s: Substring)] = []
         for s in [a, b] {
             for l in s.split(whereSeparator: \.isNewline) where seen.insert(l).inserted {

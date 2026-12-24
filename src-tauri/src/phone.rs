@@ -129,9 +129,6 @@ fn live<T: Clone>(state: &Section<T>) -> BTreeMap<String, T> {
 struct Saved {
     device: String,
     doc: Doc,
-    /// Notları kayda işlenmiş günler: buradaki bir günün eksik notu
-    /// kullanıcının sildiği nottur, buradaki olmayanınki henüz işlenmemiştir.
-    applied: BTreeSet<String>,
 }
 
 pub struct PhoneStore {
@@ -176,6 +173,21 @@ impl PhoneStore {
         out
     }
 
+    /// Kullanıcı `path` kaydının notlarını değiştirdi (`only_pins`: başka
+    /// bilgisi değişmedi).
+    pub fn pins_changed(&self, path: &str, old: &[Pin], new: &[Pin], only_pins: bool) {
+        let Some(day) = day_of(Path::new(path)).filter(|_| old != new) else {
+            return;
+        };
+        let mut saved = self.saved.lock().unwrap();
+        let mut next = saved.clone();
+        user_change(day, old, new, only_pins, &mut next.doc.notes, now_ms());
+        match self.write(&next) {
+            Ok(()) => *saved = next,
+            Err(e) => eprintln!("Not değişikliği telefona iletilemedi: {e}"),
+        }
+    }
+
     /// Aralığın türünü değiştirir; `None`: düzeltme kalkar.
     fn set_mode(&self, from: i64, to: i64, mode: Option<Mode>, now: i64) -> Result<(), String> {
         let mut saved = self.saved.lock().unwrap();
@@ -211,7 +223,7 @@ pub fn day_of(path: &Path) -> Option<&str> {
     ok.then_some(day)
 }
 
-/// Dosyayı telefondaki GPXer mi yazdı (burada düzenlenen kayıtta artık değil).
+/// Dosyayı telefondaki GPXer mi yazdı.
 pub fn by_phone(path: &Path) -> bool {
     let mut head = Vec::new();
     std::fs::File::open(path)
@@ -277,31 +289,82 @@ fn exchange(dir: &Path, device: &str, doc: &mut Doc) -> Result<(), String> {
     Ok(())
 }
 
-/// Kaydın notlarını ortak notlara çevirir.
-fn notes_of(day: &str, pins: &[Pin], doc: &Doc) -> BTreeMap<String, SharedNote> {
-    pins.iter()
-        .filter_map(|p| {
-            let time = p.time?;
-            let k = note_key(time, p.lat, p.lon);
-            let old = doc.notes.get(&k).and_then(|s| s.v.as_ref());
-            let mut n = SharedNote {
-                day: day.to_owned(),
-                time,
-                lat: p.lat,
-                lon: p.lon,
-                text: p.text.clone(),
-                audio: old.and_then(|o| o.audio.clone()),
-            };
-            if n.audio.is_some() && n.text == VOICE {
-                n.text.clear();
-            }
-            // Aynı anahtarda yuvarlama farkı değişiklik sayılmaz.
-            if let Some(o) = old.filter(|o| o.text == n.text) {
-                n = o.clone();
-            }
-            Some((k, n))
-        })
-        .collect()
+/// Kaydın zamanlı notları, ortak anahtarlarıyla. Aynı noktaya konan ikinci
+/// not kaybolmasın diye zamanı birer ms ileri alınır.
+fn keyed(pins: &[Pin]) -> BTreeMap<String, (i64, &Pin)> {
+    let mut out = BTreeMap::new();
+    for p in pins {
+        let Some(mut time) = p.time else { continue };
+        while out.contains_key(&note_key(time, p.lat, p.lon)) {
+            time += 1;
+        }
+        out.insert(note_key(time, p.lat, p.lon), (time, p));
+    }
+    out
+}
+
+fn shared(day: &str, time: i64, p: &Pin, old: Option<&SharedNote>) -> SharedNote {
+    let mut n = SharedNote {
+        day: day.to_owned(),
+        time,
+        lat: p.lat,
+        lon: p.lon,
+        text: p.text.clone(),
+        audio: old.and_then(|o| o.audio.clone()),
+    };
+    if n.audio.is_some() && n.text == VOICE {
+        n.text.clear();
+    }
+    if let Some(o) = old {
+        (n.lat, n.lon, n.day) = (o.lat, o.lon, o.day.clone());
+    }
+    n
+}
+
+/// Kayıtta olup ortak listede hiç bilinmeyen notlar eklenir. Bilinen notta
+/// (silinmiş olsa da) ortak liste geçerlidir: notun kayıtta bulunmaması ya da
+/// eski haliyle bulunması (çöpten dönen kayıt, öbür bilgisayardan gelen
+/// bilgiler) kullanıcının değişikliği demek değildir; onu [`PhoneStore::pins_changed`]
+/// bildirir.
+fn add_unknown(day: &str, pins: &[Pin], notes: &mut Section<SharedNote>, now: i64) {
+    for (k, (time, p)) in keyed(pins) {
+        notes.entry(k).or_insert_with(|| Stamped {
+            v: Some(shared(day, time, p, None)),
+            t: now,
+        });
+    }
+}
+
+/// Kullanıcının kayıt notlarındaki değişikliği ortak listeye işlenir.
+fn user_change(
+    day: &str,
+    old: &[Pin],
+    new: &[Pin],
+    only_pins: bool,
+    notes: &mut Section<SharedNote>,
+    now: i64,
+) {
+    let (o, n) = (keyed(old), keyed(new));
+    let mut changes = Vec::new();
+    for (k, (time, p)) in &n {
+        if o.get(k).is_none_or(|(_, q)| q.text != p.text) {
+            changes.push((k, *time, *p));
+        }
+    }
+    // Arayüzde notlar tek tek silinir. Başka bilgiler de değişmişse arayüz
+    // notları henüz görmemiş olabilir: eksik not silinmiş sayılmaz.
+    if only_pins && o.len() == n.len() + 1 {
+        for k in o.keys().filter(|k| !n.contains_key(*k)) {
+            let t = now.max(notes.get(k).map_or(0, |s| s.t + 1));
+            notes.insert(k.clone(), Stamped { v: None, t });
+        }
+    }
+    for (k, time, p) in changes {
+        let was = notes.get(k).and_then(|s| s.v.clone());
+        let v = shared(day, time, p, was.as_ref());
+        let t = now.max(notes.get(k).map_or(0, |s| s.t + 1));
+        notes.insert(k.clone(), Stamped { v: Some(v), t });
+    }
 }
 
 /// Günün ortak notlarını kaydın notlarına işler (zamansız notlar kalır).
@@ -385,27 +448,17 @@ pub(crate) async fn phone_sync(app: AppHandle) -> Result<PhoneReport, String> {
         }
         stamp(&mut next.doc.places, &known, now);
 
-        if first && meta.fresh {
-            next.applied.clear();
-        }
         let records: Vec<(String, String)> = app
             .state::<Library>()
             .files()
             .into_iter()
             .filter_map(|p| Some((day_of(Path::new(&p))?.to_owned(), p)))
             .collect();
-        let present: BTreeSet<&String> = records.iter().map(|(d, _)| d).collect();
-        next.applied.retain(|d| present.contains(d));
         let all_meta = meta.all();
         let pins = |path: &String| all_meta.get(path).map_or(&[][..], |m| &m.pins[..]);
-        let mut notes: BTreeMap<String, SharedNote> = live(&next.doc.notes)
-            .into_iter()
-            .filter(|(_, n)| !next.applied.contains(&n.day))
-            .collect();
         for (day, path) in &records {
-            notes.extend(notes_of(day, pins(path), &next.doc));
+            add_unknown(day, pins(path), &mut next.doc.notes, now);
         }
-        stamp(&mut next.doc.notes, &notes, now);
 
         let before_modes = live(&next.doc.modes);
         for d in &dirs {
@@ -436,21 +489,15 @@ pub(crate) async fn phone_sync(app: AppHandle) -> Result<PhoneReport, String> {
             let old = pins(path);
             let new = pins_with(day, old, &next.doc);
             if new != old {
-                let mut stale = false;
                 meta.update(path, |m| {
+                    // Bu sırada arayüzden değiştiyse sonraki eşitlemeye kalır.
                     if m.pins == old {
                         m.pins = new;
-                    } else {
-                        stale = true;
+                        report.notes = true;
                     }
                 })
                 .map_err(|e| e.to_string())?;
-                if stale {
-                    continue;
-                }
-                report.notes = true;
             }
-            next.applied.insert(day.clone());
         }
         store.write(&next)?;
         *saved = next;
@@ -527,7 +574,9 @@ mod tests {
         let pins = pins_with("2026-01-02", &[], &a);
         assert_eq!(pins.len(), 1);
         assert_eq!(pins[0].text, VOICE);
-        assert_eq!(notes_of("2026-01-02", &pins, &a), live(&a.notes));
+        let before = a.notes.clone();
+        add_unknown("2026-01-02", &pins, &mut a.notes, 999);
+        assert_eq!(a.notes, before);
         assert!(pins_with("2026-01-03", &[], &a).is_empty());
 
         // İkinci bilgisayar birincinin öğelerini de alır; silme yayılır.
@@ -575,6 +624,63 @@ mod tests {
         again.set_mode(0, 1000, None, 7).unwrap();
         assert_eq!(again.modes().len(), 1);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn pin(time: i64, text: &str) -> Pin {
+        Pin {
+            lat: 41.0,
+            lon: 29.0,
+            time: Some(time),
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn note_changes_come_only_from_the_user() {
+        let day = "2026-01-02";
+        let texts = |n: &Section<SharedNote>| {
+            let d = Doc {
+                notes: n.clone(),
+                ..Default::default()
+            };
+            pins_with(day, &[], &d)
+                .into_iter()
+                .map(|p| p.text)
+                .collect::<Vec<_>>()
+        };
+        // Aynı noktaya konan iki not da kalır.
+        let mut n = Section::new();
+        let two = [pin(5, "bir"), pin(5, "iki")];
+        add_unknown(day, &two, &mut n, 100);
+        assert_eq!(texts(&n), ["bir", "iki"]);
+        user_change(
+            day,
+            &two,
+            &[two[0].clone(), two[1].clone(), pin(5, "üç")],
+            true,
+            &mut n,
+            110,
+        );
+        assert_eq!(texts(&n), ["bir", "iki", "üç"]);
+
+        // Kullanıcının sildiği not silinir; çöpten eski haliyle dönen kayıt
+        // onu geri getirmez.
+        let mut n = Section::new();
+        let old = [pin(5, "bir"), pin(9, "iki")];
+        add_unknown(day, &old, &mut n, 100);
+        user_change(day, &old, &old[1..], true, &mut n, 120);
+        add_unknown(day, &old, &mut n, 200);
+        assert_eq!(texts(&n), ["iki"]);
+        // Kayıtta eksik olması ya da bayat bilgiyle etiket eklenmesi silme değildir.
+        add_unknown(day, &[], &mut n, 210);
+        user_change(day, &old[1..], &[], false, &mut n, 220);
+        user_change(day, &old[1..], &[pin(30, "yeni")], true, &mut n, 230);
+        assert_eq!(texts(&n), ["iki", "yeni"]);
+        // Metin değişikliği damgayı ilerletir (saat geri kalsa da).
+        let t = n[&note_key(9, 41.0, 29.0)].t;
+        user_change(day, &old[1..], &[pin(9, "2")], true, &mut n, 1);
+        assert_eq!(n[&note_key(9, 41.0, 29.0)].t, t + 1);
+        assert_eq!(texts(&n), ["2", "yeni"]);
     }
 
     #[test]

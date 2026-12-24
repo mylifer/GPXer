@@ -37,7 +37,7 @@ final class History {
 
     private func compute() async {
         let data = AppData.shared, old = cache
-        let fixes = data.fixes, edits = data.edits, learned = data.learned, airports = data.airports, districts = data.districts
+        let fixes = data.fixes, edits = data.edits, learned = data.learned, airports = data.airports, districts = data.districts, cleared = data.cleared
         let r = await Task.detached { () -> (cache: [String: Entry], found: [ModeFix]) in
             let old = old ?? ((try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:])
             // Öğrenilen yollar değişince bütün günlere yeniden bakılır.
@@ -47,12 +47,13 @@ final class History {
                 guard let d = LogStore.date(name) else { continue }
                 let (from, to) = LogStore.dayRange(d)
                 let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
-                let key = "2|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(districts != nil)"
+                let mine = cleared.filter { $0.to > from && $0.from < to }
+                let key = "3|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
                 if let o = old[name], o.key == key { out[name] = o; continue }
                 changed = true
                 autoreleasepool {
                     let track = LogStore.track(localDay: d, edits: myEdits)
-                    let more = DayFlow.learn(track, fixes: myFixes, learned: learned)
+                    let more = DayFlow.learn(track, fixes: myFixes, learned: learned).filter { f in !mine.contains { $0.covers(f) } }
                     // Süren günün yolculuğu bitmemiş olabilir: kaydedilmez.
                     if to < Date().timeIntervalSince1970 { found += more }
                     let items = DayFlow.items(track, fixes: more + myFixes, airports: airports)

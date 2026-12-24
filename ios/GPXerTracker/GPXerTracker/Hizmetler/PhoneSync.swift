@@ -18,6 +18,8 @@ final class PhoneSync {
     private(set) var desktopReplaces = UserDefaults.standard.bool(forKey: "masaustuEslesti")
     @ObservationIgnored private var store = JSONStore<SharedDoc>("esitleme")
     @ObservationIgnored private var doc = SharedDoc()
+    /// Saklanan damgalar yok (yeni telefon, silinip kurulan uygulama).
+    @ObservationIgnored private var first = false
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var pending: Task<Void, Never>?
 
@@ -33,17 +35,20 @@ final class PhoneSync {
     }
 
     func run() {
-        if !store.loaded { doc = store.load() ?? SharedDoc() }
+        if !store.loaded { doc = store.load() ?? SharedDoc(); first = store.fresh }
         guard store.loaded, AppData.shared.ready, Transfer.folder.isSet, !busy else { return }
         busy = true
         Task {
             defer { busy = false }
             do {
-                let others = try await Task.detached { try Self.read() }.value
+                let start = first
+                let others = try await Task.detached { try Self.read(all: start) }.value
                 // Buradan yazmaya kadar araya kullanıcının değişikliği giremez.
                 let before = doc
                 exchange(others)
                 if doc != before { store.save(doc) }
+                first = false
+                AppData.shared.synced()
                 let out = doc
                 try await Task.detached { try Self.write(out) }.value
                 last = Date()
@@ -53,15 +58,18 @@ final class PhoneSync {
         }
     }
 
-    private nonisolated static func read() throws -> [SharedDoc] {
+    /// `all`: ilk eşitleme. Bu telefonun önceki dosyası da okunur; okunamayan
+    /// (henüz inmemiş) dosya varsa eskisinin üzerine yazmamak için beklenir.
+    private nonisolated static func read(all: Bool) throws -> [SharedDoc] {
         try Transfer.folder.use { folder in
             let dir = folder.appending(path: "GPXer-telefon", directoryHint: .isDirectory)
             let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-            return names.compactMap { n in
+            return try names.compactMap { n in
                 // Henüz inmemiş iCloud dosyası: ".ad.veri.icloud"
                 let name = n.hasPrefix(".") && n.hasSuffix(".icloud") ? String(n.dropFirst().dropLast(7)) : n
-                guard name.hasSuffix("." + ext), name != own, let d = try? Coordinated.read(dir.appending(path: name)),
-                      let o = try? JSONDecoder().decode(SharedDoc.self, from: d), o.version <= SharedDoc.current else { return nil }
+                guard name.hasSuffix("." + ext), all || name != own else { return nil }
+                let data = all ? try Coordinated.read(dir.appending(path: name)) : try? Coordinated.read(dir.appending(path: name))
+                guard let d = data, let o = try? JSONDecoder().decode(SharedDoc.self, from: d), o.version <= SharedDoc.current else { return nil }
                 return o
             }
         }
@@ -82,33 +90,45 @@ final class PhoneSync {
 
     private static func ms(_ t: Double) -> Int64 { Int64((t * 1000).rounded()) }
 
+    private func merge(_ others: [SharedDoc]) {
+        for o in others {
+            SharedDoc.merge(&doc.places, o.places)
+            SharedDoc.merge(&doc.notes, o.notes)
+            SharedDoc.merge(&doc.modes, o.modes)
+        }
+    }
+
+    private func local<T>(_ state: inout [String: Stamped<T>], _ known: [String: T], _ now: Int64) {
+        if first { SharedDoc.adopt(&state, known, now: now) } else { SharedDoc.stamp(&state, known, now: now) }
+    }
+
     private func exchange(_ others: [SharedDoc]) {
         let data = AppData.shared, now = Self.ms(Date().timeIntervalSince1970)
+        if first { merge(others) }
         // Yereldekiler
-        let places = Dictionary(data.places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        SharedDoc.stamp(&doc.places, places, now: now)
+        var places = Dictionary(data.places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        if data.lost.places { places.merge(SharedDoc.live(doc.places)) { a, _ in a } }
+        local(&doc.places, places, now)
         var notes: [String: SharedNote] = [:], mine: [String: UserNote] = [:]
         for n in data.notes {
-            var s = SharedNote(day: LogStore.dayName(Date(timeIntervalSince1970: n.t)), time: Self.ms(n.t), lat: n.lat, lon: n.lon, text: n.text, audio: n.audio)
+            var s = SharedNote(day: Transfer.shared.day(of: n.t), time: Self.ms(n.t), lat: n.lat, lon: n.lon, text: n.text, audio: n.audio)
             // Saat dilimi değişince eski notun günü değişmiş sayılmaz.
             if let old = doc.notes[s.key]?.v { s.day = old.day }
             notes[s.key] = s
             mine[s.key] = n
         }
-        SharedDoc.stamp(&doc.notes, notes, now: now)
+        if data.lost.notes { notes.merge(SharedDoc.live(doc.notes)) { a, _ in a } }
+        local(&doc.notes, notes, now)
         var modes: [String: SharedMode] = [:], fixes: [String: ModeFix] = [:]
         for f in data.fixes {
             let m = SharedMode(from: Self.ms(f.from), to: Self.ms(f.to), mode: f.mode)
             modes[m.key] = m
             fixes[m.key] = f
         }
-        SharedDoc.stamp(&doc.modes, modes, now: now)
+        if data.lost.fixes { modes.merge(SharedDoc.live(doc.modes)) { a, _ in a } }
+        local(&doc.modes, modes, now)
 
-        for o in others {
-            SharedDoc.merge(&doc.places, o.places)
-            SharedDoc.merge(&doc.notes, o.notes)
-            SharedDoc.merge(&doc.modes, o.modes)
-        }
+        merge(others)
         SharedDoc.stamp(&doc.places, SharedDoc.dropTwins(SharedDoc.live(doc.places)), now: now)
 
         // Yerele işlenir; sıra korunur, yeniler sona eklenir.
@@ -129,6 +149,9 @@ final class PhoneSync {
         for (k, m) in SharedDoc.live(doc.modes) {
             if let f = fixes[k], f.mode == m.mode { newFixes.append(f) } else { newFixes.append(ModeFix(from: Double(m.from) / 1000, to: Double(m.to) / 1000, mode: m.mode)) }
         }
+        // Bilgisayarda kaldırılan tür, öğrenilen yoldan geri gelmez.
+        data.clear(fixes.filter { k, f in doc.modes[k]?.v == nil && !newFixes.contains { min($0.to, f.to) - max($0.from, f.from) > 0.5 * (f.to - f.from) } }
+            .map { Cleared(from: $0.value.from, to: $0.value.to) })
         // Sonuncu geçerli olduğundan öğrenilenler başta durur.
         newFixes.sort { a, b in (a.learned == true ? 0 : 1, a.from) < (b.learned == true ? 0 : 1, b.from) }
         let current = data.fixes.sorted { a, b in (a.learned == true ? 0 : 1, a.from) < (b.learned == true ? 0 : 1, b.from) }
@@ -141,7 +164,7 @@ final class PhoneSync {
             // Notlar artık buradan gidiyor: dosyasında not olan günler notsuz yeniden yazılır.
             desktopReplaces = true
             UserDefaults.standard.set(true, forKey: "masaustuEslesti")
-            for d in Set(newNotes.map { LogStore.dayName(Date(timeIntervalSince1970: $0.t)) }) { Transfer.shared.changed(d) }
+            for n in newNotes { Transfer.shared.changed(from: n.t, to: n.t) }
         }
     }
 

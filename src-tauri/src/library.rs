@@ -265,8 +265,26 @@ pub struct Library {
     /// (aynı içerik birden çok kez silinmiş olabilir). Kendiliğinden
     /// yüklemelerde (izlenen klasör) yeniden eklenmezler.
     dismissed: Mutex<Dismissed>,
+    /// Telefonun gün dosyalarından içe aktarılanlar.
+    phone_days: Mutex<Vec<PhoneDay>>,
+    phone_days_path: PathBuf,
     /// Son kullanılan hazırlanmış kayıtlar (grafik, aralık, kırpma için).
     prepared: Mutex<VecDeque<(PreparedKey, Arc<Prepared>)>>,
+}
+
+/// Telefonun bir gününün kütüphanedeki kaydı. Telefon günü yeniden yazınca
+/// kaydın yerine konup konmayacağı buna bakılarak bulunur.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+struct PhoneDay {
+    target: String,
+    /// Kaydın içe aktarıldığı andaki özeti; dosya artık farklıysa kullanıcı
+    /// kaydı burada düzenlemiştir. Bilinmiyorsa boş.
+    hash: String,
+    /// Aynı günü yazan dosyalar → en son görülen içeriğin parmak izi.
+    sources: std::collections::BTreeMap<String, u64>,
+    /// Kullanıcı sildi: telefon günü yeniden yazsa da geri gelmez.
+    #[serde(default)]
+    removed: bool,
 }
 
 /// Parmak izi → çöp kutusundaki yollar.
@@ -401,6 +419,7 @@ impl Library {
         let cache_path = root.join("summary-cache.log");
         let legacy_cache_path = root.join("summary-cache.json");
         let dismissed_path = root.join("dismissed.json");
+        let phone_days_path = root.join("telefon-gunler.json");
         let dismissed = std::fs::read(&dismissed_path)
             .ok()
             .and_then(|b| parse_dismissed(&b))
@@ -454,6 +473,13 @@ impl Library {
                 log_lines,
             }),
             dismissed: Mutex::new(dismissed),
+            phone_days: Mutex::new(
+                std::fs::read(&phone_days_path)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice(&b).ok())
+                    .unwrap_or_default(),
+            ),
+            phone_days_path,
             prepared: Mutex::default(),
         };
         lib.purge_trash(now_ms() - TRASH_KEEP_MS);
@@ -626,7 +652,15 @@ impl Library {
     /// Yükleme silinen kayıt yüzünden atlanmalı mı: yalnızca kendiliğinden
     /// (elle açılmamış) ve kütüphane dışından gelen yüklemelerde.
     pub fn blocks(&self, fingerprint: u64, path: &str, explicit: bool) -> bool {
-        !explicit && !self.contains(Path::new(path)) && self.is_dismissed(fingerprint)
+        !explicit
+            && !self.contains(Path::new(path))
+            && (self.is_dismissed(fingerprint)
+                || self
+                    .phone_days
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .iter()
+                    .any(|d| d.removed && d.sources.contains_key(path)))
     }
 
     /// Kaydı silinenlerden çıkarır (kullanıcı yeniden açtı ya da geri aldı).
@@ -847,6 +881,16 @@ impl Library {
                 path: path.to_owned(),
             });
         }
+        // Telefonun değişmemiş günü: kayıt burada düzenlenmiş olsa da yenisi yoktur.
+        if let Some(target) = self.phone_unchanged(path, fp) {
+            return Some(LoadResult::Duplicate {
+                existing: target,
+                path: path.to_owned(),
+            });
+        }
+        if crate::phone::day_of(Path::new(path)).is_some() {
+            return None;
+        }
         let existing = self
             .known
             .lock()
@@ -885,12 +929,20 @@ impl Library {
                     file: Box::new(file),
                 };
             }
-            return LoadResult::Duplicate {
-                path,
-                existing: existing.clone(),
-            };
+            let existing = existing.clone();
+            if is_phone_file(&path) {
+                self.phone_imported(&path, fingerprint, &existing);
+            }
+            return LoadResult::Duplicate { path, existing };
         }
         let copied = !self.contains(Path::new(&path));
+        let phone = copied && is_phone_file(&path);
+        if phone {
+            if let Some(existing) = self.phone_unchanged(&path, fingerprint) {
+                return LoadResult::Duplicate { path, existing };
+            }
+        }
+        let source = path.clone();
         let stored = if !copied {
             path
         } else if let Some(target) = self.replace_phone_day(Path::new(&path)) {
@@ -898,10 +950,17 @@ impl Library {
             // kayıt açılmaz, eskisinin yerine geçer.
             let target = target.to_string_lossy().into_owned();
             known.retain(|_, v| *v != target);
+            self.phone_imported(&source, fingerprint, &target);
             target
         } else {
             match self.copy_in(Path::new(&path)) {
-                Ok(p) => p.to_string_lossy().into_owned(),
+                Ok(p) => {
+                    let target = p.to_string_lossy().into_owned();
+                    if phone {
+                        self.phone_imported(&source, fingerprint, &target);
+                    }
+                    target
+                }
                 Err(e) => {
                     return LoadResult::Error {
                         path,
@@ -940,20 +999,105 @@ impl Library {
         }
     }
 
-    /// Telefonun yeniden yazdığı gün dosyası (`GPXer-2026-12-23.gpx`)
-    /// kütüphanedeki aynı adlı kopyanın yerine konur; önceki hali çöp
-    /// kutusunda kalır. Kullanıcı kopyayı burada düzenlediyse (yazan artık
-    /// telefon değildir) dokunulmaz, yenisi ayrı kayıt olur.
-    fn replace_phone_day(&self, src: &Path) -> Option<PathBuf> {
-        crate::phone::day_of(src)?;
-        let target = self.dir.join(src.file_name()?);
-        if !crate::phone::by_phone(&target) || !crate::phone::by_phone(src) {
+    fn save_phone_days(&self, list: &[PhoneDay]) {
+        let res = serde_json::to_vec(list)
+            .map_err(std::io::Error::other)
+            .and_then(|b| crate::store::write_atomic(&self.phone_days_path, &b));
+        if let Err(e) = res {
+            eprintln!("Telefon günleri listesi yazılamadı: {e}");
+        }
+    }
+
+    /// `src` (telefonun gün dosyası) son içe aktarılandan bu yana değişmediyse
+    /// kaydı. Başka klasördeki eşi de (aktarma klasörü taşındı) aynı kayda bağlanır.
+    fn phone_unchanged(&self, src: &str, fingerprint: u64) -> Option<String> {
+        let name = Path::new(src).file_name()?;
+        let mut list = self
+            .phone_days
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let i = match list.iter().position(|d| d.sources.contains_key(src)) {
+            Some(i) => (list[i].sources[src] == fingerprint).then_some(i)?,
+            None => list.iter().position(|d| {
+                d.sources
+                    .iter()
+                    .any(|(p, f)| *f == fingerprint && Path::new(p).file_name() == Some(name))
+            })?,
+        };
+        if !Path::new(&list[i].target).is_file() {
             return None;
         }
+        if list[i]
+            .sources
+            .insert(src.to_owned(), fingerprint)
+            .is_none()
+        {
+            self.save_phone_days(&list);
+        }
+        Some(list[i].target.clone())
+    }
+
+    /// `src`nin içeriği artık `target` kaydındadır.
+    fn phone_imported(&self, src: &str, fingerprint: u64, target: &str) {
+        let mut list = self
+            .phone_days
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let known = list
+            .iter()
+            .any(|d| d.target == target && !d.removed && d.sources.get(src) == Some(&fingerprint));
+        if known {
+            return;
+        }
+        // Yükseklik düzeltmesi parmak izini değiştirmez: dosyalar da aynı olmalı.
+        let hash = match (std::fs::read(src), std::fs::read(target)) {
+            (Ok(a), Ok(b)) if a == b => crate::sync::fnv(&b),
+            _ => String::new(),
+        };
+        for d in list.iter_mut().filter(|d| d.target != target) {
+            d.sources.remove(src);
+        }
+        list.retain(|d| !d.sources.is_empty() || d.target == target);
+        let i = list
+            .iter()
+            .position(|d| d.target == target)
+            .unwrap_or_else(|| {
+                list.push(PhoneDay {
+                    target: target.to_owned(),
+                    ..Default::default()
+                });
+                list.len() - 1
+            });
+        list[i].hash = hash;
+        list[i].removed = false;
+        list[i].sources.insert(src.to_owned(), fingerprint);
+        self.save_phone_days(&list);
+    }
+
+    /// Telefonun yeniden yazdığı bu dosyanın yerine geçeceği kayıt; kullanıcı
+    /// kaydı burada düzenlediyse yoktur.
+    pub fn phone_target(&self, src: &str) -> Option<String> {
+        let d = self
+            .phone_days
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .find(|d| d.sources.contains_key(src))?
+            .clone();
+        let bytes = std::fs::read(&d.target).ok()?;
+        (!d.hash.is_empty() && crate::sync::fnv(&bytes) == d.hash).then_some(d.target)
+    }
+
+    /// Telefonun yeniden yazdığı gün dosyası (`GPXer-2026-12-23.gpx`)
+    /// kütüphanedeki kaydının yerine konur; önceki hali çöp kutusunda kalır.
+    /// Kullanıcı kaydı burada düzenlediyse dokunulmaz, yenisi ayrı kayıt olur.
+    fn replace_phone_day(&self, src: &Path) -> Option<PathBuf> {
+        let src = src.to_str().filter(|s| is_phone_file(s))?;
+        let target = self.phone_target(src)?;
         let bytes = std::fs::read(src).ok()?;
-        self.keep_previous(&target.to_string_lossy()).ok()?;
-        crate::store::write_atomic(&target, &bytes).ok()?;
-        Some(target)
+        self.keep_previous(&target).ok()?;
+        crate::store::write_atomic(Path::new(&target), &bytes).ok()?;
+        Some(PathBuf::from(target))
     }
 
     /// Dosyayı okuyup kütüphaneye ekler.
@@ -1005,6 +1149,21 @@ impl Library {
             });
         }
         drop(known);
+        {
+            let mut list = self
+                .phone_days
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let gone = |d: &&mut PhoneDay| out.iter().any(|i: &TrashItem| i.original == d.target);
+            let n = list
+                .iter_mut()
+                .filter(gone)
+                .map(|d| d.removed = true)
+                .count();
+            if n > 0 {
+                self.save_phone_days(&list);
+            }
+        }
         if !dismissed.is_empty() {
             let mut map = self
                 .dismissed
@@ -1059,7 +1218,21 @@ impl Library {
             let Ok((target, f)) = reserved else { continue };
             drop(f);
             if std::fs::rename(src, &target).is_ok() {
-                out.push((it.trashed.clone(), target.to_string_lossy().into_owned()));
+                let target = target.to_string_lossy().into_owned();
+                let mut list = self
+                    .phone_days
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if let Some(d) = list
+                    .iter_mut()
+                    .find(|d| d.removed && d.target == it.original)
+                {
+                    d.removed = false;
+                    d.target = target.clone();
+                    self.save_phone_days(&list);
+                }
+                drop(list);
+                out.push((it.trashed.clone(), target));
             } else {
                 let _ = std::fs::remove_file(&target);
             }
@@ -1129,6 +1302,12 @@ impl Library {
             }
         }
     }
+}
+
+/// Telefondaki GPXer'ın yazdığı gün dosyası mı.
+fn is_phone_file(path: &str) -> bool {
+    let p = Path::new(path);
+    crate::phone::day_of(p).is_some() && crate::phone::by_phone(p)
 }
 
 /// Dosyanın sonuna ekler ve diske işler.

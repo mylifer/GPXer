@@ -62,7 +62,7 @@ const MASS_DELETE: &str = "TOPLU_SILME:";
 const MASS_DELETE_MIN: usize = 5;
 
 /// Kararlı 64 bit özet (FNV-1a): Rust sürümünden bağımsız, cihazlar arasında aynı.
-fn fnv(bytes: &[u8]) -> String {
+pub(crate) fn fnv(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for &b in bytes {
         h ^= b as u64;

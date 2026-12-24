@@ -203,7 +203,11 @@ fn load_parsed(app: &AppHandle, paths: Vec<String>, explicit: bool) -> Vec<LoadR
                 if let Some(r) = library.quick_duplicate(&p, explicit) {
                     return (p, None, Err(r));
                 }
-                let chosen = meta.activity(&p);
+                // Telefonun yeniden yazdığı gün, yerine geçeceği kaydın türüyle.
+                let chosen = match library.phone_target(&p) {
+                    Some(t) => meta.activity(&t),
+                    None => meta.activity(&p),
+                };
                 // Ayrıştırıcıda beklenmeyen bir çökme yalnızca o dosyayı
                 // hatalı sayar; partideki diğer dosyalar yüklenir.
                 let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -372,6 +376,13 @@ async fn set_meta(
             .state::<MetaStore>()
             .set(&path, value)
             .map_err(|e| e.to_string())?;
+        let new = app.state::<MetaStore>().get(&path);
+        let only_pins = FileMeta {
+            pins: new.pins.clone(),
+            ..old.clone()
+        } == new;
+        app.state::<phone::PhoneStore>()
+            .pins_changed(&path, &old.pins, &new.pins, only_pins);
         if old.activity == chosen {
             return Ok(None);
         }

@@ -9,17 +9,28 @@ final class Transfer {
     static let shared = Transfer()
     nonisolated static let folder = PickedFolder(key: "aktarmaKlasoru")
 
-    private(set) var sent = Set<String>()
+    private var log = SentDays()
     private(set) var error: String?
     private(set) var folderName: String?
+    /// Yedek yüklenirken günler düzeltmeleri gelmeden gönderilmez.
+    @ObservationIgnored var hold = false
     @ObservationIgnored private var busy = false
-    @ObservationIgnored private var store = JSONStore<[String]>("aktarilan")
+    /// Klasör değişince artar: eski klasöre süren gönderimin sonucu sayılmaz.
+    @ObservationIgnored private var generation = 0
+    /// Gönderim sürerken değişen aralıklar.
+    @ObservationIgnored private var dirty: [(from: Double, to: Double)] = []
+    @ObservationIgnored private var store = JSONStore<SentDays>("aktarilan")
 
     private init() { load() }
 
+    var sent: Set<String> { Set(log.days.keys) }
+
     /// Telefon açılıştan beri kilitliyse liste okunamaz; okunana dek gönderilmez.
     private func load() {
-        if !store.loaded { sent = Set(store.load() ?? []) }
+        if !store.loaded {
+            log = store.load() ?? SentDays()
+            log.fill { LogStore.date($0).map(LogStore.dayRange) }
+        }
         if folderName == nil { folderName = Self.folder.url?.lastPathComponent }
     }
 
@@ -28,7 +39,8 @@ final class Transfer {
             try Self.folder.set(u)
             folderName = u.lastPathComponent
             // Yeni klasör boştur: bütün günler yeniden yazılır.
-            sent = []
+            generation += 1
+            log = SentDays()
             save()
             error = nil
             sendFinishedDays()
@@ -36,6 +48,7 @@ final class Transfer {
     }
 
     func turnOff() {
+        generation += 1
         Self.folder.clear()
         folderName = nil
         error = nil
@@ -44,18 +57,29 @@ final class Transfer {
     func sendFinishedDays() {
         load()
         let limit = Date().timeIntervalSince1970 - 600
-        let days = LogStore.localDays().reversed().filter { !sent.contains($0) && (LogStore.date($0).map { LogStore.dayRange($0).to < limit } ?? false) }
-        send(Array(days))
+        var all = log, plan: [Job] = []
+        for name in LogStore.localDays().reversed() where all.needs(name) {
+            guard let day = LogStore.date(name) else { continue }
+            let r = LogStore.dayRange(day), s = all.span(name, from: r.from, to: r.to)
+            guard s.to < limit else { continue }
+            all.mark(name, s)
+            plan.append(Job(name: name, span: s))
+        }
+        send(plan)
     }
 
     /// Sonradan değişen gün yeniden yazılır.
-    func resend(_ day: String) { send([day]) }
+    func resend(_ day: String) {
+        guard let s = log.days[day] else { return }
+        send([Job(name: day, span: log.span(day, from: s.from, to: s.to))])
+    }
 
-    /// Aktarılmış günün izi değişti. Masaüstü değişen günü eskisinin yerine
+    /// Aktarılmış bir günün izi değişti. Masaüstü değişen günü eskisinin yerine
     /// koyabiliyorsa kendiliğinden yeniden yazılır; yoksa ikinci kopya olurdu.
-    func changed(_ day: String) {
-        guard PhoneSync.shared.desktopReplaces, sent.contains(day) else { return }
-        sent.remove(day)
+    func changed(from: Double, to: Double) {
+        guard PhoneSync.shared.desktopReplaces else { return }
+        if busy { dirty.append((from, to)) }
+        guard log.touch(from: from, to: to) else { return }
         save()
         Task {
             try? await Task.sleep(for: .seconds(3))
@@ -63,23 +87,28 @@ final class Transfer {
         }
     }
 
-    private func send(_ days: [String]) {
+    /// `t` anının masaüstünde bulunduğu günün adı.
+    func day(of t: Double) -> String { log.day(of: t) { LogStore.dayName(Date(timeIntervalSince1970: $0)) } }
+
+    private struct Job: Sendable { var name: String; var span: SentDays.Span }
+
+    private func send(_ days: [Job]) {
         load()
-        guard store.loaded, Self.folder.isSet, !busy, !days.isEmpty else { return }
+        guard store.loaded, Self.folder.isSet, !busy, !hold, !days.isEmpty else { return }
         busy = true
+        dirty = []
+        let started = generation
         let notes = AppData.shared.notes, airports = AppData.shared.airports, fixes = AppData.shared.fixes, edits = AppData.shared.edits
         // Yeni masaüstü notları kendi eşitlemesinden alır; dosyada da olursa iki kez görünür.
         let withNotes = !PhoneSync.shared.desktopReplaces
         Task {
-            defer { busy = false }
             let r = await Task.detached { () -> (done: [String], error: String?) in
                 var done: [String] = []
                 do {
                     try Self.folder.use { folder in
-                        for name in days {
-                            guard let day = LogStore.date(name) else { continue }
-                            let (from, to) = LogStore.dayRange(day)
-                            let track = LogStore.track(localDay: day, edits: edits)
+                        for job in days {
+                            let name = job.name, from = job.span.from, to = job.span.to
+                            let track = LogStore.track(day: name, from: from, to: to, edits: edits)
                             let mine = notes.filter { $0.t >= from && $0.t < to }
                             if !track.isEmpty || !mine.isEmpty {
                                 let flights = DayFlow.items(track, fixes: fixes, airports: airports).filter { !$0.airports.isEmpty }
@@ -99,12 +128,17 @@ final class Transfer {
                     return (done, nil)
                 } catch { return (done, error.localizedDescription) }
             }.value
-            sent.formUnion(r.done)
+            busy = false
+            guard started == generation else { sendFinishedDays(); return }
+            for j in days where r.done.contains(j.name) { log.mark(j.name, j.span) }
+            var again = false
+            for d in dirty where log.touch(from: d.from, to: d.to) { again = true }
             save()
             if let e = r.error, error == nil { Alerts.transfer(e) }
             error = r.error
+            if again, r.error == nil { sendFinishedDays() }
         }
     }
 
-    private func save() { store.save(sent.sorted()) }
+    private func save() { store.save(log) }
 }

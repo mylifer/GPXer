@@ -20,6 +20,9 @@ public struct RouteFollower: Sendable {
     private var farSince = 0.0
     private var isOff = false
     private var arrived = false
+    /// Başladığı yerde biten rota: yarısı geçilmeden varılmış sayılmaz.
+    private let isLoop: Bool
+    private var passedMiddle = false
 
     public var total: Double { cum.last ?? 0 }
 
@@ -29,6 +32,7 @@ public struct RouteFollower: Sendable {
         var c = [0.0]
         for (a, b) in zip(l, l.dropFirst()) { c.append(c.last! + meters(a.lat, a.lon, b.lat, b.lon)) }
         cum = c
+        isLoop = meters(l[0].lat, l[0].lon, l.last!.lat, l.last!.lon) < 200
         guard c.last! > 50 else { return nil }
     }
 
@@ -44,7 +48,7 @@ public struct RouteFollower: Sendable {
             let off = hypot(ax + u * dx, ay + u * dy), at = cum[i - 1] + u * (cum[i] - cum[i - 1])
             let jump = at - progress
             let against = dx * heading.x + dy * heading.y < 0 ? 30.0 : 0
-            let cost = off + against + (jump < -50 ? min(200, -jump * 0.05) : jump > 500 ? min(200, (jump - 500) * 0.05) : 0)
+            let cost = off + against + (jump < -50 ? min(200, -jump * 0.05) : jump > 150 ? min(200, (jump - 150) * 0.1) : 0)
             if cost < best.cost { best = (cost, off, at) }
         }
         return (best.off, best.at)
@@ -62,7 +66,8 @@ public struct RouteFollower: Sendable {
             far = 0
             if n.off <= limit * 0.7 { isOff = false }
             progress = n.at
-            if total - progress < 40 { arrived = true }
+            if progress > total * 0.35, progress < total * 0.75 { passedMiddle = true }
+            if total - progress < 40, passedMiddle || !isLoop { arrived = true }
         } else {
             if far == 0 { farSince = t }
             far += 1

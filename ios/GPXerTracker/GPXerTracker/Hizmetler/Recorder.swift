@@ -10,7 +10,7 @@ import UIKit
 final class Recorder: NSObject {
     static let shared = Recorder()
 
-    private(set) var recording = UserDefaults.standard.bool(forKey: "recording")
+    private(set) var recording = Recorder.wanted
     private(set) var mode = GpsMode.sleep
     private(set) var resting = true
     private(set) var motion = MotionKind.unknown
@@ -43,6 +43,12 @@ final class Recorder: NSObject {
     @ObservationIgnored private var published: String?
     @ObservationIgnored private var lastHousekeeping = 0.0
     @ObservationIgnored private var watch = WatchLink()
+    @ObservationIgnored private var openedLocked = false
+
+    /// Kayıt açık bırakıldı mı. Telefon yeniden başlayıp hiç açılmadan sistem
+    /// uygulamayı uyandırırsa ayarlar okunamaz; korumasız boş dosya okunur.
+    private static let marker = LogStore.documents.appending(path: "veri/.kayit-acik")
+    private static var wanted: Bool { UserDefaults.standard.bool(forKey: "recording") || FileManager.default.fileExists(atPath: marker.path) }
 
     override init() {
         super.init()
@@ -66,6 +72,23 @@ final class Recorder: NSObject {
             engine = savedEngine()
         }
         updateWarnings()
+        openedLocked = !UIApplication.shared.isProtectedDataAvailable
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.unlocked() }
+        }
+    }
+
+    /// Kilitliyken açılan uygulama ayarları ve günlükleri şimdi okuyabilir.
+    private func unlocked() {
+        if !recording, Self.wanted {
+            recording = true
+            resume(note: "kilit açıldı")
+        } else if openedLocked {
+            store.flush()
+            engine = savedEngine()
+            apply()
+        }
+        openedLocked = false
     }
 
     func appWillTerminate() {
@@ -78,6 +101,7 @@ final class Recorder: NSObject {
     func sceneChanged(active: Bool) {
         sceneActive = active
         if active {
+            unlocked()
             if recording {
                 openSessions()
                 // Eski sürümden gelen kullanıcıya da sorulur; yanıtlandıysa sessizdir.
@@ -109,6 +133,7 @@ final class Recorder: NSObject {
         store.flush()
         guide = nil
         recording = false
+        try? FileManager.default.removeItem(at: Self.marker)
         UserDefaults.standard.set(false, forKey: "recording")
         timer?.invalidate()
         manager.stopUpdatingLocation()
@@ -128,6 +153,8 @@ final class Recorder: NSObject {
 
     /// Kaydı (yeniden) kurar: motorun durumu ham günlükten geri gelir.
     private func resume(note: String) {
+        try? FileManager.default.createDirectory(at: Self.marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data().write(to: Self.marker, options: .noFileProtection)
         store.flush()
         engine = savedEngine()
         send(.note(t: now, text: note, launch: true))
@@ -383,7 +410,9 @@ extension Recorder {
         published = s
         lastPublish = now
         let from = Calendar.current.startOfDay(for: .now)
-        let km = recording || force ? GPX.clip(engine.snapshot(), from: from.timeIntervalSince1970, to: .infinity).distance : 0
+        let day = recording || force ? GPX.clip(engine.snapshot(), from: from.timeIntervalSince1970, to: .infinity) : []
+        // Silinen parça widget'ta da sayılmaz.
+        let km = AppData.shared.edits(from: from.timeIntervalSince1970, to: .infinity).apply(day).distance
         WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
     }
 
@@ -406,6 +435,8 @@ extension Recorder {
         if let l = manager.location, l.horizontalAccuracy > 0, l.horizontalAccuracy <= 30, l.timestamp.timeIntervalSinceNow > -30 {
             return (l.coordinate.latitude, l.coordinate.longitude)
         }
+        // Kayıt kapalıyken son bilinen yer saatler öncesinin olabilir.
+        guard recording else { return nil }
         return engine.isResting ? engine.anchor.map { ($0.lat, $0.lon) } : engine.lastFix.map { ($0.lat, $0.lon) }
     }
 

@@ -104,6 +104,28 @@ struct LogStore {
         return edits.filter { $0.to > from && $0.from < to }.apply(track(localDay: localDay))
     }
 
+    /// Aktarılan günün izi; sınırları yerel günden farklı olabilir (bkz. `SentDays`).
+    static func track(day: String, from: Double, to: Double, edits: [TrackEdit]) -> [Segment] {
+        if let d = date(day), dayRange(d) == (from, to) { return track(localDay: d, edits: edits) }
+        guard to > from else { return [] }
+        return edits.filter { $0.to > from && $0.from < to }.apply(produce(from: from, to: to, days: utcDays(from: from, to: to)))
+    }
+
+    /// Aralığın izini üretmek için gereken günlükler.
+    private static func utcDays(from: Double, to: Double) -> [String] {
+        var days: [String] = []
+        for t in stride(from: from - 86_400, through: to + 86_400, by: 43_200) {
+            let d = utcDay(t)
+            if !days.contains(d) { days.append(d) }
+        }
+        return days
+    }
+
+    private static func produce(from: Double, to: Double, days: [String]) -> [Segment] {
+        let events = events(days: days)
+        return RawLog.attachHeart(GPX.clip(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot(), from: from, to: to), events: events)
+    }
+
     /// Günün ham dosyaları değişti mi anlamaya yarayan damga.
     static func stamp(localDay: Date) -> String {
         let (from, to) = dayRange(localDay)
@@ -115,19 +137,13 @@ struct LogStore {
     /// Bitmiş günler önbellekte tutulur. Ana iş parçacığında çağrılmamalı.
     static func track(localDay: Date) -> [Segment] {
         let (from, to) = dayRange(localDay)
-        var days: [String] = []
-        for h in stride(from: -24.0, through: 48, by: 12) {
-            let d = utcDay(from + h * 3600)
-            if !days.contains(d) { days.append(d) }
-        }
+        let days = utcDays(from: from, to: to)
         let sizes = days.map { d in ((try? FileManager.default.attributesOfItem(atPath: file(day: d).path)[.size]) as? Int) ?? 0 }
         let key = "\(engineVersion)|\(TimeZone.current.identifier)|\(sizes)"
         let cache = URL.cachesDirectory.appending(path: "gunler/\(dayName(localDay)).json")
         if let d = try? Data(contentsOf: cache), let c = try? JSONDecoder().decode(CachedDay.self, from: d), c.key == key { return c.segments }
 
-        let events = events(days: days)
-        let track = GPX.clip(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot(), from: from, to: to)
-        let out = RawLog.attachHeart(track, events: events)
+        let out = produce(from: from, to: to, days: days)
         if to + 7200 < Date().timeIntervalSince1970, let d = try? JSONEncoder().encode(CachedDay(key: key, segments: out)) {
             try? FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? d.write(to: cache, options: .atomic)

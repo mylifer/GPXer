@@ -686,10 +686,58 @@ fn phone_day_is_replaced_not_duplicated() {
         lib.load(s(&src), &cfg, None),
         LoadResult::Duplicate { .. }
     ));
-    // Burada düzenlenen kopyaya dokunulmaz.
-    std::fs::write(&first, track("41.006")).unwrap();
+    // Telefonda düzeltme geri alınırsa eski içerik de yenisinin yerine geçer.
+    std::fs::write(&src, phone("41.0")).unwrap();
+    assert_eq!(path_of(lib.load(s(&src), &cfg, None)), first);
+    // Aktarma klasörü taşındı: eski klasördeki eski gün, yenisini ezmez.
+    let old = root.join("eski").join("GPXer-2026-01-02.gpx");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::copy(&src, &old).unwrap();
+    let dup = |lib: &Library, p: &Path| {
+        matches!(
+            lib.load(s(p), &StatsConfig::default(), None),
+            LoadResult::Duplicate { .. }
+        )
+    };
+    assert!(dup(&lib, &old));
+    std::fs::write(&src, phone("41.006")).unwrap();
+    assert_eq!(path_of(lib.load(s(&src), &cfg, None)), first);
+    assert!(dup(&lib, &old) && dup(&lib, &src));
+
+    // Burada düzenlenen kayda dokunulmaz (yazan alanı değişmese de): ne
+    // uygulama yeniden açılınca ne telefon günü yeniden yazınca.
+    let mine = phone("41.03");
+    std::fs::write(&first, &mine).unwrap();
+    lib.content_changed(&first);
+    lib.load(first.clone(), &cfg, None);
+    let lib = Library::open(&root).unwrap();
+    lib.load(first.clone(), &cfg, None);
+    assert!(dup(&lib, &src) && dup(&lib, &old));
     std::fs::write(&src, phone("41.007")).unwrap();
-    assert_ne!(path_of(lib.load(s(&src), &cfg, None)), first);
-    assert_eq!(std::fs::read_to_string(&first).unwrap(), track("41.006"));
+    let second = path_of(lib.load(s(&src), &cfg, None));
+    assert_ne!(second, first);
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), mine);
+    // Sonraki yazılışlar ikinci kaydı yeniler, üçüncüsü açılmaz.
+    std::fs::write(&src, phone("41.008")).unwrap();
+    assert_eq!(path_of(lib.load(s(&src), &cfg, None)), second);
+    assert_eq!(lib.files().len(), 2);
+
+    // Silinen gün, telefon yeniden yazsa da kendiliğinden geri gelmez.
+    let items = lib.trash(std::slice::from_ref(&second)).unwrap();
+    std::fs::write(&src, phone("41.009")).unwrap();
+    assert!(lib.blocks(1, &s(&src), false));
+    assert!(!lib.blocks(1, &s(&src), true));
+    let back = lib.restore(&items);
+    assert!(!lib.blocks(1, &s(&src), false));
+    lib.load(back[0].1.clone(), &cfg, None);
+    assert_eq!(path_of(lib.load(s(&src), &cfg, None)), back[0].1);
+
+    // Başka bir telefonun aynı günü ayrı kayıttır.
+    let other = root.join("baska").join("GPXer-2026-01-02.gpx");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(&other, phone("41.02")).unwrap();
+    assert_eq!(lib.files().len(), 2);
+    path_of(lib.load(s(&other), &cfg, None));
+    assert_eq!(lib.files().len(), 3);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -33,7 +33,8 @@ struct RegionsView: View {
             Picker("Bölge", selection: $level) { ForEach(Level.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(10)
             if let a = areas {
                 RegionMap(areas: a, seen: seen, key: "\(level.rawValue)\(seen.count)")
-                let n = a.all.filter { seen.contains($0.key) }.count, all = a.all.count
+                // Bir ülke birkaç parça olabilir (ör. Avustralya'nın adaları).
+                let keys = Set(a.all.map(\.key)), n = keys.intersection(seen).count, all = keys.count
                 VStack(spacing: 6) {
                     ProgressView(value: Double(n), total: Double(max(1, all))).tint(.green)
                     HStack {
@@ -48,7 +49,8 @@ struct RegionsView: View {
         }
         .navigationTitle("Gezilen yerler")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        // Arşiv ve günler ekran açıldıktan sonra da yüklenebilir.
+        .task(id: Archive.shared.records.count + History.shared.days.count) { await load() }
     }
 
     @ViewBuilder private var list: some View {
@@ -63,10 +65,9 @@ struct RegionsView: View {
     private static func country(_ code: String) -> String { Locale(identifier: "tr").localizedString(forRegionCode: code) ?? code }
 
     private func load() async {
-        guard countries == nil else { return }
-        provinces = await Task.detached { Self.read("tr-iller") }.value
-        let c = await Task.detached { Self.read("ulkeler") }.value
-        countries = c
+        if provinces == nil { provinces = await Task.detached { Self.read("tr-iller") }.value }
+        if countries == nil { countries = await Task.detached { Self.read("ulkeler") }.value }
+        let c = countries
         guard let c else { return }
         let lines = Archive.shared.records.flatMap(\.lines), stays = History.shared.days.flatMap(\.stays)
         let anyTR = !data.visited.isEmpty

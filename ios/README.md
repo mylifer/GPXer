@@ -5,11 +5,11 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 
 | Özellik | Nasıl |
 | --- | --- |
-| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar. |
+| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
 | İki yönlü eşitleme | Yer adları, notlar ve ulaşım türleri aynı klasördeki `GPXer-telefon/` üzerinden masaüstüyle (0.9.48 ve sonrası) eşitlenir. Her cihaz yalnızca kendi dosyasını yazar; her öğede en son değişiklik geçerlidir. |
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
-| Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. |
+| Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
 | Özet ve yerler | Hafta, ay, yıl dökümü önceki dönemle karşılaştırılır; her yerde geçen süre ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
 | Geçen yıllarda bugün | Kendi günlerinden ve arşivden. |
