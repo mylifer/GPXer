@@ -1,11 +1,17 @@
+import ActivityKit
 import SwiftUI
 import TrackerCore
 import WidgetKit
 
 @main
 struct TrackerWidgets: WidgetBundle {
-    var body: some Widget { TodayWidget() }
+    var body: some Widget {
+        TodayWidget()
+        TripWidget()
+    }
 }
+
+private func km(_ m: Double) -> String { "\((m / 1000).formatted(.number.precision(.fractionLength(m < 100_000 ? 1 : 0)))) km" }
 
 struct TodayEntry: TimelineEntry {
     let date: Date
@@ -18,7 +24,7 @@ struct TodayEntry: TimelineEntry {
     }
     var stale: Bool { state?.isStale(at: date.timeIntervalSince1970) ?? false }
     var title: String { state == nil ? "Uygulamayı açın" : stale ? "Haber yok" : state!.status }
-    var distance: String { "\((meters / 1000).formatted(.number.precision(.fractionLength(meters < 100_000 ? 1 : 0)))) km" }
+    var distance: String { km(meters) }
     var icon: String { state?.recording != true ? "location.slash" : stale ? "exclamationmark.triangle.fill" : "location.fill" }
     var color: Color { state?.recording != true ? .secondary : stale ? .orange : .green }
 }
@@ -86,5 +92,59 @@ private struct TodayView: View {
             }
         }
         .containerBackground(.background, for: .widget)
+    }
+}
+
+/// Kilit ekranında ve Dynamic Island'da süren yolculuk.
+struct TripWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TripActivity.self) { c in
+            HStack(spacing: 14) {
+                Image(systemName: icon(c)).font(.title2).foregroundStyle(tint(c)).frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title(c)).font(.headline)
+                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.subheadline).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title2.bold()).monospacedDigit()
+                    Text(c.state.moving ? "bugün \(km(c.state.today))" : "bugün").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+        } dynamicIsland: { c in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label(title(c), systemImage: icon(c)).font(.headline).foregroundStyle(tint(c)).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.bold()).monospacedDigit()
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        clock(c.state)
+                        Spacer()
+                        Text("bugün \(km(c.state.today))")
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } compactLeading: {
+                Image(systemName: icon(c)).foregroundStyle(tint(c))
+            } compactTrailing: {
+                Text(km(c.state.moving ? c.state.meters : c.state.today)).monospacedDigit()
+            } minimal: {
+                Image(systemName: icon(c)).foregroundStyle(tint(c))
+            }
+        }
+    }
+
+    private typealias Context = ActivityViewContext<TripActivity>
+    private func title(_ c: Context) -> String { c.isStale ? "Haber yok" : c.state.status }
+    private func icon(_ c: Context) -> String { c.isStale ? "exclamationmark.triangle.fill" : c.state.icon }
+    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? .green : .secondary }
+
+    /// Süreyi sistem kendisi işletir: uygulamanın uyanması gerekmez.
+    @ViewBuilder private func clock(_ s: TripActivity.ContentState) -> some View {
+        if s.moving { Text(s.since, style: .timer).monospacedDigit() } else { Text("\(s.since, style: .time) saatinden beri") }
     }
 }

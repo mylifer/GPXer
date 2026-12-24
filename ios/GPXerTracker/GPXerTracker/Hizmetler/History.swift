@@ -10,12 +10,14 @@ final class History {
 
     /// Yeniden eskiye.
     private(set) var days: [DaySummary] = []
+    /// Gün → haritada çizilecek sade çizgiler.
+    private(set) var lines: [String: [[Double]]] = [:]
     private(set) var loading = true
     @ObservationIgnored private var cache: [String: Entry]?
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var again = false
 
-    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary }
+    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary; var lines: [[Double]] }
     private nonisolated static let file = URL.cachesDirectory.appending(path: "ozetler.json")
 
     private init() {}
@@ -48,7 +50,7 @@ final class History {
                 let (from, to) = LogStore.dayRange(d)
                 let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
                 let mine = cleared.filter { $0.to > from && $0.from < to }
-                let key = "3|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
+                let key = "4|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
                 if let o = old[name], o.key == key { out[name] = o; continue }
                 changed = true
                 autoreleasepool {
@@ -57,7 +59,7 @@ final class History {
                     // Süren günün yolculuğu bitmemiş olabilir: kaydedilmez.
                     if to < Date().timeIntervalSince1970 { found += more }
                     let items = DayFlow.items(track, fixes: more + myFixes, airports: airports)
-                    out[name] = Entry(key: key, day: DaySummary(day: name, items: items, track: track, districts: districts))
+                    out[name] = Entry(key: key, day: DaySummary(day: name, items: items, track: track, districts: districts), lines: track.simpleLines())
                 }
             }
             if changed || out.count != old.count, let d = try? JSONEncoder().encode(out) { try? d.write(to: Self.file, options: .atomic) }
@@ -66,6 +68,8 @@ final class History {
         cache = r.cache
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
         if list != days { days = list }
+        let drawn = r.cache.mapValues(\.lines)
+        if drawn != lines { lines = drawn }
         data.learn(r.found)
     }
 

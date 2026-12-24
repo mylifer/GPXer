@@ -63,9 +63,29 @@ struct StopIntent: AppIntent {
     }
 }
 
+/// Arka planda da çalışır: araca binince ya da Bluetooth bağlanınca çalışan
+/// bir otomasyona konabilir.
+struct ShowTripIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Yolculuğu kilit ekranında göster"
+    static let description = IntentDescription("O anki yolculuğun mesafesini ve süresini kilit ekranında gösterir.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard Recorder.shared.recording else { throw IntentFailure.off }
+        LiveTrip.enabled = true
+        Recorder.shared.live(start: true)
+        return .result()
+    }
+}
+
 enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
-    case location
-    var localizedStringResource: LocalizedStringResource { "Konum bilinmiyor. Uygulamayı açıp yeniden deneyin." }
+    case location, off
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .location: "Konum bilinmiyor. Uygulamayı açıp yeniden deneyin."
+        case .off: "Kayıt kapalı. Önce kaydı başlatın."
+        }
+    }
 }
 
 struct TrackerShortcuts: AppShortcutsProvider {
@@ -74,5 +94,6 @@ struct TrackerShortcuts: AppShortcutsProvider {
         AppShortcut(intent: TodayIntent(), phrases: ["\(.applicationName) bugün ne kadar yürüdüm", "\(.applicationName) ile bugün ne kadar yol gittim"], shortTitle: "Bugün ne kadar", systemImageName: "figure.walk")
         AppShortcut(intent: StartIntent(), phrases: ["\(.applicationName) kaydını başlat"], shortTitle: "Kaydı başlat", systemImageName: "record.circle")
         AppShortcut(intent: StopIntent(), phrases: ["\(.applicationName) kaydını durdur"], shortTitle: "Kaydı durdur", systemImageName: "stop.circle")
+        AppShortcut(intent: ShowTripIntent(), phrases: ["\(.applicationName) yolculuğu göster"], shortTitle: "Yolculuğu göster", systemImageName: "lock.iphone")
     }
 }

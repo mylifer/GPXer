@@ -5,6 +5,7 @@ struct SettingsView: View {
     @AppStorage(Lock.key) private var lock = false
     @State private var alerts = Alerts.enabled
     @State private var districts = Alerts.districtsEnabled
+    @State private var live = LiveTrip.enabled
     @State private var picking = false
     @State private var place: NamedPlace?
     @State private var backup: BackupSheet.Purpose?
@@ -46,6 +47,11 @@ struct SettingsView: View {
                     Toggle("Yeni ilçeye girince haber ver", isOn: $districts)
                 } header: { Text("Bildirimler") } footer: { Text("Uygulama 45 dakika ses vermezse ya da kayıt kapalı unutulursa bildirim gelir.") }
                 Section {
+                    Toggle("Yolculuğu kilit ekranında göster", isOn: $live)
+                } footer: {
+                    Text("Kilit ekranında ve Dynamic Island'da o anki yolculuğun mesafesi ve süresi görünür. iOS bunu yalnızca uygulama açıkken başlatır: evden çıkmadan uygulamayı bir kez açın ya da Kısayollar'da “Yolculuğu kilit ekranında göster”i araca binince çalıştırın. Bir saat durunca kendiliğinden kalkar. Pil etkisinden kuşkulanırsanız kapatın; kayıt bundan etkilenmez.")
+                }
+                Section {
                     Toggle("Face ID ile kilitle", isOn: .init(get: { lock }, set: { on in
                         // Açmak da kapatmak da telefon sahibini ister.
                         Task { if await Lock.ask(on ? "Kilidi etkinleştirmek için" : "Kilidi kaldırmak için") { lock = on } }
@@ -65,6 +71,7 @@ struct SettingsView: View {
             .navigationTitle("Ayarlar")
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }
+            .onChange(of: live) { _, v in LiveTrip.enabled = v; if v { Recorder.shared.live(start: true) } else { LiveTrip.end() } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { transfer.choose(u) } }
             .sheet(item: $place) { PlaceSheet(place: $0) }
             .sheet(item: $backup) { BackupSheet(purpose: $0) }

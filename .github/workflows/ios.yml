@@ -64,6 +64,8 @@ jobs:
           # Arka planda da sürmeli.
           xcrun simctl launch "$UDID" com.apple.Preferences
           sleep 60
+          # Uygulama arkadayken yolculuk Dynamic Island'da görünmeli.
+          xcrun simctl io "$UDID" screenshot out/ada.png
           cp -R "$DATA/Documents" out/belgeler
           tail -n 5 out/belgeler/ham/*.jsonl
           test "$(cat out/belgeler/ham/ham-"$(date -u +%F)".jsonl | grep -c '"k":"f"')" -gt 30
@@ -137,6 +139,9 @@ jobs:
           sips -s format png "$D/gezi.jpg" --out out/gezi-resim.png > /dev/null
           ekran rota -sekme 0 -rota YES
           ekran bolge -sekme 2 -ac bolge
+          ekran hayat -sekme 2 -ac hayat
+          ekran takvim -sekme 1 -ac takvim -takvimGun "$GUN"
+          ekran takvim-arsiv -sekme 1 -ac takvim -takvimGun 2020-05-01
           ekran kilit -sekme 1 -kilit YES
           # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
           for f in out/*.png; do

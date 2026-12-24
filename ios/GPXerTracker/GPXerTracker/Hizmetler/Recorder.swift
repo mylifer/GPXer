@@ -41,6 +41,8 @@ final class Recorder: NSObject {
     @ObservationIgnored private var storageAlerted = false
     @ObservationIgnored private var lastPublish = 0.0
     @ObservationIgnored private var published: String?
+    @ObservationIgnored private var lastLive = 0.0
+    @ObservationIgnored private var liveStatus: String?
     @ObservationIgnored private var lastHousekeeping = 0.0
     @ObservationIgnored private var watch = WatchLink()
     @ObservationIgnored private var openedLocked = false
@@ -95,6 +97,7 @@ final class Recorder: NSObject {
         guard recording else { return }
         send(.note(t: now, text: "kapatılıyor", launch: false))
         store.flush()
+        LiveTrip.endNow()
         Alerts.closed()
     }
 
@@ -112,6 +115,8 @@ final class Recorder: NSObject {
             AppData.shared.reload()
             AppData.shared.retrySeed()
             housekeeping(force: true)
+            Archive.shared.refreshIfOld(after: 900)
+            if recording { live(start: true) }
         } else {
             store.flush()
         }
@@ -125,6 +130,7 @@ final class Recorder: NSObject {
         Alerts.ask()
         resume(note: "kayıt başladı")
         refresh(force: true)
+        live(start: true)
     }
 
     func stop() {
@@ -147,6 +153,7 @@ final class Recorder: NSObject {
         appliedMode = nil
         fence = nil
         Alerts.stopped()
+        LiveTrip.end()
         refresh(force: true)
         publish(force: true)
     }
@@ -280,6 +287,7 @@ final class Recorder: NSObject {
         resting = engine.isResting
         motion = engine.motion
         publish()
+        live()
     }
 
     private func schedule(every s: Double) {
@@ -414,6 +422,39 @@ extension Recorder {
         // Silinen parça widget'ta da sayılmaz.
         let km = AppData.shared.edits(from: from.timeIntervalSince1970, to: .infinity).apply(day).distance
         WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
+    }
+
+    /// Kilit ekranındaki yolculuk: durum değişince hemen, yolda yarım dakikada
+    /// bir yenilenir. Açık değilken hiçbir şey hesaplanmaz.
+    func live(start: Bool = false) {
+        guard recording, LiveTrip.enabled else { return }
+        let status = statusText, every = resting ? 600.0 : 30
+        guard start || status != liveStatus || now - lastLive >= every else { return }
+        lastLive = now
+        liveStatus = status
+        guard start || LiveTrip.isOn else { return }
+        let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+        let track = engine.snapshot()
+        let all = AppData.shared.edits(from: track.first?.points.first?.t ?? from, to: .infinity).apply(track)
+        let trip = resting ? nil : CurrentTrip(all)
+        let s = TripActivity.ContentState(
+            moving: !resting, status: status, icon: statusIcon,
+            since: Date(timeIntervalSince1970: resting ? engine.restSince ?? now : trip?.start ?? track.last?.points.last { $0.role == .depart }?.t ?? now),
+            meters: trip?.meters ?? 0, today: GPX.clip(all, from: from, to: .infinity).distance
+        )
+        if start { LiveTrip.start(s) } else { LiveTrip.update(s) }
+    }
+
+    private var statusIcon: String {
+        if resting { return "mappin.circle.fill" }
+        if mode == .flight { return TravelMode.flight.icon }
+        return switch motion {
+        case .running: TravelMode.run.icon
+        case .cycling: TravelMode.bike.icon
+        case .automotive: TravelMode.vehicle.icon
+        case .walking: TravelMode.foot.icon
+        case .stationary, .unknown: "location.fill"
+        }
     }
 
     /// Yarım saatte bir: biten günleri aktarır.

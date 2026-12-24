@@ -23,7 +23,10 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
-| Arşiv | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “Diğer bilgisayarlarla eşitle” açıksa bütün kütüphane gelir. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Arşiv | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Sekme her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Tek harita | Telefonun günleri ve arşiv birlikte; yıla ve kaynağa göre süzülür. |
+| O gün neredeydim? | Takvimde kayıtlı günler işaretlidir; seçilen günün telefon ve arşiv kayıtları birlikte gelir. |
+| Canlı Etkinlik | O anki yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic Island'da. Yolda yarım dakikada bir, dururken 10 dakikada bir güncellenir; süreyi sistem işletir. iOS yalnızca uygulama öndeyken ya da Kısayollar'dan başlatmaya izin verir; bir saat durunca kalkar. |
 | Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
 | Gizlilik | Face ID kilidi; gizli yerlerin çevresi (en az 300 m) paylaşılan dosyadan çıkarılabilir. |
 | Widget | Bugünkü mesafe ve kaydın durumu; ana ekran ve kilit ekranı. |

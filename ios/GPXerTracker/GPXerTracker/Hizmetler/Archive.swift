@@ -31,6 +31,10 @@ final class Archive {
     private(set) var folderName: String?
     /// Kaynak GPXer klasörü mü.
     private(set) var usesMain = false
+    /// Bilgisayarın izleri gelmiyorsa ortak klasörde eksik olan adım.
+    private(set) var missing: SharedFolderStep?
+    /// Yerel gün → o gün süren kayıtlar.
+    private(set) var byDay: [String: [ArchiveRecord]] = [:]
     @ObservationIgnored private var index = Index()
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var last: Date?
@@ -59,10 +63,12 @@ final class Archive {
 
     private func publish() async {
         let all = Array(index.records.values), started = generation
-        let list = await Task.detached {
-            ArchiveRecord.unique(all, own: Set(LogStore.localDays())).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]]) in
+            let list = ArchiveRecord.unique(all, own: Set(LogStore.localDays())).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+            let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } })
         }.value
-        if started == generation { records = list }
+        if started == generation { records = r.list; byDay = r.days }
     }
 
     /// Yalnızca arşiv için ayrı klasör.
@@ -106,6 +112,8 @@ final class Archive {
             generation += 1
             index = Index()
             records = []
+            byDay = [:]
+            missing = nil
             skipped = 0
             error = nil
             try? FileManager.default.removeItem(at: Self.file)
@@ -113,9 +121,15 @@ final class Archive {
         refresh()
     }
 
-    /// Ekran açılınca: en çok saatte bir bakılır.
-    func refreshIfOld() {
-        if last.map({ Date().timeIntervalSince($0) > 3600 }) ?? true { refresh() }
+    /// Ekran açılınca ve uygulamaya dönünce. Değişmeyen dosyalar yeniden okunmaz.
+    func refreshIfOld(after s: Double = 30) {
+        if last.map({ Date().timeIntervalSince($0) > s }) ?? true { refresh() }
+    }
+
+    /// Listeyi aşağı çekince: bitene dek bekler.
+    func reload() async {
+        refresh()
+        while progress != nil { try? await Task.sleep(for: .milliseconds(200)) }
     }
 
     func refresh() {
@@ -128,19 +142,30 @@ final class Archive {
             // İlçe sınırları açılışta arka planda okunur; onlarsız ilçeler boş kalırdı.
             for _ in 0..<100 where AppData.shared.districts == nil { try? await Task.sleep(for: .milliseconds(200)) }
             let old = index, districts = AppData.shared.districts
+            missing = usesMain ? await Task.detached { Self.missingStep(folder) }.value : nil
             let r = await Task.detached { await Self.scan(folder, old, districts) { d, t in await MainActor.run { self.progress = (d, t) } } }.value
             progress = nil
             guard started == generation else { return refresh() }
             switch r {
             case .success(let (new, bad)):
+                let same = new.stamps == index.stamps && new.records.count == index.records.count
                 index = new
                 skipped = bad
                 last = Date()
-                do { try Self.save(new) } catch { self.error = error.localizedDescription }
+                if !same { do { try Self.save(new) } catch { self.error = error.localizedDescription } }
+                // Telefonun günleri de değişmiş olabilir: liste her seferinde kurulur.
                 await publish()
                 AppData.shared.addVisited(new.records.values.flatMap(\.districts))
             case .failure(let e): error = e.localizedDescription
             }
+        }
+    }
+
+    private nonisolated static func missingStep(_ folder: PickedFolder) -> SharedFolderStep? {
+        try? folder.use { root in
+            let fm = FileManager.default
+            let names = (try? fm.contentsOfDirectory(atPath: root.appending(path: "GPXer-telefon").path)) ?? []
+            return SharedFolderStep.missing(phoneFolder: names, copies: fm.fileExists(atPath: root.appending(path: "GPXer-esitleme/kayitlar").path))
         }
     }
 

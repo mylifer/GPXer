@@ -3,7 +3,7 @@ import TrackerCore
 
 /// Günler sekmesinden açılan ekranlar.
 enum DaysRoute: Hashable {
-    case day(String), summary, places, place(String), journeys, journey(String)
+    case day(String), summary, places, place(String), journeys, journey(String), calendar
 
     /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac ozet` doğrudan açar.
     static var launch: [DaysRoute] {
@@ -12,6 +12,7 @@ enum DaysRoute: Hashable {
         switch d.string(forKey: "ac") {
         case "ozet": return [.summary]
         case "yerler": return [.places]
+        case "takvim": return [.calendar]
         case "gezi": return [.journeys, .journey("deneme")]
         default: return []
         }
@@ -29,6 +30,7 @@ struct DaysView: View {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     OnThisDay()
                     Section {
+                        NavigationLink(value: DaysRoute.calendar) { Label("O gün neredeydim?", systemImage: "calendar") }
                         NavigationLink(value: DaysRoute.summary) { Label("Özet", systemImage: "chart.bar.fill") }
                         NavigationLink(value: DaysRoute.places) { Label("Yerler", systemImage: "mappin.and.ellipse") }
                         NavigationLink(value: DaysRoute.journeys) { Label("Geziler", systemImage: "suitcase.fill") }
@@ -51,6 +53,7 @@ struct DaysView: View {
                 case .place(let id): PlaceDetail(id: id)
                 case .journeys: JourneysView()
                 case .journey(let id): JourneyView(id: id)
+                case .calendar: CalendarView()
                 }
             }
             .onAppear { days = LogStore.localDays() }

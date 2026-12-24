@@ -6,12 +6,14 @@ struct ArchiveView: View {
     @State private var picking = false
     @State private var pickingMain = false
     @State private var query = ""
-    /// Benzetici denemesi: `-ac bolge` haritayı açar.
+    /// Benzetici denemesi: `-ac bolge` ve `-ac hayat` haritaları açar.
+    @State private var life = UserDefaults.standard.string(forKey: "ac") == "hayat"
     @State private var regions = UserDefaults.standard.string(forKey: "ac") == "bolge"
+    @Environment(\.scenePhase) private var phase
     private var archive: Archive { .shared }
     private var transfer: Transfer { .shared }
 
-    private static let hint = "Bilgisayardaki GPXer'da Ayarlar → GPXer klasörü'nde aynı klasörü seçip “Diğer bilgisayarlarla eşitle”yi açınca oradaki kayıtlar buraya gelir."
+    private static let hint = "Bilgisayardaki GPXer'da Ayarlar → GPXer klasörü'nde aynı klasörü seçip “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açınca oradaki kayıtlar buraya gelir."
 
     private func pick(main: Bool) { pickingMain = main; picking = true }
 
@@ -34,7 +36,12 @@ struct ArchiveView: View {
     var body: some View {
         NavigationStack {
             List {
-                if query.isEmpty { Section { NavigationLink { RegionsView() } label: { Label("Gezilen ülke, il ve ilçeler", systemImage: "map.fill") } } }
+                if query.isEmpty {
+                    Section {
+                        NavigationLink { LifeMapView() } label: { Label("Bütün izlerim tek haritada", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill") }
+                        NavigationLink { RegionsView() } label: { Label("Gezilen ülke, il ve ilçeler", systemImage: "map.fill") }
+                    }
+                }
                 if archive.folderName == nil {
                     Section {
                         if transfer.folderName == nil {
@@ -47,11 +54,14 @@ struct ArchiveView: View {
                 }
                 if archive.folderName != nil {
                     Section {
-                        NavigationLink { LinesMap(lines: shown.flatMap(\.lines)).ignoresSafeArea(edges: .bottom).navigationTitle("Bütün izler").navigationBarTitleDisplayMode(.inline) } label: {
-                            Label("Hepsini haritada göster", systemImage: "map")
-                        }
-                        .disabled(shown.isEmpty)
-                    } footer: { status }
+                        if !query.isEmpty {
+                            NavigationLink { LinesMap(lines: shown.flatMap(\.lines)).ignoresSafeArea(edges: .bottom).navigationTitle("Bulunan izler").navigationBarTitleDisplayMode(.inline) } label: {
+                                Label("Bulunanları haritada göster", systemImage: "map")
+                            }
+                            .disabled(shown.isEmpty)
+                        } else if archive.records.isEmpty, archive.progress == nil, let m = archive.missing { steps(m) }
+                        status
+                    }
                     ForEach(years, id: \.title) { y in
                         Section("\(y.title) · \(y.records.count) kayıt · \(Fmt.distance(y.meters))") {
                             ForEach(y.records) { r in
@@ -64,6 +74,7 @@ struct ArchiveView: View {
             .searchable(text: $query, prompt: "Ad ya da ilçe")
             .navigationTitle("Arşiv")
             .navigationDestination(isPresented: $regions) { RegionsView() }
+            .navigationDestination(isPresented: $life) { LifeMapView() }
             .toolbar {
                 if archive.folderName != nil {
                     Menu("Klasör", systemImage: "folder") {
@@ -76,8 +87,27 @@ struct ArchiveView: View {
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) {
                 if case .success(let u) = $0 { if pickingMain { transfer.choose(u) } else { archive.choose(u) } }
             }
-            .task { archive.refreshIfOld() }
+            .refreshable { await archive.reload() }
+            // Sekmeye her gelişte ve uygulamaya dönüşte bakılır.
+            .task(id: phase) { if phase == .active { archive.refreshIfOld() } }
         }
+    }
+
+    /// Bilgisayarın izleri neden gelmiyor, ne yapmalı.
+    @ViewBuilder private func steps(_ m: SharedFolderStep) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Bilgisayardan henüz iz gelmedi", systemImage: "desktopcomputer").font(.headline)
+            switch m {
+            case .desktop:
+                Text("Bilgisayardaki GPXer bu klasörü henüz kullanmıyor. Orada:")
+                Text("1. Ayarlar → GPXer klasörü'nü açın.\n2. “\(archive.folderName ?? "GPXer")” klasörünü seçin.\n3. “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın.")
+            case .tracks:
+                Text("Bilgisayar bu klasöre bağlı ama izlerini buraya kopyalamıyor. Orada Ayarlar → GPXer klasörü'nde “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın (eski sürümde adı “Diğer bilgisayarlarla eşitle”).")
+            }
+            Text("Sonra bu listeyi aşağı çekin. iCloud'un dosyaları taşıması birkaç dakika sürebilir.").foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder private var status: some View {
@@ -86,8 +116,9 @@ struct ArchiveView: View {
         } else if let e = archive.error {
             Text(e).foregroundStyle(.orange)
         } else {
-            if archive.records.isEmpty, archive.usesMain { Text("GPXer klasöründe bilgisayardan gelen kayıt yok. " + Self.hint) }
+            if archive.records.isEmpty, archive.usesMain, archive.missing == nil { Text("GPXer klasöründe bilgisayardan gelen kayıt yok. " + Self.hint) }
             Text("\(archive.records.count) kayıt · \(archive.folderName ?? "")" + (archive.skipped > 0 ? " · \(archive.skipped) dosya okunamadı" : ""))
+                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 }
@@ -137,35 +168,51 @@ struct RecordView: View {
     }
 }
 
-/// Binlerce iz: SwiftUI haritası yerine tek katmanlı MapKit çizimi.
+/// Binlerce iz: SwiftUI haritası yerine iki katmanlı MapKit çizimi.
 struct LinesMap: UIViewRepresentable {
     /// Parça → [enlem, boylam, enlem, boylam…].
     let lines: [[Double]]
+    /// Telefonun kendi günleri; başka renkte ve üstte çizilir.
+    var phone: [[Double]] = []
+    /// Değişince yeniden çizilir.
+    var key = "tek"
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MKMapView {
         let m = MKMapView()
         m.delegate = context.coordinator
-        let lines = self.lines.map { (l: [Double]) -> MKPolyline in
-            var c: [CLLocationCoordinate2D] = []
-            for i in stride(from: 0, to: l.count - 1, by: 2) { c.append(CLLocationCoordinate2D(latitude: l[i], longitude: l[i + 1])) }
-            return MKPolyline(coordinates: c, count: c.count)
-        }
-        let all = MKMultiPolyline(lines)
-        m.addOverlay(all)
-        let box = lines.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) }
-        if !box.isNull { m.setVisibleMapRect(box, edgePadding: .init(top: 40, left: 30, bottom: 40, right: 30), animated: false) }
         return m
     }
 
-    func updateUIView(_ m: MKMapView, context: Context) {}
+    func updateUIView(_ m: MKMapView, context: Context) {
+        guard context.coordinator.key != key else { return }
+        context.coordinator.key = key
+        m.removeOverlays(m.overlays)
+        var box = MKMapRect.null
+        for (name, list) in [("arsiv", lines), ("telefon", phone)] where !list.isEmpty {
+            let l = list.map(Self.polyline)
+            box = l.reduce(box) { $0.union($1.boundingMapRect) }
+            let all = MKMultiPolyline(l)
+            all.title = name
+            m.addOverlay(all)
+        }
+        if !box.isNull { m.setVisibleMapRect(box, edgePadding: .init(top: 40, left: 30, bottom: 40, right: 30), animated: false) }
+    }
+
+    private static func polyline(_ l: [Double]) -> MKPolyline {
+        var c: [CLLocationCoordinate2D] = []
+        c.reserveCapacity(l.count / 2)
+        for i in stride(from: 0, to: l.count - 1, by: 2) { c.append(CLLocationCoordinate2D(latitude: l[i], longitude: l[i + 1])) }
+        return MKPolyline(coordinates: c, count: c.count)
+    }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
+        var key: String?
         func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
             guard let l = o as? MKMultiPolyline else { return MKOverlayRenderer(overlay: o) }
-            let r = MKMultiPolylineRenderer(multiPolyline: l)
-            r.strokeColor = .systemBlue.withAlphaComponent(l.polylines.count > 50 ? 0.55 : 0.9)
+            let r = MKMultiPolylineRenderer(multiPolyline: l), c = l.title == "telefon" ? UIColor.systemOrange : .systemBlue
+            r.strokeColor = c.withAlphaComponent(l.polylines.count > 50 ? 0.55 : 0.9)
             r.lineWidth = 3
             return r
         }
