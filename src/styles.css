@@ -1822,6 +1822,13 @@ kbd {
 
 /* ---------- Uçuşlar, yerler, fotoğraflar, çakışmalar ---------- */
 
+.phone-badge {
+  display: inline-block;
+  margin-right: 4px;
+  color: var(--accent);
+  vertical-align: -2px;
+}
+
 .overlap-badge {
   margin-right: 5px;
   padding: 0 4px;

@@ -109,6 +109,14 @@ export function AdvancedSearch({
             <span>En çok (km)</span>
             <KmInput value={f.maxKm} onChange={(maxKm) => set({ maxKm })} label="En çok km" />
           </label>
+          <label className="field">
+            <span>Kaynak</span>
+            <select value={f.source} onChange={(e) => set({ source: e.target.value as Filters["source"] })} aria-label="Kaynak">
+              <option value="">Hepsi</option>
+              <option value="phone">iPhone'dan gelenler</option>
+              <option value="other">iPhone dışındakiler</option>
+            </select>
+          </label>
           <label className="check">
             <input type="checkbox" checked={f.overlap} onChange={(e) => set({ overlap: e.target.checked })} />
             Yalnızca zamanı çakışanlar

@@ -1,8 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { IconDeviceMobile } from "@tabler/icons-react";
 import type { FileEntry } from "../types";
 import { activityOf, placeLabel } from "../types";
 import type { NamedPlace } from "../api";
 import { filtersActive, resetFilters } from "../prefs";
+import { isPhoneFile } from "../phoneFiles";
 import { fmtDate, fmtDistance, fmtDuration, fmtDurationShort, fmtNumber, dayRangeTr, isoToTr, tzOf, type TzMode } from "../format";
 import { dayBuckets, rangeShare } from "../days";
 import type { Group, RowModifiers, SidebarProps } from "./Sidebar";
@@ -80,6 +82,11 @@ const Row = memo(function Row({
           <span className="act" title={activityOf(s.activity).label}>
             {activityOf(s.activity).icon}
           </span>
+          {isPhoneFile(s.fileName) && (
+            <span className="phone-badge" title="iPhone'daki GPXer'dan geldi" role="img" aria-label="iPhone'dan geldi">
+              <IconDeviceMobile size={14} stroke={2} />
+            </span>
+          )}
           {overlap && (
             <span className="overlap-badge" title={overlap}>
               ⧉

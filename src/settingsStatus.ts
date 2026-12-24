@@ -1,10 +1,10 @@
 import { fmtNumber } from "./format";
 import { t } from "./i18n";
+import { phoneDayOf } from "./phoneFiles";
 
 const DAY = 86_400_000;
 /** Otomatik yedek kapalıyken elle alınan yedek bu kadar gün yeterli sayılır. */
 const MANUAL_DAYS = 30;
-const PHONE_DAY = /^GPXer-(\d{4}-\d{2}-\d{2})(?!\d)/;
 
 /** "3 gün önce" (gelecekteki zaman "az önce" sayılır). */
 export function fmtAgo(at: number, now = Date.now()): string {
@@ -19,7 +19,7 @@ export function fmtAgo(at: number, now = Date.now()): string {
 export function lastPhoneDay(fileNames: Iterable<string>): string | null {
   let last: string | null = null;
   for (const f of fileNames) {
-    const d = PHONE_DAY.exec(f)?.[1];
+    const d = phoneDayOf(f);
     if (d && (last == null || d > last)) last = d;
   }
   return last;

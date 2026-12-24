@@ -4,6 +4,7 @@ import {
   IconArrowsDiff,
   IconCalendarEvent,
   IconCopy,
+  IconDeviceMobile,
   IconBook,
   IconDownload,
   IconEye,
@@ -23,6 +24,7 @@ import { filtersActive, resetFilters, type Filters, type GroupBy, type SortKey }
 import { fmtDistance, fmtDuration, fmtElevation, fmtNumber } from "../format";
 import { dedupedTotals } from "../days";
 import { t } from "../i18n";
+import { isPhoneFile } from "../phoneFiles";
 import { DateRange } from "../components/DateRange";
 import { FileList } from "../components/FileList";
 import type { SidebarProps } from "../components/Sidebar";
@@ -36,6 +38,7 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
     return { dist: tt.distanceM, moving: tt.movingMs, gain: tt.gainM, visible: vis.length };
   }, [p.shown, p.filters.from, p.filters.to, p.tzMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const phoneCount = useMemo(() => p.files.filter((f) => isPhoneFile(f.summary.fileName)).length, [p.files]);
   const allVisible = p.shown.length > 0 && p.shown.every((f) => f.visible);
   const set = (patch: Partial<Filters>) => p.onFilters({ ...p.filters, ...patch });
   const [query, setQuery] = useDebouncedText(p.filters.query, (q) => set({ query: q }));
@@ -155,6 +158,19 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
                 Çakışanlar{p.overlaps.size ? ` (${fmtNumber(p.overlaps.size)})` : ""}
               </Button>
             </Tooltip>
+            {(phoneCount > 0 || p.filters.source === "phone") && (
+              <Tooltip label="Yalnızca iPhone'daki GPXer'dan gelen kayıtları göster">
+                <Button
+                  size="compact-xs"
+                  variant={p.filters.source === "phone" ? "filled" : "light"}
+                  aria-pressed={p.filters.source === "phone"}
+                  leftSection={<IconDeviceMobile size={14} />}
+                  onClick={() => set({ source: p.filters.source === "phone" ? "" : "phone" })}
+                >
+                  iPhone ({fmtNumber(phoneCount)})
+                </Button>
+              </Tooltip>
+            )}
             {p.duplicateGroups > 0 && (
               <Tooltip label="Aynı yolculuğun farklı adla ya da biraz farklı kesilmiş kopyaları: hangisi tutulsun?">
                 <Button size="compact-xs" variant="light" color="orange" leftSection={<IconCopy size={14} />} onClick={p.onDuplicates}>

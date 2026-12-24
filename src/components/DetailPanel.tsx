@@ -18,6 +18,7 @@ import {
 } from "@tabler/icons-react";
 import { Btn, IconBtn } from "../ui/primitives";
 import { weatherDays, weatherFor, weatherLabel, type WeatherDay } from "../weather";
+import { isPhoneFile } from "../phoneFiles";
 import { fmtCo2, fmtFuel, fmtMoney, fuelFor, type FuelPrefs } from "../fuel";
 import { nightsOf, type Night } from "../nights";
 import { recordRoads, venuesAt, type Venue, type Detail, type FileMeta, type FileSummary, type NamedPlace, type RewriteKind, type RoadSeg, type Stats, type Stop } from "../api";
@@ -244,9 +245,6 @@ function NightList({ nights, tz, onFocusPoint }: { nights: Night[]; tz: string |
     </div>
   );
 }
-
-/** Telefondaki GPXer'ın gün dosyası: tek bölümlü olsa da türü değiştirilebilir. */
-const PHONE_DAY = /^GPXer-\d{4}-\d\d-\d\d/;
 
 /** Ulaşım türü bölümleri: yürüme, araç, bisiklet sırayla; tıklanan bölüm
  * grafikte seçilir. Türü elle değiştirilebilir (tren ile araba hızdan ayırt
@@ -634,7 +632,8 @@ export function DetailPanel(p: Props) {
           <h2 data-no-i18n>{s.name || s.fileName}</h2>
           <div className="muted">
             {fmtDateTime(st.startTime, tz)}
-            {tz && ` (${tz})`} · {s.fileName} · {fmtBytes(s.fileSize)} · {fmtNumber(st.pointCount)} nokta
+            {tz && ` (${tz})`}
+            {isPhoneFile(s.fileName) && " · iPhone'dan geldi"} · {s.fileName} · {fmtBytes(s.fileSize)} · {fmtNumber(st.pointCount)} nokta
             {st.segmentCount > 1 && ` · ${st.segmentCount} parça`}
             {s.waypoints.length > 0 && ` · ${s.waypoints.length} işaret`}
             {s.removedPoints > 0 && ` · ${fmtNumber(s.removedPoints)} GPS sıçraması ayıklandı`}
@@ -878,7 +877,7 @@ export function DetailPanel(p: Props) {
               onFocusPoint={p.onFocusPoint}
             />
           )}
-          {legs && (legs.some(isManual) || PHONE_DAY.test(s.fileName) || isMixed(legs)) && (
+          {legs && (legs.some(isManual) || isPhoneFile(s.fileName) || isMixed(legs)) && (
             <LegList legs={legs} tz={tz} detail={d} onRange={p.onRange} onMode={p.onMode} />
           )}
           {(p.meta.pins?.length ?? 0) > 0 && (

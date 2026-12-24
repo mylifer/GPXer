@@ -42,7 +42,8 @@ ile yazılmıştır.
   klasörü GPXer klasörü olarak seçiliyse yer adları, harita notları ve ulaşım türü düzeltmeleri iki
   yönlü eşitlenir; telefonda düzeltilen gün eskisinin yerine geçer (gün
   burada da düzenlenmişse dokunulmaz, yenisi ayrı kayıt olur). Ulaşım türü
-  kaydın bölüm listesinden de değiştirilir (raylı, vapur, uçak dahil).
+  kaydın bölüm listesinden de değiştirilir (raylı, vapur, uçak dahil). Telefondan
+  gelen kayıtlar listede işaretlidir; *iPhone* düğmesi yalnızca onları gösterir.
 - *Yıllık albüm (PDF)*: kapakta yıl kartı, her ay için izler, kayıtlar,
   kimlerle gidildiği, günlük notları ve o ay çekilen fotoğraflar.
 - *Konum geçmişi*: Google'ın Records.json'ı ve telefonun Timeline.json'ı

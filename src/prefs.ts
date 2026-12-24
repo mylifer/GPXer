@@ -41,6 +41,8 @@ export interface Filters {
   weekday: "" | "weekday" | "weekend";
   /** Kayıtta bulunan kişi ("" tümü). */
   person: string;
+  /** "" tümü, "phone" iPhone'daki GPXer'dan gelenler, "other" ötekiler. */
+  source: "" | "phone" | "other";
 }
 
 /** Adı verilip saklanan arama. */
@@ -128,11 +130,12 @@ const DEFAULT_FILTERS: Filters = {
   maxKm: 0,
   weekday: "",
   person: "",
+  source: "",
 };
 
 /** Listeyi daraltan bir filtre etkin mi (sıralama filtre sayılmaz). */
 export const filtersActive = (f: Filters) =>
-  !!(f.query.trim() || f.from || f.to || f.activity || f.tag || f.area || f.route || f.overlap || f.minKm || f.maxKm || f.weekday || f.person);
+  !!(f.query.trim() || f.from || f.to || f.activity || f.tag || f.area || f.route || f.overlap || f.minKm || f.maxKm || f.weekday || f.person || f.source);
 
 /** Filtreleri kaldırır; sıralama korunur. */
 export const resetFilters = (f: Filters): Filters => ({ ...DEFAULT_FILTERS, sort: f.sort });
@@ -233,6 +236,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     maxKm: pick(f.maxKm, isNum, F.maxKm),
     weekday: pick(f.weekday, oneOf<Filters["weekday"]>("", "weekday", "weekend"), F.weekday),
     person: pick(f.person, isStr, F.person),
+    source: pick(f.source, oneOf<Filters["source"]>("", "phone", "other"), F.source),
   };
   const isView = (v: unknown): v is Prefs["mapView"] & object =>
     isRec(v) && Array.isArray(v.center) && v.center.length === 2 && v.center.every(isNum) && isNum(v.zoom);

@@ -3,6 +3,7 @@ import type { FileEntry } from "../types";
 import { ACTIVITIES } from "../types";
 import type { FileMeta, NamedPlace } from "../api";
 import type { Overlap } from "../overlaps";
+import { isPhoneFile } from "../phoneFiles";
 import { filtersActive, resetFilters, type Filters, type GroupBy, type SortKey } from "../prefs";
 import { fmtDistance, fmtDuration, fmtElevation, fmtNumber, type TzMode } from "../format";
 import { dedupedTotals } from "../days";
@@ -90,6 +91,7 @@ export const Sidebar = memo(function Sidebar(p: SidebarProps) {
     return { dist: t.distanceM, moving: t.movingMs, gain: t.gainM, visible: vis.length };
   }, [p.shown, p.filters.from, p.filters.to, p.tzMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const phoneCount = useMemo(() => p.files.filter((f) => isPhoneFile(f.summary.fileName)).length, [p.files]);
   const allVisible = p.shown.length > 0 && p.shown.every((f) => f.visible);
   const set = (patch: Partial<Filters>) => p.onFilters({ ...p.filters, ...patch });
   const [query, setQuery] = useDebouncedText(p.filters.query, (q) => set({ query: q }));
@@ -202,6 +204,16 @@ export const Sidebar = memo(function Sidebar(p: SidebarProps) {
             >
               ⧉ Çakışanlar{p.overlaps.size ? ` (${fmtNumber(p.overlaps.size)})` : ""}
             </button>
+            {(phoneCount > 0 || p.filters.source === "phone") && (
+              <button
+                className={`btn small${p.filters.source === "phone" ? " primary" : ""}`}
+                aria-pressed={p.filters.source === "phone"}
+                onClick={() => set({ source: p.filters.source === "phone" ? "" : "phone" })}
+                title="Yalnızca iPhone'daki GPXer'dan gelen kayıtları göster"
+              >
+                📱 iPhone ({fmtNumber(phoneCount)})
+              </button>
+            )}
             {p.duplicateGroups > 0 && (
               <button
                 className="btn small"

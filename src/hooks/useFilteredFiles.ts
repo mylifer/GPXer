@@ -10,6 +10,7 @@ import { dayKey, fastDayKey, monthLabel, searchKey, tzOf } from "../format";
 import { findOverlaps } from "../overlaps";
 import { flightsOf, uniqueFlights, type Flight } from "../flights";
 import { detectTrips, type Trip } from "../trips";
+import { isPhoneFile } from "../phoneFiles";
 
 /**
  * Dosya listesinden türetilen veriler: renkler, güzergâhlar, çakışmalar,
@@ -84,6 +85,7 @@ export function useFilteredFiles({
         if (fl.minKm && km < fl.minKm) return false;
         if (fl.maxKm && km > fl.maxKm) return false;
         if (fl.person && !m?.people?.includes(fl.person)) return false;
+        if (fl.source && isPhoneFile(s.fileName) !== (fl.source === "phone")) return false;
         if (fl.weekday) {
           if (s.stats.startTime == null) return false;
           const wd = new Date(`${fastDayKey(s.stats.startTime, tzOf(s))}T12:00:00Z`).getUTCDay();

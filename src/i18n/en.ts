@@ -1228,6 +1228,13 @@ export const EN: Record<string, string> = {
   "Otomatik yedek gecikti. Yedek diski takılı mı?": "The automatic backup is late. Is the backup drive connected?",
   "Arşivinizin hiç yedeği yok. Ayarlar → Yedek'ten otomatik yedek klasörü seçebilir ya da Yedek al… ile yedekleyebilirsiniz.": "Your archive has no backup. In Settings → Backup you can choose an automatic backup folder, or back up with Back up….",
   "Bu bir GPXer yedeği; Ayarlar → Yedek → “Yedekten geri yükle…” ile açın": "This is a GPXer backup; open it with Settings → Backup → “Restore from backup…”",
+  "Kaynak": "Source",
+  "iPhone'dan gelenler": "From iPhone",
+  "iPhone dışındakiler": "Not from iPhone",
+  "iPhone'daki GPXer'dan geldi": "Came from GPXer on iPhone",
+  "iPhone'dan geldi": "From iPhone",
+  " · iPhone'dan geldi": " \u00b7 from iPhone",
+  "Yalnızca iPhone'daki GPXer'dan gelen kayıtları göster": "Show only recordings from GPXer on iPhone",
 };
 
 /** Değişken içeren iletiler: `{0}`, `{1}`… yer tutucuları (İngilizcede sırası
