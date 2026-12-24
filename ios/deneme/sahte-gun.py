@@ -54,4 +54,12 @@ for d, lines in out.items():
     with open(f"{docs}/ham/ham-{d}.jsonl", "w") as f: f.write("\n".join(lines) + "\n")
 json.dump([dict(id="a", name="Taksim", lat=41.0370, lon=28.9850, radiusM=150, private=True)], open(docs + "/veri/yerler.json", "w"))
 json.dump([dict(id="n", t=mark[0] - 60, lat=mark[1], lon=mark[2], text="Kahve güzeldi")], open(docs + "/veri/notlar.json", "w"))
+json.dump([{"id": "deneme", "name": "Deneme gezisi", "from": day.strftime("%Y-%m-%d"), "to": day.strftime("%Y-%m-%d")}], open(docs + "/veri/geziler.json", "w"))
+# Bilgisayarın dosyası: telefonda olmayan bir yer ve bir ulaşım türü.
+os.makedirs(docs + "/deneme/GPXer-telefon", exist_ok=True)
+tur = (int((day.timestamp() + 7600) * 1000), int((day.timestamp() + 8100) * 1000))
+json.dump({"version": 1, "replaces": True, "notes": {},
+           "places": {"b": {"t": 5, "v": dict(id="b", name="Kahveci", lat=mark[1], lon=mark[2], radiusM=100, private=False)}},
+           "modes": {"%d-%d" % tur: {"t": 5, "v": {"from": tur[0], "to": tur[1], "mode": "train"}}}},
+          open(docs + "/deneme/GPXer-telefon/masaustu-1.veri", "w"))
 print(day.strftime("%Y-%m-%d"))

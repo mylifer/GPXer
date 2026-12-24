@@ -1,0 +1,268 @@
+import CommonCrypto
+import CryptoKit
+import Foundation
+import Observation
+import Security
+import TrackerCore
+
+/// Şifreli yedek: ham günlükler, kullanıcının verdiği bilgiler ve sesler,
+/// seçilen klasörde (iCloud Drive) `GPXer-yedek/` altında tutulur. Anahtar
+/// paroladan üretilir; parola hiçbir yere yazılmaz, unutulursa yedek açılamaz.
+@MainActor @Observable
+final class Backup {
+    static let shared = Backup()
+    nonisolated static let folder = PickedFolder(key: "yedekKlasoru")
+
+    private(set) var folderName: String?
+    private(set) var last = UserDefaults.standard.object(forKey: "sonYedek") as? Date
+    private(set) var status: String?
+    private(set) var error: String?
+    private(set) var busy = false
+    @ObservationIgnored private var store = JSONStore<[String: String]>("yedeklenen")
+    @ObservationIgnored private var done: [String: String] = [:]
+
+    private init() { folderName = Self.folder.url?.lastPathComponent }
+
+    var isOn: Bool { folderName != nil && Vault.key != nil }
+
+    /// Yedeklemeyi açar. Klasörde yedek varsa aynı parola gerekir.
+    @discardableResult
+    func enable(folder u: URL, password: String) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        error = nil
+        status = "Hazırlanıyor…"
+        defer { busy = false; status = nil }
+        do {
+            try Self.folder.set(u)
+            let key = try await Task.detached { try Self.folder.use { try Vault.open(in: $0, password: password, create: true) } }.value
+            try Vault.save(key)
+            folderName = u.lastPathComponent
+            done = [:]
+            _ = store.load()
+            store.save(done)
+        } catch {
+            Self.folder.clear()
+            folderName = nil
+            self.error = error.localizedDescription
+            return false
+        }
+        await write()
+        return true
+    }
+
+    func turnOff() {
+        Self.folder.clear()
+        Vault.forget()
+        folderName = nil
+        error = nil
+    }
+
+    /// Kendiliğinden: en çok altı saatte bir.
+    func auto() {
+        guard isOn, !busy, last.map({ Date().timeIntervalSince($0) > 21_600 }) ?? true else { return }
+        now()
+    }
+
+    func now() {
+        guard isOn, !busy else { return }
+        busy = true
+        error = nil
+        Task { await write(); busy = false; status = nil }
+    }
+
+    private func write() async {
+        if !store.loaded { done = store.load() ?? [:] }
+        guard store.loaded, let key = Vault.key else { return }
+        status = "Yedekleniyor…"
+        let old = done
+        let r = await Task.detached { () -> (done: [String: String], error: String?) in
+            var out = old
+            do {
+                try Self.folder.use { root in
+                    let dir = try Vault.folder(in: root)
+                    for (name, url) in Self.sources() {
+                        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path), let size = a[.size] as? Int else { continue }
+                        let stamp = "\(size)|\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+                        if out[name] == stamp { continue }
+                        try autoreleasepool {
+                            let sealed = try Vault.seal(Data(contentsOf: url), name: name, key: key)
+                            try Coordinated.write(sealed, to: dir.appending(path: name + Vault.ext))
+                        }
+                        out[name] = stamp
+                    }
+                }
+                return (out, nil)
+            } catch { return (out, error.localizedDescription) }
+        }.value
+        done = r.done
+        store.save(done)
+        error = r.error
+        if r.error == nil {
+            last = Date()
+            UserDefaults.standard.set(last, forKey: "sonYedek")
+        }
+    }
+
+    /// Yedeklenecek dosyalar: yedekteki adı → telefondaki yeri.
+    private nonisolated static func sources() -> [(String, URL)] {
+        let fm = FileManager.default
+        var out: [(String, URL)] = LogStore.days().map { ("ham-\($0)", LogStore.file(day: $0)) }
+        for n in ["yerler", "notlar", "turler", "duzeltmeler", "geziler", "ilceler"] { out.append(("veri-\(n)", LogStore.documents.appending(path: "veri/\(n).json"))) }
+        for n in (try? fm.contentsOfDirectory(atPath: AppData.audioFolder.path)) ?? [] { out.append(("ses-\(n)", AppData.audioFolder.appending(path: n))) }
+        return out.filter { fm.fileExists(atPath: $0.1.path) }
+    }
+
+    // MARK: Geri yükleme
+
+    /// Yedeği bu telefona yükler: buradakiler silinmez, eksikler eklenir.
+    func restore(folder u: URL, password: String) async -> Bool {
+        guard !busy, AppData.shared.ready else { return false }
+        busy = true
+        error = nil
+        status = "Yedek açılıyor…"
+        defer { busy = false; status = nil }
+        do {
+            let ok = u.startAccessingSecurityScopedResource()
+            defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            let (key, names) = try await Task.detached { () -> (SymmetricKey, [String]) in
+                let key = try Vault.open(in: u, password: password, create: false)
+                let all = try FileManager.default.contentsOfDirectory(atPath: Vault.folder(in: u).path)
+                // Henüz inmemiş iCloud dosyası: ".ad.gpxyedek.icloud"
+                let names = all.map { $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 }
+                return (key, names.filter { $0.hasSuffix(Vault.ext) }.map { String($0.dropLast(Vault.ext.count)) }.sorted())
+            }.value
+            var bad = 0
+            Recorder.shared.flush()
+            for (i, n) in names.enumerated() {
+                status = "Geri yükleniyor: \(i + 1) / \(names.count)"
+                let d = await Task.detached { () -> Data? in
+                    guard let dir = try? Vault.folder(in: u), let c = try? Coordinated.read(dir.appending(path: n + Vault.ext)) else { return nil }
+                    return try? Vault.unseal(c, name: n, key: key)
+                }.value
+                guard let d else { bad += 1; continue }
+                if !place(n, d) { bad += 1 }
+            }
+            if bad > 0 { error = "\(bad) dosya okunamadı; internet varken yeniden deneyin." }
+            History.shared.refresh()
+            Transfer.shared.sendFinishedDays()
+            return bad == 0
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Ana iş parçacığında: kaydedici aynı günlüğe bu sırada yazamaz.
+    private func place(_ name: String, _ d: Data) -> Bool {
+        let fm = FileManager.default, protection = Data.WritingOptions.completeFileProtectionUntilFirstUserAuthentication
+        do {
+            if name.hasPrefix("ham-") {
+                let day = String(name.dropFirst(4)), to = LogStore.file(day: day)
+                guard !day.contains("/") else { return false }
+                guard fm.fileExists(atPath: to.path) else { try d.write(to: to, options: [.atomic, protection]); return true }
+                Recorder.shared.flush()
+                let mine = try String(contentsOf: to, encoding: .utf8), theirs = String(decoding: d, as: UTF8.self)
+                if mine != theirs { try Data(BackupMerge.raw(mine, theirs).utf8).write(to: to, options: [.atomic, protection]) }
+            } else if name.hasPrefix("veri-") {
+                AppData.shared.restore(String(name.dropFirst(5)), d)
+            } else if name.hasPrefix("ses-") {
+                let n = String(name.dropFirst(4)), to = AppData.audioFolder.appending(path: n)
+                guard !n.contains("/"), !fm.fileExists(atPath: to.path) else { return true }
+                try fm.createDirectory(at: AppData.audioFolder, withIntermediateDirectories: true)
+                try d.write(to: to, options: [.atomic, protection])
+            }
+            return true
+        } catch { return false }
+    }
+}
+
+/// Yedeğin şifrelemesi: paroladan PBKDF2 ile anahtar, dosya başına AES-GCM.
+enum Vault {
+    static let ext = ".gpxyedek"
+    private static let header = "kasa.json"
+
+    private struct Header: Codable { var version = 1; var salt: Data; var rounds: Int; var check: Data }
+
+    enum Failure: LocalizedError {
+        case password, missing, broken
+        var errorDescription: String? {
+            switch self {
+            case .password: "Parola bu yedeğin parolası değil."
+            case .missing: "Bu klasörde yedek bulunamadı."
+            case .broken: "Yedek okunamadı."
+            }
+        }
+    }
+
+    /// Kullanıcı üst klasörü de, `GPXer-yedek`in kendisini de seçmiş olabilir.
+    static func folder(in root: URL) throws -> URL {
+        if root.lastPathComponent == "GPXer-yedek" { return root }
+        return root.appending(path: "GPXer-yedek", directoryHint: .isDirectory)
+    }
+
+    static func open(in root: URL, password: String, create: Bool) throws -> SymmetricKey {
+        let dir = try folder(in: root), file = dir.appending(path: header)
+        let waiting = dir.appending(path: ".\(header).icloud")
+        if FileManager.default.fileExists(atPath: file.path) || FileManager.default.fileExists(atPath: waiting.path) {
+            guard let h = try? JSONDecoder().decode(Header.self, from: Coordinated.read(file)) else { throw Failure.broken }
+            let key = try derive(password, salt: h.salt, rounds: h.rounds)
+            guard (try? unseal(h.check, name: header, key: key)) != nil else { throw Failure.password }
+            return key
+        }
+        guard create else { throw Failure.missing }
+        var salt = Data(count: 16)
+        let ok = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard ok == errSecSuccess else { throw Failure.broken }
+        let rounds = 600_000, key = try derive(password, salt: salt, rounds: rounds)
+        let h = Header(salt: salt, rounds: rounds, check: try seal(Data("GPXer".utf8), name: header, key: key))
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Coordinated.write(JSONEncoder().encode(h), to: file)
+        return key
+    }
+
+    private static func derive(_ password: String, salt: Data, rounds: Int) throws -> SymmetricKey {
+        // Aynı parola farklı klavyede farklı baytlara dönüşmesin.
+        let pw = Array(password.precomposedStringWithCompatibilityMapping.utf8).map { CChar(bitPattern: $0) }, s = [UInt8](salt)
+        var out = [UInt8](repeating: 0, count: 32)
+        let r = CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), pw, pw.count, s, s.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(rounds), &out, out.count)
+        guard r == kCCSuccess else { throw Failure.broken }
+        return SymmetricKey(data: out)
+    }
+
+    /// Dosyanın adı da doğrulanır: yedekteki dosyalar yer değiştirilemez.
+    static func seal(_ d: Data, name: String, key: SymmetricKey) throws -> Data {
+        // Boş veri sıkıştırılamaz.
+        let packed = d.isEmpty ? Data() : try (d as NSData).compressed(using: .zlib) as Data
+        guard let c = try AES.GCM.seal(packed, using: key, authenticating: Data(name.utf8)).combined else { throw Failure.broken }
+        return c
+    }
+
+    static func unseal(_ c: Data, name: String, key: SymmetricKey) throws -> Data {
+        let packed = try AES.GCM.open(AES.GCM.SealedBox(combined: c), using: key, authenticating: Data(name.utf8))
+        return packed.isEmpty ? Data() : try (packed as NSData).decompressed(using: .zlib) as Data
+    }
+
+    // MARK: Anahtar zinciri
+
+    private static let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "yedek", kSecAttrAccount: "anahtar"]
+
+    static var key: SymmetricKey? {
+        var q = query
+        q[kSecReturnData] = true
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return SymmetricKey(data: d)
+    }
+
+    static func save(_ k: SymmetricKey) throws {
+        forget()
+        var q = query
+        q[kSecValueData] = k.withUnsafeBytes { Data($0) }
+        // Arka planda da yedeklenebilsin; başka cihaza taşınmaz.
+        q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw Failure.broken }
+    }
+
+    static func forget() { SecItemDelete(query as CFDictionary) }
+}

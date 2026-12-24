@@ -7,7 +7,9 @@ struct SettingsView: View {
     @State private var districts = Alerts.districtsEnabled
     @State private var picking = false
     @State private var place: NamedPlace?
+    @State private var backup: BackupSheet.Purpose?
     private var transfer: Transfer { .shared }
+    private var vault: Backup { .shared }
 
     var body: some View {
         NavigationStack {
@@ -19,7 +21,20 @@ struct SettingsView: View {
                 } header: { Text("Masaüstüne aktarma") } footer: {
                     Text(transfer.folderName == nil
                         ? "iCloud Drive'da bir klasör seçin. Biten her günün GPX'i gece oraya yazılır; masaüstü GPXer'da Ayarlar → İzlenen klasörler'e aynı klasörü ekleyin."
-                        : "\(transfer.sent.count) gün aktarıldı. Süren gün, bitince yazılır.")
+                        : "\(transfer.sent.count) gün aktarıldı. Süren gün, bitince yazılır. " + sync)
+                }
+                Section {
+                    if vault.isOn {
+                        LabeledContent("Klasör", value: vault.folderName ?? "")
+                        LabeledContent("Son yedek", value: vault.last?.formatted(date: .abbreviated, time: .shortened) ?? "–")
+                        Button("Şimdi yedekle") { vault.now() }.disabled(vault.busy)
+                        Button("Yedeklemeyi kapat", role: .destructive) { vault.turnOff() }
+                    } else { Button("Şifreli yedeği aç…") { backup = .enable } }
+                    Button("Yedekten geri yükle…") { backup = .restore }
+                    if let s = vault.status { HStack { ProgressView(); Text(s) } }
+                    if let e = vault.error { Text(e).font(.footnote).foregroundStyle(.orange) }
+                } header: { Text("Yedek") } footer: {
+                    Text("Bütün günler, notlar, yerler ve düzeltmeler yalnızca sizin bildiğiniz parolayla şifrelenip seçtiğiniz klasöre yazılır. Yeni telefonda aynı klasör ve parolayla geri gelir.")
                 }
                 Section {
                     Toggle("Kayıt durursa uyar", isOn: $alerts)
@@ -47,11 +62,70 @@ struct SettingsView: View {
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { transfer.choose(u) } }
             .sheet(item: $place) { PlaceSheet(place: $0) }
+            .sheet(item: $backup) { BackupSheet(purpose: $0) }
         }
+    }
+
+    private var sync: String {
+        if let e = PhoneSync.shared.error { return "Eşitlenemedi: \(e)" }
+        return PhoneSync.shared.desktopReplaces
+            ? "Yerler, notlar ve ulaşım türleri bilgisayarla iki yönlü eşitleniyor."
+            : "Bilgisayardaki GPXer 0.9.48 ve sonrası bu klasörü izleyince yerler, notlar ve ulaşım türleri de iki yönlü eşitlenir."
     }
 
     private var version: String {
         let i = Bundle.main.infoDictionary
         return "\(i?["CFBundleShortVersionString"] ?? "") (\(i?["CFBundleVersion"] ?? ""))"
+    }
+}
+
+/// Yedek klasörü ve parolası.
+struct BackupSheet: View {
+    enum Purpose: String, Identifiable { case enable, restore; var id: String { rawValue } }
+
+    let purpose: Purpose
+    @State private var folder: URL?
+    @State private var password = ""
+    @State private var again = ""
+    @State private var picking = false
+    @State private var done = false
+    @Environment(\.dismiss) private var dismiss
+    private var vault: Backup { .shared }
+
+    private var ready: Bool { folder != nil && password.count >= 8 && (purpose == .restore || password == again) && !vault.busy }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Button { picking = true } label: { LabeledContent("Klasör", value: folder?.lastPathComponent ?? "Seç…") }.tint(.primary)
+                } footer: { Text(purpose == .enable ? "iCloud Drive'da bir klasör önerilir." : "İçinde GPXer-yedek bulunan klasörü seçin.") }
+                Section {
+                    SecureField("Parola (en az 8 karakter)", text: $password).textContentType(purpose == .enable ? .newPassword : .password)
+                    if purpose == .enable { SecureField("Parola, yeniden", text: $again).textContentType(.newPassword) }
+                } footer: {
+                    if purpose == .enable { Text("Parola hiçbir yere gönderilmez. Unutursanız yedek açılamaz; bir yere not edin.") }
+                    else { Text("Bu telefondaki kayıtlar silinmez, eksikler eklenir.") }
+                }
+                if let s = vault.status { HStack { ProgressView(); Text(s) } }
+                if let e = vault.error { Text(e).foregroundStyle(.orange) }
+                if done { Label("Geri yüklendi", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            }
+            .navigationTitle(purpose == .enable ? "Şifreli yedek" : "Geri yükle")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(done ? "Kapat" : "Vazgeç") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(purpose == .enable ? "Yedekle" : "Geri yükle") { run() }.disabled(!ready) }
+            }
+            .interactiveDismissDisabled(vault.busy)
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { folder = u } }
+        }
+    }
+
+    private func run() {
+        guard let u = folder else { return }
+        Task {
+            if purpose == .enable { if await vault.enable(folder: u, password: password) { dismiss() } } else { done = await vault.restore(folder: u, password: password) }
+        }
     }
 }

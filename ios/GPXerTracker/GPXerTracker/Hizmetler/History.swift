@@ -1,0 +1,73 @@
+import Foundation
+import Observation
+import TrackerCore
+
+/// Bütün günlerin özeti: haftalık/aylık döküm, yerler ve arama bundan okur.
+/// Özetler önbellektedir; yalnızca değişen gün yeniden hesaplanır.
+@MainActor @Observable
+final class History {
+    static let shared = History()
+
+    /// Yeniden eskiye.
+    private(set) var days: [DaySummary] = []
+    private(set) var loading = true
+    @ObservationIgnored private var cache: [String: Entry]?
+    @ObservationIgnored private var busy = false
+    @ObservationIgnored private var again = false
+
+    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary }
+    private nonisolated static let file = URL.cachesDirectory.appending(path: "ozetler.json")
+
+    private init() {}
+
+    func refresh() {
+        guard !busy else { again = true; return }
+        busy = true
+        Task {
+            // İlçe sınırları açılışta arka planda okunur.
+            for _ in 0..<100 where AppData.shared.districts == nil { try? await Task.sleep(for: .milliseconds(200)) }
+            repeat {
+                again = false
+                await compute()
+            } while again
+            busy = false
+            loading = false
+        }
+    }
+
+    private func compute() async {
+        let data = AppData.shared, old = cache
+        let fixes = data.fixes, edits = data.edits, learned = data.learned, airports = data.airports, districts = data.districts
+        let r = await Task.detached { () -> (cache: [String: Entry], found: [ModeFix]) in
+            let old = old ?? ((try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:])
+            // Öğrenilen yollar değişince bütün günlere yeniden bakılır.
+            let routes = learned.map { "\($0.from)\($0.mode.rawValue)" }.joined()
+            var out: [String: Entry] = [:], found: [ModeFix] = [], changed = false
+            for name in LogStore.localDays() {
+                guard let d = LogStore.date(name) else { continue }
+                let (from, to) = LogStore.dayRange(d)
+                let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
+                let key = "2|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(districts != nil)"
+                if let o = old[name], o.key == key { out[name] = o; continue }
+                changed = true
+                autoreleasepool {
+                    let track = LogStore.track(localDay: d, edits: myEdits)
+                    let more = DayFlow.learn(track, fixes: myFixes, learned: learned)
+                    // Süren günün yolculuğu bitmemiş olabilir: kaydedilmez.
+                    if to < Date().timeIntervalSince1970 { found += more }
+                    let items = DayFlow.items(track, fixes: more + myFixes, airports: airports)
+                    out[name] = Entry(key: key, day: DaySummary(day: name, items: items, track: track, districts: districts))
+                }
+            }
+            if changed || out.count != old.count, let d = try? JSONEncoder().encode(out) { try? d.write(to: Self.file, options: .atomic) }
+            return (out, found)
+        }.value
+        cache = r.cache
+        let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
+        if list != days { days = list }
+        data.learn(r.found)
+    }
+
+    /// Ziyaretler yer adlarına bağlıdır; ad değişince yeniden toplanır.
+    var places: [PlaceVisits] { PlaceVisits.collect(days, places: AppData.shared.places) }
+}

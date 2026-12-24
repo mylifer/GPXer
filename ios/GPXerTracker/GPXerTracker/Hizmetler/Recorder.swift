@@ -8,6 +8,8 @@ import UIKit
 /// günlüğe yazar, motora verir ve motorun istediği gücü donanıma uygular.
 @MainActor @Observable
 final class Recorder: NSObject {
+    static let shared = Recorder()
+
     private(set) var recording = UserDefaults.standard.bool(forKey: "recording")
     private(set) var mode = GpsMode.sleep
     private(set) var resting = true
@@ -17,6 +19,8 @@ final class Recorder: NSObject {
     private(set) var rawToday: [Fix] = []
     private(set) var warnings: [String] = []
     private(set) var battery: Double?
+    /// İzlenen rota (yoksa nil).
+    private(set) var guide: Guide?
     private(set) var heart: (t: Double, bpm: Double)?
 
     @ObservationIgnored private var engine = Engine()
@@ -103,6 +107,7 @@ final class Recorder: NSObject {
         guard recording else { return }
         send(.note(t: now, text: "kayıt durduruldu", launch: false))
         store.flush()
+        guide = nil
         recording = false
         UserDefaults.standard.set(false, forKey: "recording")
         timer?.invalidate()
@@ -214,13 +219,16 @@ final class Recorder: NSObject {
         } else {
             apply()
         }
+        guideTick()
         refresh()
     }
 
     /// Motorun istediği gücü uygular.
     private func apply() {
         guard recording else { return }
-        let want = engine.mode(at: now)
+        let engineWants = engine.mode(at: now)
+        // Rota izlenirken konum hep bilinmelidir: GPS uyumaz.
+        let want = guide != nil && engineWants == .sleep ? .foot : engineWants
         if want != appliedMode {
             appliedMode = want
             setAltimeter(want != .sleep)
@@ -290,8 +298,63 @@ final class Recorder: NSObject {
         lastRefresh = now
         lastFix = engine.lastFix
         let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
-        today = GPX.clip(engine.snapshot(), from: from, to: .infinity)
+        today = AppData.shared.edits(from: from, to: .infinity).apply(GPX.clip(engine.snapshot(), from: from, to: .infinity))
         rawToday.removeAll { $0.t < from }
+    }
+}
+
+// MARK: Rota izleme
+
+struct Guide: Identifiable {
+    let id = UUID()
+    let name: String
+    var follower: RouteFollower
+    let started: Double
+    var state: RouteFollower.State?
+}
+
+extension Recorder {
+    /// Eski bir izi izlemeye başlar; kayıt kapalıysa açılır. Rotanın sonuna
+    /// daha yakınsak ters yönde izlenir.
+    func startGuide(name: String, line: [(lat: Double, lon: Double)]) {
+        var l = line
+        if let h = here, let a = l.first, let b = l.last, meters(h.lat, h.lon, b.lat, b.lon) + 100 < meters(h.lat, h.lon, a.lat, a.lon) { l.reverse() }
+        guard let f = RouteFollower(line: l) else { return }
+        if !recording { start() }
+        Alerts.ask()
+        guide = Guide(name: name, follower: f, started: now)
+        if let x = engine.lastFix, now - x.t < 60 { follow(x) }
+        apply()
+    }
+
+    func stopGuide() {
+        guide = nil
+        apply()
+    }
+
+    private func follow(_ f: Fix) {
+        guard var g = guide, f.acc > 0, f.acc <= 60 else { return }
+        let before = g.state
+        let s = g.follower.update(t: f.t, lat: f.lat, lon: f.lon, acc: f.acc)
+        g.state = s
+        guide = g
+        if s.arrived {
+            Alerts.route("Rotanın sonuna geldiniz", g.name)
+            stopGuide()
+        } else if s.isOff, before?.isOff != true {
+            Alerts.route("Rotadan çıktınız", "Yola uzaklık \(Fmt.distance(s.off)).")
+        } else if !s.isOff, before?.isOff == true {
+            Alerts.route("Rotaya döndünüz", "Kalan \(Fmt.distance(s.remaining)).")
+        }
+    }
+
+    /// Unutulan izleme pili bitirmesin: yarım saat durulursa ya da 12 saat geçerse biter.
+    private func guideTick() {
+        guard let g = guide else { return }
+        let idle = engine.isResting && now - max(g.started, engine.restSince ?? now) > 1800
+        guard idle || now - g.started > 43_200 else { return }
+        Alerts.route("Rota izleme bitti", "Uzun süre durduğunuz için GPS dinlenmeye alındı.")
+        stopGuide()
     }
 }
 
@@ -330,7 +393,13 @@ extension Recorder {
         lastHousekeeping = now
         store.flush()
         Transfer.shared.sendFinishedDays()
+        PhoneSync.shared.run()
+        History.shared.refresh()
+        Backup.shared.auto()
     }
+
+    /// Bekleyen olayları diske yazar.
+    func flush() { store.flush() }
 
     /// Not için en iyi bilinen yer.
     var here: (lat: Double, lon: Double)? {
@@ -359,6 +428,7 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
             )
             send(.fix(f))
             if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
+            follow(f)
             if !engine.isResting, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
         }
         if now - lastTick >= 60 { tick() } else { refresh() }

@@ -17,6 +17,7 @@ struct TrackerApp: App {
 }
 
 struct RootView: View {
+    @Environment(Recorder.self) private var recorder
     /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
     @State private var tab = UserDefaults.standard.integer(forKey: "sekme")
 
@@ -27,13 +28,15 @@ struct RootView: View {
             ArchiveView().tabItem { Label("Arşiv", systemImage: "map") }.tag(2)
             SettingsView().tabItem { Label("Ayarlar", systemImage: "gearshape") }.tag(3)
         }
+        // Rota izleme başlayınca kayıt ekranına dönülür.
+        .onChange(of: recorder.guide?.id) { _, g in if g != nil { tab = 0 } }
     }
 }
 
 /// Sistem uygulamayı konum için arka planda açtığında pencere oluşmayabilir;
 /// kayıt bu yüzden pencereye değil uygulamanın açılışına bağlıdır.
 final class AppDelegate: NSObject, UIApplicationDelegate {
-    let recorder = Recorder()
+    let recorder = Recorder.shared
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Lock.shared.start()
@@ -46,6 +49,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
             Transfer.shared.choose(d)
             Archive.shared.choose(d)
+            let y = d.appending(path: "yedek", directoryHint: .isDirectory)
+            try? FileManager.default.createDirectory(at: y, withIntermediateDirectories: true)
+            Task { await Backup.shared.enable(folder: y, password: "deneme-parola") }
+        }
+        if UserDefaults.standard.bool(forKey: "geriyukle") {
+            Task { _ = await Backup.shared.restore(folder: LogStore.documents.appending(path: "deneme/yedek"), password: "deneme-parola") }
         }
         #endif
         return true

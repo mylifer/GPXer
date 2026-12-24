@@ -48,14 +48,28 @@ final class Transfer {
         send(Array(days))
     }
 
-    /// Sonradan eklenen not için gün yeniden yazılır.
+    /// Sonradan değişen gün yeniden yazılır.
     func resend(_ day: String) { send([day]) }
+
+    /// Aktarılmış günün izi değişti. Masaüstü değişen günü eskisinin yerine
+    /// koyabiliyorsa kendiliğinden yeniden yazılır; yoksa ikinci kopya olurdu.
+    func changed(_ day: String) {
+        guard PhoneSync.shared.desktopReplaces, sent.contains(day) else { return }
+        sent.remove(day)
+        save()
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            sendFinishedDays()
+        }
+    }
 
     private func send(_ days: [String]) {
         load()
         guard store.loaded, Self.folder.isSet, !busy, !days.isEmpty else { return }
         busy = true
-        let notes = AppData.shared.notes, airports = AppData.shared.airports, fixes = AppData.shared.fixes
+        let notes = AppData.shared.notes, airports = AppData.shared.airports, fixes = AppData.shared.fixes, edits = AppData.shared.edits
+        // Yeni masaüstü notları kendi eşitlemesinden alır; dosyada da olursa iki kez görünür.
+        let withNotes = !PhoneSync.shared.desktopReplaces
         Task {
             defer { busy = false }
             let r = await Task.detached { () -> (done: [String], error: String?) in
@@ -65,12 +79,12 @@ final class Transfer {
                         for name in days {
                             guard let day = LogStore.date(name) else { continue }
                             let (from, to) = LogStore.dayRange(day)
-                            let track = LogStore.track(localDay: day)
+                            let track = LogStore.track(localDay: day, edits: edits)
                             let mine = notes.filter { $0.t >= from && $0.t < to }
                             if !track.isEmpty || !mine.isEmpty {
                                 let flights = DayFlow.items(track, fixes: fixes, airports: airports).filter { !$0.airports.isEmpty }
                                     .map { "✈ " + $0.airports.map { "\($0.city) (\($0.iata))" }.joined(separator: " → ") }
-                                let xml = GPX.write(track, name: "GPXer \(name)", notes: mine, desc: flights.isEmpty ? nil : flights.joined(separator: ", "))
+                                let xml = GPX.write(track, name: "GPXer \(name)", notes: withNotes ? mine : [], desc: flights.isEmpty ? nil : flights.joined(separator: ", "))
                                 try Coordinated.write(Data(xml.utf8), to: folder.appending(path: "GPXer-\(name).gpx"))
                                 for a in mine.compactMap(\.audio) {
                                     guard let sound = try? Data(contentsOf: AppData.audioFolder.appending(path: a)) else { continue }

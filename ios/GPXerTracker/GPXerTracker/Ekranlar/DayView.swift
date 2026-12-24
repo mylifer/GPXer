@@ -5,7 +5,10 @@ import TrackerCore
 /// Bir gün: harita ve okunur akış.
 struct DayView: View {
     let day: String
-    @State private var track: [Segment]?
+    @Environment(Recorder.self) private var recorder
+    /// Düzeltilmemiş iz; düzeltmeler gösterirken uygulanır.
+    @State private var raw: [Segment]?
+    @State private var moving: DayItem?
     @State private var camera = MapCameraPosition.automatic
     @State private var naming: NamedPlace?
     @State private var note: UserNote?
@@ -19,17 +22,19 @@ struct DayView: View {
 
     private var range: (from: Double, to: Double) { LogStore.date(day).map(LogStore.dayRange) ?? (0, 0) }
     private var data: AppData { .shared }
-    private var items: [DayItem] { DayFlow.items(track ?? [], fixes: data.fixes, airports: data.airports) }
+    private var edits: [TrackEdit] { data.edits(from: range.from, to: range.to) }
+    private var track: [Segment]? { raw.map { edits.apply($0) } }
+    private func flow(_ t: [Segment]) -> [DayItem] { DayFlow.items(t, fixes: data.fixes, learned: data.learned, airports: data.airports) }
     private var notes: [UserNote] { data.notes(from: range.from, to: range.to) }
 
     var body: some View {
-        let items = items
+        let track = track, items = flow(track ?? [])
         VStack(spacing: 0) {
             // Harita etiketleri sonradan yenilenmiyor: ilçeler yüklenince bir kez yeniden kurulur.
-            map(items).id(data.districts != nil).frame(height: 300)
+            map(items, track ?? []).id(data.districts != nil).frame(height: 300)
             List {
                 if !photoState.isEmpty { Text(photoState).font(.footnote).foregroundStyle(.secondary) }
-                ForEach(items) { row($0) }
+                ForEach(items) { row($0, items, track ?? []) }
                 if !notes.isEmpty {
                     Section("Notlar") {
                         ForEach(notes) { n in
@@ -42,12 +47,24 @@ struct DayView: View {
                         }
                     }
                 }
+                if !edits.isEmpty {
+                    Section {
+                        ForEach(edits.reversed()) { e in
+                            HStack {
+                                Text(e.isRemoval ? "Silinen parça" : "Düzeltilen duruş")
+                                Text("\(Fmt.clock(max(e.from, range.from))) – \(Fmt.clock(min(e.to, range.to)))").foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Geri al") { data.remove(e) }.buttonStyle(.borderless)
+                            }
+                        }
+                    } header: { Text("Düzeltmeler") } footer: { Text("Ham günlük değişmez; her düzeltme sonradan geri alınabilir.") }
+                }
                 Section {
-                    if Transfer.shared.folderName != nil, Transfer.shared.sent.contains(day) {
+                    if Transfer.shared.folderName != nil, Transfer.shared.sent.contains(day), !PhoneSync.shared.desktopReplaces {
                         Button("Masaüstüne yeniden gönder", systemImage: "arrow.up.doc") { Transfer.shared.resend(day) }
                     }
                 } footer: {
-                    if Transfer.shared.sent.contains(day) { Text("Bu gün aktarıldı. Sonradan not eklediyseniz yeniden gönderin; masaüstünde eski kopya da kalır, birini silin.") }
+                    if Transfer.shared.sent.contains(day), !PhoneSync.shared.desktopReplaces { Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; masaüstünde eski kopya da kalır, birini silin.") }
                 }
             }
             .listStyle(.plain)
@@ -63,9 +80,10 @@ struct DayView: View {
         }
         .task {
             guard let d = LogStore.date(day) else { return }
-            track = await Task.detached { LogStore.track(localDay: d) }.value
+            raw = await Task.detached { LogStore.track(localDay: d) }.value
         }
         .sheet(item: $naming) { PlaceSheet(place: $0) }
+        .sheet(item: $moving) { i in MoveStaySheet(item: i) { data.add($0) } }
         .sheet(item: $note) { NoteSheet(note: $0) }
         .sheet(item: $photo) { PhotoSheet(photo: $0) }
         .sheet(item: $share) { ShareSheet(items: $0.urls) }
@@ -74,11 +92,11 @@ struct DayView: View {
 
     // MARK: Harita
 
-    private func map(_ items: [DayItem]) -> some View {
+    private func map(_ items: [DayItem], _ track: [Segment]) -> some View {
         Map(position: $camera) {
             ForEach(items) { i in
                 if case .trip(let m) = i.kind {
-                    ForEach(Array(lines(i).enumerated()), id: \.offset) { _, l in
+                    ForEach(Array(lines(i, track).enumerated()), id: \.offset) { _, l in
                         MapPolyline(coordinates: l).stroke(m.color, style: m == .flight ? .init(lineWidth: 3, dash: [8, 6]) : .init(lineWidth: 4))
                     }
                 } else if case .gap = i.kind {
@@ -111,29 +129,53 @@ struct DayView: View {
     }
 
     /// Uçuş boşluğunda aradaki nokta yoktur: uçlar birleştirilir.
-    private func lines(_ i: DayItem) -> [[CLLocationCoordinate2D]] {
-        let l = (track ?? []).lines(from: i.from, to: i.to)
+    private func lines(_ i: DayItem, _ track: [Segment]) -> [[CLLocationCoordinate2D]] {
+        let l = track.lines(from: i.from, to: i.to)
         return l.isEmpty ? [ends(i)] : l
     }
 
     // MARK: Satırlar
 
-    @ViewBuilder private func row(_ i: DayItem) -> some View {
+    private func edit(_ from: Double, _ to: Double, _ at: (lat: Double, lon: Double)? = nil) {
+        withAnimation { data.add(TrackEdit(from: from, to: to, lat: at?.lat, lon: at?.lon, made: Date().timeIntervalSince1970)) }
+    }
+
+    /// Komşu duruş (arada tek yolculuk ya da boşluk varken).
+    private func neighbor(_ i: DayItem, _ step: Int, _ items: [DayItem]) -> DayItem? {
+        guard let k = items.firstIndex(where: { $0.id == i.id }), items.indices.contains(k + 2 * step), items[k + 2 * step].kind == .stay else { return nil }
+        return items[k + 2 * step]
+    }
+
+    /// İki duruş, uzun olanın yerinde tek duruş olur.
+    private func join(_ a: DayItem, _ b: DayItem) { edit(min(a.from, b.from), max(a.to, b.to), a.duration >= b.duration ? a.start : b.start) }
+
+    @ViewBuilder private func row(_ i: DayItem, _ items: [DayItem], _ track: [Segment]) -> some View {
         switch i.kind {
         case .stay:
-            Button {
-                naming = data.place(at: i.start.lat, i.start.lon) ?? NamedPlace(name: "", lat: i.start.lat, lon: i.start.lon)
+            Menu {
+                Button(data.place(at: i.start.lat, i.start.lon) == nil ? "Ad ver" : "Yeri düzenle", systemImage: "pencil") {
+                    naming = data.place(at: i.start.lat, i.start.lon) ?? NamedPlace(name: "", lat: i.start.lat, lon: i.start.lon)
+                }
+                Button("Haritada göster", systemImage: "scope") { focus(i, track) }
+                Button("Yerini düzelt", systemImage: "mappin.and.ellipse") { moving = i }
+                if let p = neighbor(i, -1, items) { Button("Önceki duruşla birleştir", systemImage: "arrow.up.to.line") { join(p, i) } }
+                if let n = neighbor(i, 1, items) { Button("Sonraki duruşla birleştir", systemImage: "arrow.down.to.line") { join(i, n) } }
+                Button("Duruşu sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
             } label: {
                 line("mappin.circle.fill", .blue, data.name(at: i.start.lat, i.start.lon), times(i), Fmt.duration(i.duration))
             }
             .tint(.primary)
         case .trip(let m):
             Menu {
-                Picker("Ulaşım", selection: .init(get: { m }, set: { data.setMode($0, from: i.from, to: i.to) })) {
+                Picker("Ulaşım", selection: .init(get: { m }, set: { data.setMode($0, from: i.from, to: i.to, track: track) })) {
                     ForEach(TravelMode.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
-                Button("Kendiliğinden bul", systemImage: "wand.and.stars") { data.setMode(nil, from: i.from, to: i.to) }
-                Button("Haritada göster", systemImage: "scope") { focus(i) }
+                Button("Kendiliğinden bul", systemImage: "wand.and.stars") { data.setMode(nil, from: i.from, to: i.to, track: track) }
+                Button("Haritada göster", systemImage: "scope") { focus(i, track) }
+                Button("Bu rotayı izle", systemImage: "arrow.triangle.turn.up.right.diamond") {
+                    recorder.startGuide(name: m.title + " · " + times(i), line: lines(i, track).joined().map { ($0.latitude, $0.longitude) })
+                }
+                Button("Yolculuğu sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
             } label: {
                 line(m.icon, m.color, i.airports.isEmpty ? m.title : i.airports.map(\.iata).joined(separator: " → "), times(i) + " · " + Fmt.duration(i.duration), Fmt.distance(i.distance))
             }
@@ -158,8 +200,8 @@ struct DayView: View {
         .contentShape(.rect)
     }
 
-    private func focus(_ i: DayItem) {
-        let r = lines(i).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
+    private func focus(_ i: DayItem, _ track: [Segment]) {
+        let r = lines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
         withAnimation { camera = .rect(r.insetBy(dx: -r.width * 0.2 - 200, dy: -r.height * 0.2 - 200)) }
     }
 
@@ -229,6 +271,35 @@ private struct PhotoSheet: View {
         .padding()
         .task { image = await DayPhotos.image(photo.asset, side: 1600) }
         .presentationDetents([.large])
+    }
+}
+
+/// Duruşun yerini haritada kaydırarak düzeltme.
+private struct MoveStaySheet: View {
+    let item: DayItem
+    let save: (TrackEdit) -> Void
+    @State private var center: CLLocationCoordinate2D?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Map(initialPosition: .camera(.init(centerCoordinate: .init(latitude: item.start.lat, longitude: item.start.lon), distance: 800))) {
+                MapCircle(center: .init(latitude: item.start.lat, longitude: item.start.lon), radius: 6).foregroundStyle(.gray.opacity(0.6))
+            }
+            .onMapCameraChange(frequency: .continuous) { center = $0.region.center }
+            .overlay { Image(systemName: "mappin").font(.largeTitle).foregroundStyle(.red).offset(y: -16).allowsHitTesting(false) }
+            .navigationTitle("Haritayı kaydırın")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Kaydet") {
+                        if let c = center { save(TrackEdit(from: item.from, to: item.to, lat: c.latitude, lon: c.longitude, made: Date().timeIntervalSince1970)) }
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 

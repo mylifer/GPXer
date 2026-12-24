@@ -1,7 +1,7 @@
 import Foundation
 
 /// Bölge sınırları; masaüstünün `tr-ilceler.geojson` ("İlçe, İl") ya da
-/// `ulkeler.geojson` (ülke kodu) dosyasını okur.
+/// `tr-iller.geojson` (il), `ulkeler.geojson` (ülke kodu) dosyasını okur.
 public struct Districts: Sendable {
     public struct District: Sendable {
         /// "İlçe, İl" (masaüstündeki bölge anahtarı) ya da ülke kodu.
@@ -28,7 +28,7 @@ public struct Districts: Sendable {
             var b = (w: Double.infinity, s: Double.infinity, e: -Double.infinity, n: -Double.infinity)
             let polys = f.geometry.coordinates.map { $0.map { $0.map { ($0[0], $0[1]) } } }
             for p in polys { for (x, y) in p.first ?? [] { b = (min(b.w, x), min(b.s, y), max(b.e, x), max(b.n, y)) } }
-            return District(key: f.properties.cc ?? "\(f.properties.name ?? ""), \(f.properties.il ?? "")", box: b, polys: polys)
+            return District(key: f.properties.cc ?? [f.properties.name, f.properties.il].compactMap { $0 }.joined(separator: ", "), box: b, polys: polys)
         }
     }
 

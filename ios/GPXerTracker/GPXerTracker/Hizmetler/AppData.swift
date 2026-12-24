@@ -29,6 +29,15 @@ struct JSONStore<T: Codable> {
     }
 }
 
+/// Birkaç günün bir araya getirildiği gezi.
+struct Journey: Codable, Equatable, Identifiable {
+    var id = UUID().uuidString.lowercased()
+    var name: String
+    /// Yerel günler (ikisi de dahil).
+    var from: String
+    var to: String
+}
+
 /// Kullanıcının verdiği bilgiler: yer adları, notlar, tür düzeltmeleri, gezilen ilçeler.
 @MainActor @Observable
 final class AppData {
@@ -37,6 +46,8 @@ final class AppData {
     private(set) var places: [NamedPlace] = []
     private(set) var notes: [UserNote] = []
     private(set) var fixes: [ModeFix] = []
+    private(set) var edits: [TrackEdit] = []
+    private(set) var journeys: [Journey] = []
     private(set) var visited: Set<String> = []
     private(set) var districts: Districts?
     let airports: Airports?
@@ -44,6 +55,8 @@ final class AppData {
     @ObservationIgnored private var placeStore = JSONStore<[NamedPlace]>("yerler")
     @ObservationIgnored private var noteStore = JSONStore<[UserNote]>("notlar")
     @ObservationIgnored private var fixStore = JSONStore<[ModeFix]>("turler")
+    @ObservationIgnored private var editStore = JSONStore<[TrackEdit]>("duzeltmeler")
+    @ObservationIgnored private var journeyStore = JSONStore<[Journey]>("geziler")
     @ObservationIgnored private var visitedStore = JSONStore<[String]>("ilceler")
     @ObservationIgnored private var watcher = DistrictWatcher(visited: [])
     @ObservationIgnored private var seeded = false
@@ -64,6 +77,8 @@ final class AppData {
         if !placeStore.loaded { places = placeStore.load() ?? [] }
         if !noteStore.loaded { notes = noteStore.load() ?? [] }
         if !fixStore.loaded { fixes = fixStore.load() ?? [] }
+        if !editStore.loaded { edits = editStore.load() ?? [] }
+        if !journeyStore.loaded { journeys = journeyStore.load() ?? [] }
         if !visitedStore.loaded {
             let v = visitedStore.load()
             seeded = v != nil
@@ -72,16 +87,70 @@ final class AppData {
         }
     }
 
+    /// Bütün dosyalar okundu mu; okunmadan eşitlenirse her şey silinmiş sanılır.
+    var ready: Bool { placeStore.loaded && noteStore.loaded && fixStore.loaded && editStore.loaded && journeyStore.loaded }
+
+    /// Eşitleme ya da yedekten dönüş: listelerin tamamı değişir.
+    func replace(places p: [NamedPlace]? = nil, notes n: [UserNote]? = nil, fixes f: [ModeFix]? = nil) {
+        if let p, p != places { places = p; placeStore.save(p) }
+        if let n, n != notes { notes = n; noteStore.save(n) }
+        if let f, f != fixes { fixes = f; fixStore.save(f) }
+    }
+
+    /// Yedekten dönüş: eksikler eklenir, yereldekiler kalır.
+    func restore(_ name: String, _ d: Data) {
+        let j = JSONDecoder()
+        switch name {
+        case "yerler": if let v = try? j.decode([NamedPlace].self, from: d) { places = BackupMerge.list(places, v); placeStore.save(places) }
+        case "notlar": if let v = try? j.decode([UserNote].self, from: d) { notes = BackupMerge.list(notes, v); noteStore.save(notes) }
+        case "duzeltmeler": if let v = try? j.decode([TrackEdit].self, from: d) { edits = BackupMerge.list(edits, v); editStore.save(edits) }
+        case "geziler": if let v = try? j.decode([Journey].self, from: d) { journeys = BackupMerge.list(journeys, v); journeyStore.save(journeys) }
+        case "ilceler": if let v = try? j.decode([String].self, from: d) { seeded = true; addVisited(v) }
+        case "turler":
+            guard let v = try? j.decode([ModeFix].self, from: d) else { return }
+            fixes = v.filter { x in !fixes.contains { $0.from < x.to && $0.to > x.from } } + fixes
+            fixStore.save(fixes)
+        default: break
+        }
+    }
+
+    // MARK: İz düzeltmeleri
+
+    func add(_ e: TrackEdit) { edits.append(e); editStore.save(edits); editChanged(e) }
+    func remove(_ e: TrackEdit) { edits.removeAll { $0.id == e.id }; editStore.save(edits); editChanged(e) }
+
+    func edits(from: Double, to: Double) -> [TrackEdit] { edits.filter { $0.to > from && $0.from < to }.sorted { $0.made < $1.made } }
+
+    private func editChanged(_ e: TrackEdit) {
+        var t = e.from
+        while t < e.to + 86_400 {
+            let day = LogStore.dayName(Date(timeIntervalSince1970: min(t, e.to)))
+            Transfer.shared.changed(day)
+            t += 86_400
+        }
+    }
+
+    // MARK: Geziler
+
+    func save(_ j: Journey) {
+        if let i = journeys.firstIndex(where: { $0.id == j.id }) { journeys[i] = j } else { journeys.append(j) }
+        journeyStore.save(journeys)
+    }
+
+    func delete(_ j: Journey) { journeys.removeAll { $0.id == j.id }; journeyStore.save(journeys) }
+
     // MARK: Yerler
 
     func save(_ p: NamedPlace) {
         if let i = places.firstIndex(where: { $0.id == p.id }) { places[i] = p } else { places.append(p) }
         placeStore.save(places)
+        PhoneSync.shared.soon()
     }
 
     func delete(_ p: NamedPlace) {
         places.removeAll { $0.id == p.id }
         placeStore.save(places)
+        PhoneSync.shared.soon()
     }
 
     func place(at lat: Double, _ lon: Double) -> NamedPlace? {
@@ -98,11 +167,13 @@ final class AppData {
     func save(_ n: UserNote) {
         if let i = notes.firstIndex(where: { $0.id == n.id }) { notes[i] = n } else { notes.append(n) }
         noteStore.save(notes)
+        PhoneSync.shared.soon()
     }
 
     func delete(_ n: UserNote) {
         notes.removeAll { $0.id == n.id }
         noteStore.save(notes)
+        PhoneSync.shared.soon()
         if let a = n.audio { try? FileManager.default.removeItem(at: Self.audioFolder.appending(path: a)) }
     }
 
@@ -112,9 +183,31 @@ final class AppData {
 
     // MARK: Ulaşım türü
 
-    func setMode(_ m: TravelMode?, from: Double, to: Double) {
-        fixes.removeAll { min($0.to, to) - max($0.from, from) > 0.5 * min($0.to - $0.from, to - from) }
-        if let m { fixes.append(ModeFix(from: from, to: to, mode: m)) }
+    /// Kullanıcının düzelttiği yollar; aynı yoldan sonraki yolculuklar bu türü alır.
+    var learned: [ModeFix] { fixes.filter { $0.route != nil && $0.learned != true } }
+
+    func setMode(_ m: TravelMode?, from: Double, to: Double, track: [Segment]) {
+        // Öğrenilenler yeni düzeltmeye göre baştan bulunur (bkz. History).
+        fixes.removeAll { $0.learned == true || min($0.to, to) - max($0.from, from) > 0.5 * min($0.to - $0.from, to - from) }
+        if let m { fixes.append(ModeFix(from: from, to: to, mode: m, route: LearnedRoute(track, from: from, to: to))) }
+        fixStore.save(fixes)
+        PhoneSync.shared.soon()
+        History.shared.refresh()
+    }
+
+    /// Öğrenilen yollardan bulunan türler (geçmiş günler dahil).
+    func learn(_ found: [ModeFix]) {
+        let new = found.filter { f in !fixes.contains { min($0.to, f.to) - max($0.from, f.from) > 0.5 * (f.to - f.from) } }
+        guard !new.isEmpty else { return }
+        fixes.insert(contentsOf: new, at: 0)
+        fixStore.save(fixes)
+        PhoneSync.shared.soon()
+    }
+
+    /// Masaüstünde düzeltilen yolculuğun yolu sonradan bulunur.
+    func setRoute(_ r: LearnedRoute, for f: ModeFix) {
+        guard let i = fixes.firstIndex(where: { $0.from == f.from && $0.to == f.to && $0.route == nil }) else { return }
+        fixes[i].route = r
         fixStore.save(fixes)
     }
 

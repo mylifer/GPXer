@@ -23,6 +23,9 @@ struct LiveView: View {
     private var map: some View {
         Map(position: $camera) {
             UserAnnotation()
+            if let g = recorder.guide {
+                MapPolyline(coordinates: g.follower.line.map { .init(latitude: $0.lat, longitude: $0.lon) }).stroke(.orange.opacity(0.7), lineWidth: 8)
+            }
             if showRaw {
                 ForEach(Array(recorder.rawToday.suffix(1500).enumerated()), id: \.offset) { _, f in
                     MapCircle(center: .init(latitude: f.lat, longitude: f.lon), radius: 2).foregroundStyle(.red.opacity(0.5))
@@ -52,6 +55,7 @@ struct LiveView: View {
             ForEach(recorder.warnings, id: \.self) { w in
                 Label(w, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
             }
+            if let g = recorder.guide { guideRow(g) }
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(recorder.statusText).font(.headline)
@@ -77,6 +81,26 @@ struct LiveView: View {
             .tint(recorder.recording ? .red : .blue)
         }
         .padding()
+    }
+
+    private func guideRow(_ g: Guide) -> some View {
+        let off = g.state?.isOff == true
+        return HStack {
+            Image(systemName: off ? "exclamationmark.triangle.fill" : "arrow.triangle.turn.up.right.diamond.fill").foregroundStyle(off ? .red : .orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(g.name).font(.subheadline.bold()).lineLimit(1)
+                Text(guideText(g)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Bitir") { recorder.stopGuide() }.buttonStyle(.bordered)
+        }
+        .padding(10)
+        .background(.orange.opacity(0.12), in: .rect(cornerRadius: 12))
+    }
+
+    private func guideText(_ g: Guide) -> String {
+        guard let s = g.state else { return "Konum bekleniyor · \(Fmt.distance(g.follower.total))" }
+        return s.isOff ? "Rotanın dışındasınız · \(Fmt.distance(s.off)) uzakta" : "Kalan \(Fmt.distance(s.remaining)) · GPS izleme bitene kadar açık"
     }
 
     private var gps: String {

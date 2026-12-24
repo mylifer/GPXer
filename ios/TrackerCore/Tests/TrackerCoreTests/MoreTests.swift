@@ -37,6 +37,12 @@ final class MoreTests: XCTestCase {
         let one = [TrackEdit(from: i[2].from, to: i[4].to, lat: i[2].start.lat, lon: i[2].start.lon, made: 1)].apply(day)
         XCTAssertEqual(modes(DayFlow.items(one)), ["stay", "vehicle", "stay"])
         XCTAssertEqual(DayFlow.items(one).last!.to, 20_000)
+        // Silinen duruş boşluk, durağa dönen sahte gezinti duruş olur.
+        XCTAssertEqual(modes(DayFlow.items([TrackEdit(from: i[2].from, to: i[2].to, made: 1)].apply(day))), ["stay", "vehicle", "gap-removed", "foot", "stay"])
+        var trip = day[0].points.filter { $0.t <= 4200 }
+        trip += trip.dropFirst(2).dropLast().reversed().enumerated().map { k, p in var q = p; q.t = 4210 + Double(k) * 10; return q }
+        trip += [pt(4900, 41, 29, .arrive), pt(9000, 41, 29, .depart)]
+        XCTAssertEqual(modes(DayFlow.items([TrackEdit(from: 3600, to: 4900, made: 1)].apply([Segment(gap: nil, points: trip)]))), ["stay"])
         // Baştan, sondan ve bütünüyle silme.
         XCTAssertEqual(modes(DayFlow.items([TrackEdit(from: i[0].from, to: i[0].to, made: 1)].apply(day))), ["vehicle", "stay", "foot", "stay"])
         XCTAssertTrue([TrackEdit(from: -1, to: 1e9, made: 1)].apply(day).isEmpty)
@@ -56,6 +62,8 @@ final class MoreTests: XCTestCase {
             [Segment(gap: nil, points: day[0].points.map { var p = f($0); p.t += dt; return p })]
         }
         XCTAssertEqual(modes(DayFlow.items(shifted(86_400), learned: [fix])), ["stay", "train", "stay", "foot", "stay"])
+        XCTAssertEqual(DayFlow.learn(shifted(86_400), fixes: [], learned: [fix]), [ModeFix(from: i[1].from + 86_400, to: i[1].to + 86_400, mode: .train, learned: true)])
+        XCTAssertEqual(DayFlow.learn(day, fixes: [fix], learned: [fix]), [])
         // Dönüş yolculuğu da aynı türdür.
         let back = [Segment(gap: nil, points: day[0].points.map { var p = $0; p.lat = 82.06 - p.lat; return p })]
         XCTAssertEqual(DayFlow.items(back, learned: [fix])[1].kind, .trip(.train))
@@ -155,6 +163,13 @@ final class MoreTests: XCTestCase {
         let data = try JSONEncoder().encode(doc)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(#""v":null"#))
         XCTAssertEqual(try JSONDecoder().decode(SharedDoc.self, from: data), doc)
+        // Masaüstünün yazdığı biçim (aynı metin Rust testinde de okunur).
+        let desk2 = #"{"version":1,"places":{"ev":{"v":{"id":"ev","name":"Ev","lat":41,"lon":29,"radiusM":150,"private":true},"t":100},"eski":{"v":null,"t":90}},"notes":{"5000-4100000-2900000":{"v":{"day":"2026-01-02","time":5000,"lat":41,"lon":29,"text":"","audio":"a.m4a"},"t":100}},"modes":{"1000-2000":{"v":{"from":1000,"to":2000,"mode":"train"},"t":100}},"replaces":true}"#
+        let read = try JSONDecoder().decode(SharedDoc.self, from: Data(desk2.utf8))
+        XCTAssertEqual(read.replaces, true)
+        XCTAssertEqual(SharedDoc.live(read.places)["ev"]!.radiusM, 150)
+        XCTAssertEqual(SharedDoc.live(read.modes)["1000-2000"], SharedMode(from: 1000, to: 2000, mode: .train))
+        XCTAssertEqual(SharedDoc.live(read.notes).first!.value.key, SharedDoc.live(read.notes).first!.key)
         // İkiz yerler.
         var ikiz = ev; ikiz.id = "zz"; ikiz.private = true; ikiz.name = "EV"
         let one = SharedDoc.dropTwins(["ev": ev, "zz": ikiz, "is": work])
@@ -175,5 +190,8 @@ final class MoreTests: XCTestCase {
         XCTAssertEqual(c.name(lat: 39.9, lon: 32.8), "TR")
         XCTAssertEqual(c.name(lat: 48.85, lon: 2.35), "FR")
         XCTAssertNil(c.name(lat: 35, lon: -40))
+        let il = try Districts(geojson: Data(contentsOf: DayTests.repo.appending(path: "src/assets/geo/tr-iller.geojson")))
+        XCTAssertEqual(il.all.count, 81)
+        XCTAssertEqual(il.name(lat: 39.92, lon: 32.85), "Ankara")
     }
 }

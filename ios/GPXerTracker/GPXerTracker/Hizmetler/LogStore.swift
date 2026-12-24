@@ -98,6 +98,19 @@ struct LogStore {
     /// Motor değişince artırılır: önbellekteki günler yeniden üretilir.
     private static let engineVersion = 2
 
+    /// Günün izi, kullanıcının düzeltmeleriyle (ham günlük değişmez).
+    static func track(localDay: Date, edits: [TrackEdit]) -> [Segment] {
+        let (from, to) = dayRange(localDay)
+        return edits.filter { $0.to > from && $0.from < to }.apply(track(localDay: localDay))
+    }
+
+    /// Günün ham dosyaları değişti mi anlamaya yarayan damga.
+    static func stamp(localDay: Date) -> String {
+        let (from, to) = dayRange(localDay)
+        let sizes = [from - 86_400, from, to - 1].map { t in ((try? FileManager.default.attributesOfItem(atPath: file(day: utcDay(t)).path)[.size]) as? Int) ?? 0 }
+        return "\(engineVersion)|\(TimeZone.current.identifier)|\(sizes)"
+    }
+
     /// Yerel günün izi; önceki gün de oynatılır ki gece süren duruş bilinsin.
     /// Bitmiş günler önbellekte tutulur. Ana iş parçacığında çağrılmamalı.
     static func track(localDay: Date) -> [Segment] {

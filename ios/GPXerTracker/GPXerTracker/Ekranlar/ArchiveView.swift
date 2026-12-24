@@ -5,6 +5,8 @@ import TrackerCore
 struct ArchiveView: View {
     @State private var picking = false
     @State private var query = ""
+    /// Benzetici denemesi: `-ac bolge` haritayı açar.
+    @State private var regions = UserDefaults.standard.string(forKey: "ac") == "bolge"
     private var archive: Archive { .shared }
 
     private var shown: [ArchiveRecord] {
@@ -26,43 +28,31 @@ struct ArchiveView: View {
     var body: some View {
         NavigationStack {
             List {
+                if query.isEmpty { Section { NavigationLink { RegionsView() } label: { Label("Gezilen ülke, il ve ilçeler", systemImage: "map.fill") } } }
+                if archive.folderName == nil {
+                    Section {
+                        Button("Arşiv klasörü seç", systemImage: "folder.badge.plus") { picking = true }
+                    } footer: { Text("Bilgisayardaki eski izlerinizin bulunduğu iCloud Drive klasörünü seçin. İzler bir kez okunur, sonra internetsiz açılır.") }
+                }
                 if archive.folderName != nil {
                     Section {
-                        NavigationLink { ArchiveMap(records: shown).ignoresSafeArea(edges: .bottom).navigationTitle("Bütün izler").navigationBarTitleDisplayMode(.inline) } label: {
+                        NavigationLink { LinesMap(lines: shown.flatMap(\.lines)).ignoresSafeArea(edges: .bottom).navigationTitle("Bütün izler").navigationBarTitleDisplayMode(.inline) } label: {
                             Label("Hepsini haritada göster", systemImage: "map")
                         }
                         .disabled(shown.isEmpty)
-                        NavigationLink { DistrictsView() } label: { Label("Gezilen ilçeler", systemImage: "flag") }
                     } footer: { status }
                     ForEach(years, id: \.title) { y in
                         Section("\(y.title) · \(y.records.count) kayıt · \(Fmt.distance(y.meters))") {
                             ForEach(y.records) { r in
-                                NavigationLink { RecordView(record: r) } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(r.name).lineLimit(1)
-                                            if let s = r.start { Text(Date(timeIntervalSince1970: s).formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary) }
-                                        }
-                                        Spacer()
-                                        Text(Fmt.distance(r.distance)).monospacedDigit().foregroundStyle(.secondary)
-                                    }
-                                }
+                                NavigationLink { RecordView(record: r) } label: { RecordRow(record: r) }
                             }
                         }
                     }
                 }
             }
             .searchable(text: $query, prompt: "Ad ya da ilçe")
-            .overlay {
-                if archive.folderName == nil {
-                    ContentUnavailableView {
-                        Label("Arşiv bağlı değil", systemImage: "folder.badge.plus")
-                    } description: {
-                        Text("Bilgisayardaki eski izlerinizin bulunduğu iCloud Drive klasörünü seçin. İzler bir kez okunur, sonra internetsiz açılır.")
-                    } actions: { Button("Klasör seç") { picking = true }.buttonStyle(.borderedProminent) }
-                }
-            }
             .navigationTitle("Arşiv")
+            .navigationDestination(isPresented: $regions) { RegionsView() }
             .toolbar {
                 if archive.folderName != nil {
                     Menu("Klasör", systemImage: "folder") {
@@ -86,21 +76,45 @@ struct ArchiveView: View {
     }
 }
 
-private struct RecordView: View {
+struct RecordRow: View {
     let record: ArchiveRecord
     var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.name).lineLimit(1)
+                if let s = record.start { Text(Date(timeIntervalSince1970: s).formatted(date: .abbreviated, time: .shortened)).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Text(Fmt.distance(record.distance)).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct RecordView: View {
+    @Environment(Recorder.self) private var recorder
+    let record: ArchiveRecord
+
+    /// Parçalar arasındaki boşluk düz geçilir.
+    private var line: [(lat: Double, lon: Double)] {
+        var out: [(lat: Double, lon: Double)] = []
+        for l in record.lines { for i in stride(from: 0, to: l.count - 1, by: 2) { out.append((l[i], l[i + 1])) } }
+        return out
+    }
+
+    var body: some View {
         VStack(spacing: 0) {
-            ArchiveMap(records: [record])
+            LinesMap(lines: record.lines)
             List {
                 LabeledContent("Mesafe", value: Fmt.distance(record.distance))
                 if let a = record.start, let b = record.end {
                     LabeledContent("Başlangıç", value: Date(timeIntervalSince1970: a).formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Süre", value: Fmt.duration(b - a))
                 }
+                Button("Bu rotayı izle", systemImage: "arrow.triangle.turn.up.right.diamond") { recorder.startGuide(name: record.name, line: line) }
                 if !record.districts.isEmpty { LabeledContent("İlçeler", value: record.districts.joined(separator: "; ")) }
             }
             .listStyle(.plain)
-            .frame(height: 230)
+            .frame(height: 270)
         }
         .navigationTitle(record.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -108,15 +122,16 @@ private struct RecordView: View {
 }
 
 /// Binlerce iz: SwiftUI haritası yerine tek katmanlı MapKit çizimi.
-struct ArchiveMap: UIViewRepresentable {
-    let records: [ArchiveRecord]
+struct LinesMap: UIViewRepresentable {
+    /// Parça → [enlem, boylam, enlem, boylam…].
+    let lines: [[Double]]
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MKMapView {
         let m = MKMapView()
         m.delegate = context.coordinator
-        let lines = records.flatMap(\.lines).map { (l: [Double]) -> MKPolyline in
+        let lines = self.lines.map { (l: [Double]) -> MKPolyline in
             var c: [CLLocationCoordinate2D] = []
             for i in stride(from: 0, to: l.count - 1, by: 2) { c.append(CLLocationCoordinate2D(latitude: l[i], longitude: l[i + 1])) }
             return MKPolyline(coordinates: c, count: c.count)
@@ -141,7 +156,7 @@ struct ArchiveMap: UIViewRepresentable {
     }
 }
 
-private struct DistrictsView: View {
+struct DistrictsView: View {
     private var data: AppData { .shared }
 
     private struct Province { let name: String; let seen: [String]; let missing: [String] }

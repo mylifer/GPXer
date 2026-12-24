@@ -64,6 +64,8 @@ enum Alerts {
         post("aktarma", "Günler aktarılamıyor", message, nil)
     }
 
+    static func route(_ title: String, _ body: String) { post("rota", title, body, nil) }
+
     static func newDistrict(_ name: String) {
         guard districtsEnabled else { return }
         post("ilce-\(name)", "Yeni ilçe: \(name)", "Buraya ilk kez geldiniz.", nil)

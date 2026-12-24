@@ -12,6 +12,10 @@ struct DayPhoto: Identifiable {
 
 /// O günün fotoğrafları: konumu olan oraya, olmayan çekim saatine göre ize.
 enum DayPhotos {
+    static var allowed: Bool { [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) }
+    static var canAsk: Bool { PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined }
+    static func ask() async { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
+
     static func load(from: Double, to: Double, track: [Segment]) async -> [DayPhoto]? {
         let s = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard s == .authorized || s == .limited else { return nil }

@@ -46,6 +46,7 @@ extension GapReason {
         case .signal: "Sinyal yoktu"
         case .flight: "Uçuş"
         case .app: "Uygulama kapalıydı"
+        case .removed: "Silindi"
         }
     }
 }

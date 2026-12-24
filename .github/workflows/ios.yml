@@ -29,7 +29,7 @@ jobs:
     name: Uygulama (benzetici)
     # arm64 makineler sık sık bulunamıyor; benzetici için Intel yeterli.
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Derle
@@ -86,12 +86,34 @@ jobs:
           ekran gun -sekme 1 -gun "$GUN"
           # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
           D="$DATA/Documents/deneme"; ls -la "$D"
-          grep -q '<wpt ' "$D/GPXer-$GUN.gpx"
+          # Notlar artık eşitleme dosyasında; bilgisayarın yeri ve türü telefona gelmiş olmalı.
+          python3 - "$DATA/Documents" <<'PY'
+          import json, sys
+          d = sys.argv[1]
+          t = json.load(open(d + "/deneme/GPXer-telefon/telefon.veri"))
+          assert any(n["v"]["text"] == "Kahve güzeldi" for n in t["notes"].values()), t["notes"]
+          assert any(p["name"] == "Kahveci" for p in json.load(open(d + "/veri/yerler.json")))
+          assert any(m["mode"] == "train" for m in json.load(open(d + "/veri/turler.json")))
+          PY
+          ls "$D/yedek/GPXer-yedek"
+          ! grep -rl 'Kahve' "$D/yedek"
+          # Yeni telefon: günlükler ve notlar silinir, yedekten aynen döner.
+          xcrun simctl terminate "$UDID" $ID || true
+          cp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
+          xcrun simctl launch "$UDID" $ID -geriyukle YES
+          sleep 30
+          cmp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
           grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
           grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
           test ! -e "$D/GPXer-$(date +%F).gpx"
           ekran arsiv -sekme 2 -deneme YES
           ekran ayarlar -sekme 3
+          ekran ozet -sekme 1 -ac ozet
+          ekran yerler -sekme 1 -ac yerler
+          ekran gezi -sekme 1 -ac gezi
+          ekran bolge -sekme 2 -ac bolge
           ekran kilit -sekme 1 -kilit YES
           # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
           for f in out/*.png; do

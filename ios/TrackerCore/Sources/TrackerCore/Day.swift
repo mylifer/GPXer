@@ -71,6 +71,16 @@ public enum DayFlow {
         return raw
     }
 
+    /// Öğrenilen yollara uyan, elle düzeltilmemiş yolculukların türleri.
+    public static func learn(_ segments: [Segment], fixes: [ModeFix], learned: [ModeFix]) -> [ModeFix] {
+        guard !learned.isEmpty else { return [] }
+        return items(segments, fixes: fixes).compactMap { x in
+            guard case .trip(let m) = x.kind, m != .flight, !fixes.contains(where: { min($0.to, x.to) - max($0.from, x.from) > 0.5 * x.duration }),
+                  let own = LearnedRoute(segments, from: x.from, to: x.to), let f = learned.last(where: { $0.route?.matches(own) == true }), f.mode != m else { return nil }
+            return ModeFix(from: x.from, to: x.to, mode: f.mode, learned: true)
+        }
+    }
+
     private static func legs(_ segments: [Segment]) -> [DayItem] {
         var out: [DayItem] = []
         var prev: TrackPoint?
@@ -85,6 +95,7 @@ public enum DayFlow {
                 let kind: DayItem.Kind
                 if i == 0 {
                     if s.gap == .flight || (dt > 0 && d > 20_000 && d / dt > flightSpeed * 0.7) { kind = .trip(.flight) }
+                    else if s.gap == .removed { kind = d < 300 && a.role != .move ? .stay : .gap(.removed) }
                     else if d < 300 { kind = .stay }
                     else { kind = .gap(s.gap ?? .signal) }
                 } else if a.role == .arrive && p.role == .depart { kind = .stay }
