@@ -4,10 +4,16 @@ import TrackerCore
 
 struct ArchiveView: View {
     @State private var picking = false
+    @State private var pickingMain = false
     @State private var query = ""
     /// Benzetici denemesi: `-ac bolge` haritayı açar.
     @State private var regions = UserDefaults.standard.string(forKey: "ac") == "bolge"
     private var archive: Archive { .shared }
+    private var transfer: Transfer { .shared }
+
+    private static let hint = "Bilgisayardaki GPXer'da Ayarlar → GPXer klasörü'nde aynı klasörü seçip “Diğer bilgisayarlarla eşitle”yi açınca oradaki kayıtlar buraya gelir."
+
+    private func pick(main: Bool) { pickingMain = main; picking = true }
 
     private var shown: [ArchiveRecord] {
         query.isEmpty ? archive.records : archive.records.filter { r in r.name.localizedStandardContains(query) || r.districts.contains { $0.localizedStandardContains(query) } }
@@ -31,8 +37,13 @@ struct ArchiveView: View {
                 if query.isEmpty { Section { NavigationLink { RegionsView() } label: { Label("Gezilen ülke, il ve ilçeler", systemImage: "map.fill") } } }
                 if archive.folderName == nil {
                     Section {
-                        Button("Arşiv klasörü seç", systemImage: "folder.badge.plus") { picking = true }
-                    } footer: { Text("Bilgisayardaki eski izlerinizin bulunduğu iCloud Drive klasörünü seçin. İzler bir kez okunur, sonra internetsiz açılır.") }
+                        if transfer.folderName == nil {
+                            Button("GPXer klasörü seç", systemImage: "folder.badge.plus") { pick(main: true) }
+                        } else {
+                            Button("GPXer klasöründeki izleri göster", systemImage: "folder") { archive.useMain() }
+                        }
+                        Button("Arşiv için başka klasör seç", systemImage: "folder.badge.gearshape") { pick(main: false) }
+                    } footer: { Text("Bilgisayardaki izleriniz burada açılır. " + Self.hint + " İzler bir kez okunur, sonra internet gerekmez.") }
                 }
                 if archive.folderName != nil {
                     Section {
@@ -57,11 +68,15 @@ struct ArchiveView: View {
                 if archive.folderName != nil {
                     Menu("Klasör", systemImage: "folder") {
                         Button("Yenile", systemImage: "arrow.clockwise") { archive.refresh() }
-                        Button("Başka klasör seç", systemImage: "folder") { picking = true }
+                        if !archive.usesMain, transfer.folderName != nil { Button("GPXer klasörünü kullan", systemImage: "folder") { archive.useMain() } }
+                        Button("Arşiv için başka klasör seç", systemImage: "folder.badge.gearshape") { pick(main: false) }
                     }
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { archive.choose(u) } }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) {
+                if case .success(let u) = $0 { if pickingMain { transfer.choose(u) } else { archive.choose(u) } }
+            }
+            .task { archive.refreshIfOld() }
         }
     }
 
@@ -71,6 +86,7 @@ struct ArchiveView: View {
         } else if let e = archive.error {
             Text(e).foregroundStyle(.orange)
         } else {
+            if archive.records.isEmpty, archive.usesMain { Text("GPXer klasöründe bilgisayardan gelen kayıt yok. " + Self.hint) }
             Text("\(archive.records.count) kayıt · \(archive.folderName ?? "")" + (archive.skipped > 0 ? " · \(archive.skipped) dosya okunamadı" : ""))
         }
     }

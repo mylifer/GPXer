@@ -161,4 +161,27 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(Simplify.line(line + line.reversed(), tolerance: 5).count, 3)
         XCTAssertEqual(Simplify.line([], tolerance: 5).count, 0)
     }
+
+    /// Ortak klasör: telefonun kendi günü ve bilgisayarların kopyaları arşivde ikilenmez.
+    func testSharedFolderShowsEachRecordOnce() {
+        func rec(_ id: String, _ start: Double?, _ meters: Double = 1000, name: String = "a") -> ArchiveRecord {
+            ArchiveRecord(id: id, name: name, start: start, end: start.map { $0 + 60 }, distance: meters, lines: [], districts: [])
+        }
+        XCTAssertEqual(ArchiveRecord.phoneDay("GPXer-esitleme/kayitlar/GPXer-2026-01-02.gpx"), "2026-01-02")
+        XCTAssertEqual(ArchiveRecord.phoneDay("GPXer-2026-01-02 (2).gpx"), "2026-01-02")
+        for other in ["GPXer-arsiv.gpx", "GPXer-2026-01-023.gpx", "GPXer-2026.gpx", "GPXer-", "WayLog-2026-01-02.gpx", "GPXer-2026-01-02/gezi.gpx"] { XCTAssertNil(ArchiveRecord.phoneDay(other), other) }
+
+        let all = [
+            rec("GPXer-esitleme/kayitlar/GPXer-2026-01-02.gpx", 100), rec("GPXer-2026-01-02.gpx", 100, 1100),
+            rec("GPXer-esitleme/kayitlar/GPXer-2026-01-03.gpx", 200), rec("GPXer-2026-01-03.gpx", 200, 900),
+            rec("GPXer-esitleme/kayitlar/eski.gpx", 5), rec("Garmin/2020/x/eski-kopya.gpx", 5), rec("eski2.gpx", 5, 2000),
+            rec("b/tarihsiz.gpx", nil, name: "x"), rec("tarihsiz.gpx", nil, name: "x"), rec("baska.gpx", nil, name: "y"),
+        ]
+        for list in [all, all.reversed()] {
+            // İlk gün telefonda var; ikincisi yok (yeni telefon), klasördeki en yeni hali görünür.
+            XCTAssertEqual(ArchiveRecord.unique(list, own: ["2026-01-02"]).map(\.id).sorted(),
+                           ["GPXer-2026-01-03.gpx", "GPXer-esitleme/kayitlar/eski.gpx", "baska.gpx", "eski2.gpx", "tarihsiz.gpx"])
+        }
+        XCTAssertEqual(ArchiveRecord.unique(all, own: []).filter { $0.start == 100 }.map(\.distance), [1100])
+    }
 }

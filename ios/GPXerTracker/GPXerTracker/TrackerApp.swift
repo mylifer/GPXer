@@ -42,13 +42,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Lock.shared.start()
         recorder.appLaunched(byLocation: options?[.location] != nil)
         #if targetEnvironment(simulator)
-        // Klasör seçme penceresi benzetici denemesinde kullanılamıyor: aktarma
-        // ve arşiv aynı deneme klasörüne bağlanır.
+        // Klasör seçme penceresi benzetici denemesinde kullanılamıyor: GPXer
+        // klasörü kodla seçilir, arşiv de onunla açılır.
         if UserDefaults.standard.bool(forKey: "deneme") {
             let d = LogStore.documents.appending(path: "deneme", directoryHint: .isDirectory)
             try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
             Transfer.shared.choose(d)
-            Archive.shared.choose(d)
             let y = d.appending(path: "yedek", directoryHint: .isDirectory)
             try? FileManager.default.createDirectory(at: y, withIntermediateDirectories: true)
             Task { await Backup.shared.enable(folder: y, password: "deneme-parola") }

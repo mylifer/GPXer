@@ -62,4 +62,10 @@ json.dump({"version": 1, "replaces": True, "notes": {},
            "places": {"b": {"t": 5, "v": dict(id="b", name="Kahveci", lat=mark[1], lon=mark[2], radiusM=100, private=False)}},
            "modes": {"%d-%d" % tur: {"t": 5, "v": {"from": tur[0], "to": tur[1], "mode": "train"}}}},
           open(docs + "/deneme/GPXer-telefon/masaustu-1.veri", "w"))
+# Bilgisayarların eşitleme alanı: eski bir kayıt ve telefonun aynı gününün kopyası.
+kayitlar = docs + "/deneme/GPXer-esitleme/kayitlar"
+os.makedirs(kayitlar, exist_ok=True)
+nokta = "".join(f'<trkpt lat="{41.0082 + i * 1e-3:.5f}" lon="28.97840"><time>2020-05-01T08:{i:02d}:00Z</time></trkpt>' for i in range(30))
+for ad in ("eski-gezi", day.strftime("GPXer-%Y-%m-%d")):
+    with open(f"{kayitlar}/{ad}.gpx", "w") as f: f.write(f'<gpx version="1.1"><trk><name>{ad}</name><trkseg>{nokta}</trkseg></trk></gpx>')
 print(day.strftime("%Y-%m-%d"))

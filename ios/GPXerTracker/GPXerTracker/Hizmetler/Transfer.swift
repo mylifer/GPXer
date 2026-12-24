@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import TrackerCore
 
-/// Biten günleri seçilen klasöre yazar; masaüstü GPXer o klasörü izler.
+/// GPXer klasörü: bilgisayarda da seçilen tek ortak klasör. Biten günler buraya
+/// yazılır; eşitleme (`PhoneSync`) ve arşiv (`Archive`) de bunu kullanır.
 /// Süren gün yazılmaz: masaüstü büyüyen dosyayı her seferinde yeni kayıt sayar.
 @MainActor @Observable
 final class Transfer {
@@ -36,8 +37,10 @@ final class Transfer {
 
     func choose(_ u: URL) {
         do {
+            let old = Self.folder.url, first = !Self.folder.isSet
             try Self.folder.set(u)
             folderName = u.lastPathComponent
+            Archive.shared.mainChanged(from: old, to: u, first: first)
             // Yeni klasör boştur: bütün günler yeniden yazılır.
             generation += 1
             log = SentDays()
@@ -49,8 +52,10 @@ final class Transfer {
 
     func turnOff() {
         generation += 1
+        let old = Self.folder.url
         Self.folder.clear()
         folderName = nil
+        Archive.shared.mainChanged(from: old, to: nil, first: false)
         error = nil
     }
 

@@ -5,7 +5,8 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 
 | Özellik | Nasıl |
 | --- | --- |
-| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
+| GPXer klasörü | iCloud Drive'da tek bir klasör seçilir; bilgisayarda da (Ayarlar → GPXer klasörü) aynısı. Aktarma, iki yönlü eşitleme ve arşiv bunu kullanır; şifreli yedek ayrıdır. |
+| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra GPXer klasörüne yazılır. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
 | İki yönlü eşitleme | Yer adları, notlar ve ulaşım türleri aynı klasördeki `GPXer-telefon/` üzerinden masaüstüyle (0.9.48 ve sonrası) eşitlenir. Her cihaz yalnızca kendi dosyasını yazar; her öğede en son değişiklik geçerlidir. |
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
@@ -22,7 +23,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
-| Arşiv | Seçilen klasördeki GPX'ler bir kez okunur, 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Arşiv | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “Diğer bilgisayarlarla eşitle” açıksa bütün kütüphane gelir. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
 | Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
 | Gizlilik | Face ID kilidi; gizli yerlerin çevresi (en az 300 m) paylaşılan dosyadan çıkarılabilir. |
 | Widget | Bugünkü mesafe ve kaydın durumu; ana ekran ve kilit ekranı. |

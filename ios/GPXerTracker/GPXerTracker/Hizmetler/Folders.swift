@@ -21,6 +21,11 @@ struct PickedFolder {
         UserDefaults.standard.set(try u.bookmarkData(), forKey: key)
     }
 
+    static func same(_ a: URL?, _ b: URL?) -> Bool {
+        guard let a, let b else { return false }
+        return a.resolvingSymlinksInPath().standardizedFileURL.path == b.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
     func clear() { UserDefaults.standard.removeObject(forKey: key) }
 
     /// Klasöre erişim açıkken çalıştırır.

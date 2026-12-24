@@ -2,12 +2,21 @@ import Foundation
 import Observation
 import TrackerCore
 
-/// Bilgisayardaki arşivin telefondaki kopyası: seçilen klasördeki GPX'ler bir
-/// kez okunur, sadeleştirilmiş çizgileri saklanır; sonra internet gerekmez.
+/// Bilgisayardaki arşivin telefondaki kopyası: klasördeki GPX'ler bir kez
+/// okunur, sadeleştirilmiş çizgileri saklanır; sonra internet gerekmez.
+/// Kaynak GPXer klasörüdür; istenirse ayrı bir klasör de seçilebilir.
 @MainActor @Observable
 final class Archive {
     static let shared = Archive()
-    nonisolated static let folder = PickedFolder(key: "arsivKlasoru")
+    /// Yalnızca arşiv için seçilmiş ayrı klasör.
+    private nonisolated static let own = PickedFolder(key: "arsivKlasoru")
+    private nonisolated static let mainKey = "arsivAnaKlasor"
+
+    private static var main: Bool {
+        get { UserDefaults.standard.bool(forKey: mainKey) }
+        set { UserDefaults.standard.set(newValue, forKey: mainKey) }
+    }
+    private static var folder: PickedFolder? { own.isSet ? own : main && Transfer.folder.isSet ? Transfer.folder : nil }
 
     struct Index: Codable, Sendable {
         var records: [String: ArchiveRecord] = [:]
@@ -19,46 +28,128 @@ final class Archive {
     private(set) var progress: (done: Int, total: Int)?
     private(set) var error: String?
     private(set) var skipped = 0
-    private(set) var folderName = folder.url?.lastPathComponent
+    private(set) var folderName: String?
+    /// Kaynak GPXer klasörü mü.
+    private(set) var usesMain = false
     @ObservationIgnored private var index = Index()
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var last: Date?
+    /// Kaynak değişince artar: eski klasörün süren taraması sayılmaz.
+    @ObservationIgnored private var generation = 0
 
     private nonisolated static let file = URL.applicationSupportDirectory.appending(path: "arsiv.json")
 
     private init() {
-        Task {
-            index = await Task.detached { (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Index.self, from: $0) } ?? Index() }.value
-            publish()
+        // Eski sürümde iki ayar için aynı klasör seçilmişse artık tek ayardır.
+        if Self.own.isSet, PickedFolder.same(Self.own.url, Transfer.folder.url) {
+            Self.own.clear()
+            Self.main = true
+        }
+        name()
+        loading = Task {
+            let saved = await Task.detached { (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Index.self, from: $0) } ?? Index() }.value
+            if generation == 0 { index = saved; await publish() }
         }
     }
 
-    private func publish() { records = index.records.values.sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) } }
+    private func name() {
+        folderName = Self.folder?.url?.lastPathComponent
+        usesMain = !Self.own.isSet && Self.folder != nil
+    }
 
+    private func publish() async {
+        let all = Array(index.records.values), started = generation
+        let list = await Task.detached {
+            ArchiveRecord.unique(all, own: Set(LogStore.localDays())).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+        }.value
+        if started == generation { records = list }
+    }
+
+    /// Yalnızca arşiv için ayrı klasör.
     func choose(_ u: URL) {
-        do { try Self.folder.set(u); folderName = u.lastPathComponent; refresh() } catch { self.error = error.localizedDescription }
+        if PickedFolder.same(u, Transfer.folder.url) { return useMain() }
+        let old = Self.folder?.url
+        do { try Self.own.set(u); changed(from: old, to: u) } catch { self.error = error.localizedDescription }
+    }
+
+    /// Arşiv GPXer klasöründen okunur.
+    func useMain() {
+        let old = Self.folder?.url
+        Self.own.clear()
+        Self.main = true
+        changed(from: old, to: Transfer.folder.url)
+    }
+
+    /// Telefondaki kopya silinir; klasördeki dosyalara dokunulmaz.
+    func turnOff() {
+        let old = Self.folder?.url
+        Self.own.clear()
+        Self.main = false
+        changed(from: old, to: nil)
+    }
+
+    /// GPXer klasörü seçildi, değişti ya da bırakıldı. İlk seçimde arşiv de açılır.
+    func mainChanged(from old: URL?, to new: URL?, first: Bool) {
+        if Self.own.isSet {
+            guard PickedFolder.same(Self.own.url, new) else { return }
+            Self.own.clear()
+            Self.main = true
+            return name()
+        }
+        if first { Self.main = true }
+        if Self.main { changed(from: old, to: new) }
+    }
+
+    private func changed(from old: URL?, to new: URL?) {
+        name()
+        if !PickedFolder.same(old, new) {
+            generation += 1
+            index = Index()
+            records = []
+            skipped = 0
+            error = nil
+            try? FileManager.default.removeItem(at: Self.file)
+        }
+        refresh()
+    }
+
+    /// Ekran açılınca: en çok saatte bir bakılır.
+    func refreshIfOld() {
+        if last.map({ Date().timeIntervalSince($0) > 3600 }) ?? true { refresh() }
     }
 
     func refresh() {
-        guard progress == nil, Self.folder.isSet else { return }
+        guard progress == nil, let folder = Self.folder else { return }
         progress = (0, 0)
         error = nil
+        let started = generation
         Task {
+            await loading?.value
             // İlçe sınırları açılışta arka planda okunur; onlarsız ilçeler boş kalırdı.
             for _ in 0..<100 where AppData.shared.districts == nil { try? await Task.sleep(for: .milliseconds(200)) }
             let old = index, districts = AppData.shared.districts
-            let r = await Task.detached { await Self.scan(old, districts) { d, t in await MainActor.run { self.progress = (d, t) } } }.value
+            let r = await Task.detached { await Self.scan(folder, old, districts) { d, t in await MainActor.run { self.progress = (d, t) } } }.value
             progress = nil
+            guard started == generation else { return refresh() }
             switch r {
             case .success(let (new, bad)):
                 index = new
                 skipped = bad
-                publish()
+                last = Date()
+                do { try Self.save(new) } catch { self.error = error.localizedDescription }
+                await publish()
                 AppData.shared.addVisited(new.records.values.flatMap(\.districts))
             case .failure(let e): error = e.localizedDescription
             }
         }
     }
 
-    private nonisolated static func scan(_ old: Index, _ districts: Districts?, _ report: @escaping @Sendable (Int, Int) async -> Void) async -> Result<(Index, Int), Error> {
+    private static func save(_ i: Index) throws {
+        try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(i).write(to: file, options: .atomic)
+    }
+
+    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, _ report: @escaping @Sendable (Int, Int) async -> Void) async -> Result<(Index, Int), Error> {
         guard let root = folder.url else { return .failure(FolderError.missing) }
         let ok = root.startAccessingSecurityScopedResource()
         defer { if ok { root.stopAccessingSecurityScopedResource() } }
@@ -75,6 +166,9 @@ final class Archive {
         }
         // Klasör bir an için boş görünürse (iCloud) eldeki arşiv silinmez.
         if files.isEmpty { return old.records.isEmpty ? .success((Index(), 0)) : .failure(FolderError.missing) }
+        // Telefonun kendi yazdığı günler okunmaz; günlükleri burada zaten var.
+        let days = Set(LogStore.localDays())
+        files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
         var new = Index(), bad = 0
         for (i, f) in files.enumerated() {
             if i % 10 == 0 { await report(i, files.count) }
@@ -89,10 +183,6 @@ final class Archive {
                 } else if let o = old.records[f.path] { new.records[f.path] = o; bad += 1 } else { bad += 1 }
             }
         }
-        do {
-            try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(new).write(to: file, options: .atomic)
-            return .success((new, bad))
-        } catch { return .failure(error) }
+        return .success((new, bad))
     }
 }

@@ -122,6 +122,12 @@ jobs:
           grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
           test ! -e "$D/GPXer-$(date +%F).gpx"
           ekran arsiv -sekme 2 -deneme YES
+          # Tek klasör: bilgisayarın kaydı arşivde, telefonun kendi günü ikinci kez değil.
+          python3 - "$DATA/Library/Application Support/arsiv.json" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1]))["records"]
+          assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
+          PY
           ekran ayarlar -sekme 3
           ekran ozet -sekme 1 -ac ozet
           ekran yerler -sekme 1 -ac yerler

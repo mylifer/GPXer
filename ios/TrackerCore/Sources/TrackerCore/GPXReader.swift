@@ -15,6 +15,33 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     public var districts: [String]
 }
 
+extension ArchiveRecord {
+    /// Telefonun masaüstüne yazdığı günün adı: `GPXer-2026-01-02.gpx`. Masaüstünün
+    /// kopyasında adın sonuna ek gelebilir.
+    public static func phoneDay(_ path: String) -> String? {
+        let f = (path as NSString).lastPathComponent
+        guard f.hasPrefix("GPXer-") else { return nil }
+        let rest = Array(f.dropFirst(6).utf8), day = rest.prefix(10)
+        guard day.count == 10, day.enumerated().allSatisfy({ $0 == 4 || $0 == 7 ? $1 == 45 : (48...57).contains($1) }),
+              rest.count == 10 || !(48...57).contains(rest[10]) else { return nil }
+        return String(decoding: day, as: UTF8.self)
+    }
+
+    /// Ortak klasörde aynı kayıt birkaç yerde durabilir (telefonun yazdığı gün,
+    /// bilgisayarların eşitleme alanı). `own`: telefonda günlüğü olan günler;
+    /// onlar Günler'de zaten vardır. Üst klasördeki kopya yeğlenir.
+    public static func unique(_ all: [ArchiveRecord], own: Set<String>) -> [ArchiveRecord] {
+        func depth(_ r: ArchiveRecord) -> Int { r.id.utf8.reduce(0) { $1 == 47 ? $0 + 1 : $0 } }
+        var days = Set<String>(), seen = Set<String>()
+        let sorted = all.map { (depth($0), $0) }.sorted { ($0.0, $0.1.id) < ($1.0, $1.1.id) }.map(\.1)
+        return sorted.filter { r in
+            if let d = phoneDay(r.id) { return !own.contains(d) && days.insert(d).inserted }
+            let when = r.start.map { "\(Int($0))|\(Int(r.end ?? $0))" } ?? r.name
+            return seen.insert("\(when)|\(Int(r.distance))").inserted
+        }
+    }
+}
+
 /// GPX okur (başka programlarınki de olabilir).
 public final class GPXReader: NSObject, XMLParserDelegate {
     public struct Point: Equatable, Sendable { public var lat: Double, lon: Double, t: Double? }

@@ -10,17 +10,22 @@ struct SettingsView: View {
     @State private var backup: BackupSheet.Purpose?
     private var transfer: Transfer { .shared }
     private var vault: Backup { .shared }
+    private var archive: Archive { .shared }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Button { picking = true } label: { LabeledContent("Klasör", value: transfer.folderName ?? "Seç…") }.tint(.primary)
-                    if transfer.folderName != nil { Button("Aktarmayı kapat", role: .destructive) { transfer.turnOff() } }
+                    if transfer.folderName != nil {
+                        Toggle("Bilgisayardaki izleri Arşiv'de göster", isOn: .init(get: { archive.usesMain }, set: { $0 ? archive.useMain() : archive.turnOff() }))
+                        if !archive.usesMain, let n = archive.folderName { LabeledContent("Arşivin ayrı klasörü", value: n) }
+                        Button("GPXer klasörünü bırak", role: .destructive) { transfer.turnOff() }
+                    }
                     if let e = transfer.error { Text(e).font(.footnote).foregroundStyle(.orange) }
-                } header: { Text("Masaüstüne aktarma") } footer: {
+                } header: { Text("GPXer klasörü") } footer: {
                     Text(transfer.folderName == nil
-                        ? "iCloud Drive'da bir klasör seçin. Biten her günün GPX'i gece oraya yazılır; masaüstü GPXer'da Ayarlar → İzlenen klasörler'e aynı klasörü ekleyin."
+                        ? "iCloud Drive'da tek bir klasör seçin; bilgisayardaki GPXer'da da Ayarlar → GPXer klasörü'nde aynısını seçin. Biten her gün gece oraya yazılır; yerler, notlar ve ulaşım türleri iki yönlü eşitlenir."
                         : "\(transfer.sent.count) gün aktarıldı. Süren gün, bitince yazılır. " + sync)
                 }
                 Section {
@@ -70,7 +75,7 @@ struct SettingsView: View {
         if let e = PhoneSync.shared.error { return "Eşitlenemedi: \(e)" }
         return PhoneSync.shared.desktopReplaces
             ? "Yerler, notlar ve ulaşım türleri bilgisayarla iki yönlü eşitleniyor."
-            : "Bilgisayardaki GPXer 0.9.48 ve sonrası bu klasörü izleyince yerler, notlar ve ulaşım türleri de iki yönlü eşitlenir."
+            : "Bilgisayardaki GPXer'da Ayarlar → GPXer klasörü'nde aynı klasörü seçip “iPhone ile eşitle”yi açınca yerler, notlar ve ulaşım türleri de iki yönlü eşitlenir."
     }
 
     private var version: String {
