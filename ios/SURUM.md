@@ -1,5 +1,17 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.3.0
+- Yer adları, notlar ve ulaşım türleri bilgisayarla iki yönlü eşitlenir.
+- Bir yolculuğun türünü bir kez düzeltin; aynı yol sonra kendiliğinden tanınır.
+- İz düzeltme: yanlış parçayı silme, duruşları birleştirme, duruşun yerini
+  kaydırma. Hepsi geri alınabilir.
+- Parolayla şifrelenen yedek ve yeni telefona geri yükleme.
+- Haftalık, aylık, yıllık özet; yerlerde geçen süre; arama; geçen yıllarda bugün.
+- Geziler: harita, not ve fotoğraflarla PDF ya da resim.
+- Ülke, il ve ilçe haritası.
+- Rota izleme: yoldan çıkınca uyarır.
+- Siri, Kısayollar ve Eylem düğmesi.
+
 0.2.0
 - Biten günler seçtiğiniz iCloud Drive klasörüne kendiliğinden aktarılır.
 - Kayıt durursa ya da kapalı unutulursa bildirim gelir.

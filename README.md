@@ -38,6 +38,10 @@ ile yazılmıştır.
 - *Fotoğraf klasörü izleme*: eklenen fotoğraf klasörüne yeni fotoğraf düşünce
   (telefondan aktarma, bulut eşitlemesi) kendiliğinden haritaya ve çekildiği
   kayda yerleşir.
+- *iPhone'daki GPXer ile eşitleme*: telefon uygulamasının ([ios/](ios/README.md))
+  klasörü izleniyorsa yer adları, harita notları ve ulaşım türü düzeltmeleri iki
+  yönlü eşitlenir; telefonda düzeltilen gün eskisinin yerine geçer. Ulaşım türü
+  kaydın bölüm listesinden de değiştirilir (raylı, vapur, uçak dahil).
 - *Yıllık albüm (PDF)*: kapakta yıl kartı, her ay için izler, kayıtlar,
   kimlerle gidildiği, günlük notları ve o ay çekilen fotoğraflar.
 - *Konum geçmişi*: Google'ın Records.json'ı ve telefonun Timeline.json'ı

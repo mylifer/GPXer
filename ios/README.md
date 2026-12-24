@@ -5,10 +5,21 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 
 | Özellik | Nasıl |
 | --- | --- |
-| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. |
+| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra seçilen iCloud Drive klasörüne yazılır; masaüstü GPXer o klasörü izler. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar. |
+| İki yönlü eşitleme | Yer adları, notlar ve ulaşım türleri aynı klasördeki `GPXer-telefon/` üzerinden masaüstüyle (0.9.48 ve sonrası) eşitlenir. Her cihaz yalnızca kendi dosyasını yazar; her öğede en son değişiklik geçerlidir. |
+| Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
+| İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
+| Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. |
+| Özet ve yerler | Hafta, ay, yıl dökümü önceki dönemle karşılaştırılır; her yerde geçen süre ve son gidiş. |
+| Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
+| Geçen yıllarda bugün | Kendi günlerinden ve arşivden. |
+| Geziler | Birkaç gün bir gezide toplanır; PDF ya da resim olarak paylaşılır. Gizli yerler her zaman çıkarılır. |
+| Bölge haritası | Gezilen ülke, il ve ilçeler boyanır, yüzdesi yazar. |
+| Rota izleme | Eski bir iz izlenir; dört ölçüm ve 15 sn süren sapmada bildirim gelir. GPS izleme boyunca açık kalır. |
+| Siri ve Kısayollar | Buraya not, bugün ne kadar, kaydı başlat/durdur; Eylem düğmesine de atanabilir. |
 | Kayıt güvencesi | Uygulama 45 dakika ses vermezse, kayıt kapalı unutulursa, izin değişirse ya da disk dolarsa bildirim. "Sustu" bildirimi önceden kurulup ertelenir; uygulama ölse de çalar. |
-| Gün akışı | Duruş → yolculuk → duruş. Duruşa dokununca ad, yolculuğa dokununca ulaşım türü değişir. |
-| Not | Yazı ya da ses. GPX'te `<wpt>`; ses dosyası aynı klasördeki `notlar/` içinde. |
+| Gün akışı | Duruş → yolculuk → duruş. Duruşa dokununca ad verilir ya da düzeltilir, yolculuğa dokununca ulaşım türü değişir. |
+| Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
 | Arşiv | Seçilen klasördeki GPX'ler bir kez okunur, 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
