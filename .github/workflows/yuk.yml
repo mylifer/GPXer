@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         # Eski sürüm ve bu sürüm, aynı koşulda.
-        ref: ["f4f6ba85", ""]
+        ref: ["f4f6ba80b083e091a1e490f119898991ad2e0d8d", ""]
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
