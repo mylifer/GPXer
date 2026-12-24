@@ -54,34 +54,37 @@ fn run_blocking<T: Send + 'static>(
 
 /// Klasörleri özyinelemeli olarak tarar ve içindeki .gpx dosyalarını,
 /// doğrudan verilen dosyalarla birlikte tekilleştirilmiş bir listede döndürür.
+/// Bilgisayarlar arası eşitlemenin alanına girilmez.
 #[tauri::command]
-async fn expand_paths(paths: Vec<String>) -> Result<Vec<String>, String> {
-    run_blocking(move || {
-        let mut out: Vec<String> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        for p in paths {
-            let path = PathBuf::from(&p);
-            if path.is_dir() {
-                let mut found: Vec<String> = walkdir::WalkDir::new(&path)
-                    .follow_links(true)
-                    .into_iter()
-                    .filter_map(Result::ok)
-                    .filter(|e| e.file_type().is_file() && is_track_file(e.path()))
-                    .map(|e| e.path().to_string_lossy().into_owned())
-                    .collect();
-                found.sort();
-                for f in found {
-                    if seen.insert(f.clone()) {
-                        out.push(f);
-                    }
+async fn expand_paths(app: AppHandle, paths: Vec<String>) -> Result<Vec<String>, String> {
+    run_blocking(move || expand(paths, &app.state::<SettingsStore>().sync_areas())).await
+}
+
+fn expand(paths: Vec<String>, areas: &settings::SyncAreas) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for p in paths {
+        let path = PathBuf::from(&p);
+        if path.is_dir() {
+            let mut found: Vec<String> = walkdir::WalkDir::new(&path)
+                .follow_links(true)
+                .into_iter()
+                .filter_entry(|e| !(e.file_type().is_dir() && areas.skips(&path, e.path())))
+                .filter_map(Result::ok)
+                .filter(|e| e.file_type().is_file() && is_track_file(e.path()))
+                .map(|e| e.path().to_string_lossy().into_owned())
+                .collect();
+            found.sort();
+            for f in found {
+                if seen.insert(f.clone()) {
+                    out.push(f);
                 }
-            } else if path.is_file() && seen.insert(p.clone()) {
-                out.push(p);
             }
+        } else if path.is_file() && seen.insert(p.clone()) {
+            out.push(p);
         }
-        out
-    })
-    .await
+    }
+    out
 }
 
 /// Dosyaları paralel olarak okuyup özetler ve kütüphaneye ekler. Değişmemiş

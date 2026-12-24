@@ -207,7 +207,9 @@ export interface PhotoInfo {
 export interface Settings {
   stats: StatsConfig;
   watchedFolders: string[];
-  /** Cihazlar arası eşitleme klasörü (yoksa eşitleme kapalı). */
+  /** Telefonun ve öbür bilgisayarların ortak klasörü (bkz. folders.ts). */
+  mainFolder?: string | null;
+  /** Bilgisayarlar arası eşitleme klasörü (yoksa eşitleme kapalı). */
   syncFolder?: string | null;
   /** Otomatik yedek klasörü (yoksa otomatik yedek kapalı). */
   backupFolder?: string | null;

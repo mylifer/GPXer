@@ -39,7 +39,7 @@ ile yazılmıştır.
   (telefondan aktarma, bulut eşitlemesi) kendiliğinden haritaya ve çekildiği
   kayda yerleşir.
 - *iPhone'daki GPXer ile eşitleme*: telefon uygulamasının ([ios/](ios/README.md))
-  klasörü izleniyorsa yer adları, harita notları ve ulaşım türü düzeltmeleri iki
+  klasörü GPXer klasörü olarak seçiliyse yer adları, harita notları ve ulaşım türü düzeltmeleri iki
   yönlü eşitlenir; telefonda düzeltilen gün eskisinin yerine geçer (gün
   burada da düzenlenmişse dokunulmaz, yenisi ayrı kayıt olur). Ulaşım türü
   kaydın bölüm listesinden de değiştirilir (raylı, vapur, uçak dahil).
@@ -136,8 +136,8 @@ ile yazılmıştır.
   açılışta yüklenir; aynı kayıt (farklı adla kaydedilmiş olsa bile) ikinci kez
   eklenmez.
 - Özetler önbelleğe alınır: değişmemiş dosyalar yeniden okunmaz.
-- İzlenen klasörler: bu klasörlere eklenen yeni GPX/FIT/TCX/KML dosyaları kendiliğinden
-  kütüphaneye girer.
+- Başka izlenen klasörler (Ayarlar → Gelişmiş): Garmin gibi kaynakların klasörlerine
+  eklenen yeni GPX/FIT/TCX/KML dosyaları kendiliğinden kütüphaneye girer.
 - Liste aya, yıla ya da geziye göre gruplanır; grupların toplamları görünür.
   Geziler kendiliğinden bulunur: evden (günlerin çoğunun başladığı yer) 50 km'den
   fazla uzaklaşan, aralarında 48 saatten uzun boşluk olmayan kayıtlar bir gezi
@@ -213,8 +213,12 @@ ile yazılmıştır.
   Bir ilin ya da görünen alanın bütün sokakları *Katmanlar → Sokakları
   çevrimdışı aramaya ekle* ile önceden indirilebilir. Aranan çıkmazsa arama
   panelindeki *Tanılama* her kaynağın ne döndürdüğünü gösterir.
-- Cihazlar arası eşitleme (Ayarlar → Cihazlar arası eşitleme): Drive, iCloud,
-  Dropbox ya da OneDrive klasörü üzerinden kayıtlar, etiket/notlar, yerler,
+- Tek *GPXer klasörü* (Ayarlar → GPXer klasörü): Drive, iCloud, Dropbox ya da
+  OneDrive'daki bir klasör hem *iPhone ile* hem *diğer bilgisayarlarla* eşitleme
+  için kullanılır; ikisi ayrı ayrı açılır. Bilgisayarların kendi alanı
+  (`GPXer-esitleme/`) taranmaz, aynı kayıt iki kez alınmaz. Yedek ayrıdır
+  (Ayarlar → Yedek ve denetim): silme eşitlenir, yedekten dönülür.
+- Bilgisayarlar arasında eşitlenenler: kayıtlar, etiket/notlar, yerler,
   yer imleri ve etiket kuralları; açılışta ve 15 dakikada bir. Bir kayıt yalnızca öbür cihazda
   açıkça silindiyse silinir; aynı adla farklı içerik çakışma olarak bildirilir.
 - On binlerce kayıtlık kütüphanede de akıcı: filtre değişince harita verisi

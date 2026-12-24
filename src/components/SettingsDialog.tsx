@@ -4,6 +4,7 @@ import { reportProblems, verifySummary } from "../hooks/useArchive";
 import { saveUiMode, uiMode, type UiMode } from "../ui/mode";
 import { CustomLayersEditor } from "./CustomLayersEditor";
 import { FUEL_KINDS, type FuelKind, type FuelPrefs } from "../fuel";
+import { chooseMain, planOf, settingsOf } from "../folders";
 import type { Goals, Prefs } from "../prefs";
 import { archiveCheck, archiveInfo, backupNow, verifyLastBackup, exportOpenArchive, clearTileCache, streetsInfo, syncInfo, tileCacheInfo, type ArchiveReport, type NamedPlace, type Settings } from "../api";
 import { fmtBytes, fmtNumber, fmtTimestamp, type TzMode } from "../format";
@@ -61,8 +62,9 @@ export function SettingsDialog({
     setPlaces((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const [movingKmh, setMovingKmh] = useState(r1(settings.stats.movingSpeedMs * 3.6));
   const [eleM, setEleM] = useState(settings.stats.elevationThresholdM);
-  const [folders, setFolders] = useState(settings.watchedFolders);
-  const [syncFolder, setSyncFolder] = useState<string | null>(settings.syncFolder ?? null);
+  const [plan, setPlan] = useState(() => planOf(settings));
+  const folderSettings = settingsOf(plan);
+  const syncUnsaved = folderSettings.syncFolder !== (settings.syncFolder ?? null);
   const [backupFolder, setBackupFolder] = useState<string | null>(settings.backupFolder ?? null);
   const [backupDays, setBackupDays] = useState(settings.backupDays || 7);
   const [backupFolder2, setBackupFolder2] = useState<string | null>(settings.backupFolder2 ?? null);
@@ -116,8 +118,7 @@ export function SettingsDialog({
           perType,
           collapseStays: stays,
         },
-        watchedFolders: folders,
-        syncFolder,
+        ...folderSettings,
         backupFolder,
         backupDays,
         backupFolder2: backupFolder ? backupFolder2 : null,
@@ -301,71 +302,67 @@ export function SettingsDialog({
           <small>Araç türündeki kayıtlarda tahmini yakıt, maliyet ve CO₂ salımı gösterilir (kayıt panelinde ve Özet'te).</small>
         </fieldset>
 
-        <fieldset>
-          <legend>İzlenen klasörler</legend>
+        <fieldset data-testid="main-folder">
+          <legend>GPXer klasörü</legend>
           <small>
-            Bu klasörlere (alt klasörler dahil) eklenen GPX, FIT, TCX ve KML dosyaları kütüphaneye kendiliğinden eklenir ve
-            bildirilir. Telefondaki kayıt uygulaması dosyaları OneDrive, iCloud Drive, Google Drive ya da Dropbox'a
-            kaydediyorsa o klasörü buraya ekleyin: telefonda biten kayıt bilgisayara kendiliğinden gelir.
+            iCloud Drive, Google Drive, Dropbox ya da OneDrive'da tek bir klasör seçin; iPhone'daki GPXer'da ve öbür
+            bilgisayarlarınızda da aynı klasörü seçin. Aynı kayıt birden çok yoldan gelse de kütüphaneye bir kez eklenir.
           </small>
-          <small>
-            iPhone'daki GPXer bu klasöre kaydediyorsa yer adları, notlar ve ulaşım türü düzeltmeleri de iki yönlü eşitlenir.
-          </small>
-          <ul className="folder-list">
-            {folders.map((f) => (
-              <li key={f}>
-                <span title={f}>{f}</span>
-                <button className="icon-btn" onClick={() => setFolders(folders.filter((x) => x !== f))} title="İzlemeyi bırak">
-                  ×
-                </button>
-              </li>
-            ))}
-            {folders.length === 0 && <li className="muted">İzlenen klasör yok.</li>}
-          </ul>
-          <button
-            className="btn small"
-            onClick={async () => {
-              const f = await onPickFolder();
-              if (f && !folders.includes(f)) setFolders([...folders, f]);
-            }}
-          >
-            Klasör ekle…
-          </button>
-        </fieldset>
-
-        <fieldset>
-          <legend>Cihazlar arası eşitleme</legend>
-          <small>
-            Google Drive, iCloud Drive, Dropbox ya da OneDrive'daki bir klasör seçin; kayıtlar, etiket ve notlar, adlandırılmış
-            yerler, yer imleri ve etiket kuralları bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada
-            bir). Her bilgisayarda aynı klasörü seçin. Bir cihazda silinen kayıt öbürlerinde çöp kutusuna taşınır.
-          </small>
-          {syncFolder ? (
+          {plan.main ? (
             <ul className="folder-list">
               <li>
-                <span title={syncFolder}>{syncFolder}</span>
-                <button className="icon-btn" onClick={() => setSyncFolder(null)} title="Eşitlemeyi kapat">
+                <span title={plan.main}>{plan.main}</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => setPlan({ ...plan, main: null, phone: false, computers: false })}
+                  title="GPXer klasörünü bırak"
+                >
                   ×
                 </button>
               </li>
             </ul>
           ) : (
-            <span className="muted small-note">Eşitleme kapalı.</span>
+            <span className="muted small-note">Klasör seçilmedi.</span>
           )}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={plan.phone}
+              disabled={!plan.main}
+              onChange={(e) => setPlan({ ...plan, phone: e.target.checked })}
+            />
+            iPhone ile eşitle
+          </label>
+          <small>
+            Telefonda biten günler kendiliğinden gelir; yer adları, notlar ve ulaşım türü düzeltmeleri iki yönlü eşitlenir.
+          </small>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={plan.computers}
+              disabled={!plan.main}
+              onChange={(e) => setPlan({ ...plan, computers: e.target.checked })}
+            />
+            Diğer bilgisayarlarla eşitle
+          </label>
+          <small>
+            Kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları açılışta ve 15 dakikada bir
+            eşitlenir. Bir bilgisayarda silinen kayıt öbürlerinde çöp kutusuna taşınır; bu yüzden eşitleme yedek yerine geçmez.
+          </small>
           <div className="form-actions" style={{ justifyContent: "flex-start" }}>
             <button
               className="btn small"
               onClick={async () => {
                 const f = await onPickFolder();
-                if (f) setSyncFolder(f);
+                if (f) setPlan((p) => chooseMain(p, f));
               }}
             >
-              {syncFolder ? "Klasörü değiştir…" : "Klasör seç…"}
+              {plan.main ? "Klasörü değiştir…" : "Klasör seç…"}
             </button>
             <button
               className="btn small"
-              disabled={!settings.syncFolder || syncFolder !== (settings.syncFolder ?? null) || syncBusy}
-              title={syncFolder !== (settings.syncFolder ?? null) ? "Önce ayarları kaydedin" : undefined}
+              disabled={!settings.syncFolder || syncUnsaved || syncBusy}
+              title={syncUnsaved ? "Önce ayarları kaydedin" : undefined}
               onClick={async () => {
                 setSyncBusy(true);
                 await onSyncNow();
@@ -378,11 +375,11 @@ export function SettingsDialog({
               {syncBusy ? "Eşitleniyor…" : "Şimdi eşitle"}
             </button>
           </div>
-          {syncLast != null && <small>Son eşitleme: {fmtTimestamp(syncLast, undefined)}</small>}
+          {plan.computers && syncLast != null && <small>Son eşitleme: {fmtTimestamp(syncLast, undefined)}</small>}
         </fieldset>
 
         <fieldset>
-          <legend>Arşiv</legend>
+          <legend>Yedek ve denetim</legend>
           <small>
             Kayıtlarınızın içerik parmak izi saklanır; haftada bir (ya da “Arşivi denetle” ile) kaybolan ve bozulan dosyalar
             aranır. Bir klasör seçerseniz (harici disk, bulut klasörü) seçtiğiniz aralıkla otomatik yedek alınır; son 5 yedek
@@ -537,6 +534,20 @@ export function SettingsDialog({
             {archive.lastCheck != null && ` · ${t("Son denetim:")} ${fmtTimestamp(archive.lastCheck, undefined)}`}
             {archive.lastVerify != null && ` · ${t("Son doğrulama:")} ${fmtTimestamp(archive.lastVerify, undefined)}`}
           </small>
+          <small>
+            Kayıtlar, etiketler, notlar, türler, adlandırdığınız yerler ve yer imleri tek bir .zip dosyasına (isteğe bağlı
+            parolayla, AES-256) yedeklenir; başka bir
+            bilgisayarda (Mac ↔ Windows) geri yüklenebilir. Geri yüklemede kütüphanede zaten olan kayıtlar atlanır, bilgiler
+            mevcut olanlarla birleştirilir. Ayarlar (izlenen klasörler) yedeklenmez.
+          </small>
+          <div className="filter-row">
+            <button className="btn small" onClick={onBackup} disabled={libraryCount === 0}>
+              Yedek al…
+            </button>
+            <button className="btn small" onClick={onRestore}>
+              Yedekten geri yükle…
+            </button>
+          </div>
         </fieldset>
 
         <fieldset>
@@ -608,22 +619,36 @@ export function SettingsDialog({
           )}
         </fieldset>
 
-        <fieldset>
-          <legend>Yedekleme</legend>
+        <fieldset data-testid="extra-folders">
+          <legend>Gelişmiş: başka izlenen klasörler</legend>
           <small>
-            Kayıtlar, etiketler, notlar, türler, adlandırdığınız yerler ve yer imleri tek bir .zip dosyasına (isteğe bağlı
-            parolayla, AES-256) yedeklenir; başka bir
-            bilgisayarda (Mac ↔ Windows) geri yüklenebilir. Geri yüklemede kütüphanede zaten olan kayıtlar atlanır, bilgiler
-            mevcut olanlarla birleştirilir. Ayarlar (izlenen klasörler) yedeklenmez.
+            Garmin gibi başka kaynakların klasörleri. Alt klasörler dahil, eklenen GPX, FIT, TCX ve KML dosyaları kütüphaneye
+            kendiliğinden eklenir ve bildirilir.
           </small>
-          <div className="filter-row">
-            <button className="btn small" onClick={onBackup} disabled={libraryCount === 0}>
-              Yedek al…
-            </button>
-            <button className="btn small" onClick={onRestore}>
-              Yedekten geri yükle…
-            </button>
-          </div>
+          <ul className="folder-list">
+            {plan.extra.map((f) => (
+              <li key={f}>
+                <span title={f}>{f}</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => setPlan({ ...plan, extra: plan.extra.filter((x) => x !== f) })}
+                  title="İzlemeyi bırak"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+            {plan.extra.length === 0 && <li className="muted">Başka izlenen klasör yok.</li>}
+          </ul>
+          <button
+            className="btn small"
+            onClick={async () => {
+              const f = await onPickFolder();
+              if (f) setPlan((p) => (f === p.main ? { ...p, phone: true } : p.extra.includes(f) ? p : { ...p, extra: [...p.extra, f] }));
+            }}
+          >
+            Klasör ekle…
+          </button>
         </fieldset>
 
         <fieldset className="danger-zone">
