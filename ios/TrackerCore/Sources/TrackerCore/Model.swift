@@ -73,6 +73,8 @@ public enum GapReason: String, Codable, Sendable {
     case flight
     /// Uygulama çalışmıyordu.
     case app
+    /// Kullanıcı bu parçayı sildi.
+    case removed
 }
 
 public struct Segment: Equatable, Codable, Sendable {

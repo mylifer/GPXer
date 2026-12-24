@@ -9,7 +9,13 @@ public struct ModeFix: Codable, Equatable, Sendable {
     public var from: Double
     public var to: Double
     public var mode: TravelMode
-    public init(from: Double, to: Double, mode: TravelMode) { self.from = from; self.to = to; self.mode = mode }
+    /// Düzeltilen yolculuğun yolu (öğrenmek için); eski düzeltmelerde yok.
+    public var route: LearnedRoute?
+    /// Kullanıcı değil, öğrenilen yol belirledi.
+    public var learned: Bool?
+    public init(from: Double, to: Double, mode: TravelMode, route: LearnedRoute? = nil, learned: Bool? = nil) {
+        self.from = from; self.to = to; self.mode = mode; self.route = route; self.learned = learned
+    }
 }
 
 /// Gün akışının bir satırı.
@@ -45,14 +51,17 @@ public enum DayFlow {
     /// Bundan hızlı giden uçuyordur (m/s).
     static let flightSpeed = 70.0
 
-    public static func items(_ segments: [Segment], fixes: [ModeFix] = [], airports: Airports? = nil) -> [DayItem] {
+    public static func items(_ segments: [Segment], fixes: [ModeFix] = [], learned: [ModeFix] = [], airports: Airports? = nil) -> [DayItem] {
         var raw = legs(segments)
         absorbShortStays(&raw)
         smooth(&raw)
         for i in raw.indices {
             guard case .trip = raw[i].kind else { continue }
             let x = raw[i]
-            if let f = fixes.last(where: { min($0.to, x.to) - max($0.from, x.from) > 0.5 * x.duration }) { raw[i].kind = .trip(f.mode) }
+            if let f = fixes.last(where: { min($0.to, x.to) - max($0.from, x.from) > 0.5 * x.duration }) { raw[i].kind = .trip(f.mode); continue }
+            if x.kind == .trip(.flight) { continue }
+            let own = LearnedRoute(segments, from: x.from, to: x.to)
+            if let own, let f = learned.last(where: { $0.route?.matches(own) == true }) { raw[i].kind = .trip(f.mode) }
         }
         merge(&raw)
         for i in raw.indices where raw[i].kind == .trip(.flight) {
