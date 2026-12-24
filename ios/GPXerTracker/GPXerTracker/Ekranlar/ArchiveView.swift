@@ -96,6 +96,7 @@ struct ArchiveView: View {
                         if !archive.usesMain, transfer.folderName != nil { Button("GPXer klasörünü kullan", systemImage: "folder") { archive.useMain() } }
                         Button("Arşiv için başka klasör seç", systemImage: "folder.badge.gearshape") { pick(main: false) }
                     }
+                    .tint(.primary)
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) {

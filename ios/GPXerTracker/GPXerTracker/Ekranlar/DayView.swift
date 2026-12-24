@@ -80,8 +80,8 @@ struct DayView: View {
             // Başlık listenin içinde, büyük yazılır.
             ToolbarItem(placement: .principal) { Text("") }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } }
-                shareMenu
+                Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } }.tint(.primary)
+                shareMenu.tint(.primary)
             }
         }
         .stage(scene(items, track))

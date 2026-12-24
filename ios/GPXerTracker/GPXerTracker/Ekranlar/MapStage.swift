@@ -78,7 +78,7 @@ enum MapLook: String, CaseIterable {
 final class MapStage {
     static let shared = MapStage()
 
-    private(set) var scene = MapScene(key: "")
+    private(set) var scene = MapScene(key: "", user: true, fit: .user, fitKey: "ilk")
     var look = MapLook(rawValue: UserDefaults.standard.string(forKey: "haritaGorunumu") ?? "") ?? .auto {
         didSet { UserDefaults.standard.set(look.rawValue, forKey: "haritaGorunumu") }
     }
@@ -137,8 +137,8 @@ struct StageMap: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIView(context: Context) -> MKMapView {
-        let m = MKMapView()
+    func makeUIView(context: Context) -> Canvas {
+        let m = Canvas()
         m.delegate = context.coordinator
         m.showsCompass = false
         m.isPitchEnabled = false
@@ -147,9 +147,26 @@ struct StageMap: UIViewRepresentable {
         return m
     }
 
-    func updateUIView(_ m: MKMapView, context: Context) { context.coordinator.show(self, on: m) }
+    func updateUIView(_ m: Canvas, context: Context) {
+        let c = context.coordinator
+        // Boyu belli olmayan haritada yer ortalanamaz.
+        m.onSize = { [weak m] in if let m { c.show(self, on: m) } }
+        if m.bounds.width > 0 { c.show(self, on: m) }
+    }
 
-    static func dismantleUIView(_ m: MKMapView, coordinator: Coordinator) {
+    final class Canvas: MKMapView {
+        var onSize: (() -> Void)?
+        private var size = CGSize.zero
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != size, bounds.width > 0 else { return }
+            size = bounds.size
+            onSize?()
+        }
+    }
+
+    static func dismantleUIView(_ m: Canvas, coordinator: Coordinator) {
+        m.onSize = nil
         MapStage.shared.last = m.visibleMapRect
         coordinator.stop()
         m.delegate = nil
@@ -283,10 +300,11 @@ struct StageMap: UIViewRepresentable {
         }
 
         private func see(_ r: MKMapRect, on m: MKMapView, animated: Bool) {
+            // Kartın örttüğü yer `layoutMargins` ile zaten düşülür.
             // Tek noktaya sokak düzeyinde bakılır.
             let small = 800 * MKMapPointsPerMeterAtLatitude(r.origin.coordinate.latitude)
             let box = r.insetBy(dx: min(0, (r.width - small) / 2), dy: min(0, (r.height - small) / 2))
-            m.setVisibleMapRect(box, edgePadding: UIEdgeInsets(top: 80, left: 34, bottom: bottom + 34, right: 34), animated: animated)
+            m.setVisibleMapRect(box, edgePadding: UIEdgeInsets(top: 18, left: 30, bottom: 26, right: 48), animated: animated)
         }
 
         private func center(_ m: MKMapView, animated: Bool) {
@@ -299,7 +317,7 @@ struct StageMap: UIViewRepresentable {
             guard follow, let l = u.location else { return }
             // Yalnızca ortadan uzaklaşınca: her saniye kaydırma pil ve işlemci yer.
             let at = m.convert(l.coordinate, toPointTo: m), view = m.bounds.insetBy(dx: m.bounds.width * 0.3, dy: 0)
-            let mid = (m.bounds.height - bottom) / 2 + 20
+            let mid = (m.bounds.height - bottom + m.safeAreaInsets.top) / 2
             if !view.contains(at) || abs(at.y - mid) > 90 { center(m, animated: true) }
         }
 

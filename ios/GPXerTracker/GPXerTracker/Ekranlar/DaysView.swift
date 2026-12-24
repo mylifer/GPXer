@@ -10,7 +10,7 @@ struct DaysView: View {
     private var history: History { .shared }
 
     var body: some View {
-        let known = Dictionary(history.days.map { ($0.day, $0) }, uniquingKeysWith: { a, _ in a })
+        let known = Dictionary(history.days.map { ($0.day, $0) } + [today].compactMap { $0 }.map { ($0.day, $0) }, uniquingKeysWith: { $1 })
         NavigationStack(path: $path) {
             List {
                 NowCard().panelRow(4)
@@ -34,8 +34,8 @@ struct DaysView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("O gün neredeydim?", systemImage: "calendar") { path.append(.calendar) }
-                    Button("Ayarlar", systemImage: "gearshape") { settings = true }
+                    Button("O gün neredeydim?", systemImage: "calendar") { path.append(.calendar) }.tint(.primary)
+                    Button("Ayarlar", systemImage: "gearshape") { settings = true }.tint(.primary)
                 }
             }
             .stage(scene)
@@ -44,6 +44,13 @@ struct DaysView: View {
             .onChange(of: history.days.count) { days = LogStore.localDays() }
             .sheet(isPresented: $settings) { SettingsView() }
         }
+    }
+
+    /// Bugünün özeti ekrandaki izden: `History` yarım saatte bir yenilenir.
+    private var today: DaySummary? {
+        guard recorder.drawn > 0, !recorder.today.isEmpty else { return nil }
+        let data = AppData.shared
+        return DaySummary(day: LogStore.dayName(Date()), items: DayFlow.items(recorder.today, fixes: data.fixes, airports: data.airports), track: recorder.today, districts: data.districts)
     }
 
     private struct Month { let name: String; var days: [String] }
