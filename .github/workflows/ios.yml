@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Tasarım kuralları
+        run: ios/deneme/tasarim.sh
       - run: swift test -c release -Xswiftc -enable-testing
         working-directory: ios/TrackerCore
 
@@ -103,7 +105,7 @@ jobs:
               xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
             fi
           }
-          ekran gunler -sekme 0 -deneme YES -buyuk YES
+          ekran bugun -sekme 0 -deneme YES -buyuk YES
           # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
           D="$DATA/Documents/deneme"; ls -la "$D"
           # Notlar artık eşitleme dosyasında; bilgisayarın yeri ve türü telefona gelmiş olmalı.
@@ -150,7 +152,7 @@ jobs:
           grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
           grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
           test ! -e "$D/GPXer-$(date +%F).gpx"
-          ekran arsiv -sekme 2 -deneme YES
+          ekran gecmis -sekme 1 -deneme YES
           # Tek klasör: bilgisayarın kaydı arşivde, telefonun kendi günü ikinci kez değil.
           python3 - "$DATA/Library/Application Support/arsiv.json" <<'PY'
           import json, sys
@@ -240,20 +242,22 @@ jobs:
           }
           T=${{ matrix.tema }}
           ekran $T-gun -sekme 0 -gun "$GUN"
-          ekran $T-pasaport -sekme 1
-          ekran $T-arsiv -sekme 2
+          ekran $T-bugun -sekme 0
+          ekran $T-gecmis -sekme 1
+          ekran $T-ozet -sekme 3
           if [ $T = light ]; then
             ekran $T-ayarlar -sekme 0 -ac ayarlar
-            ekran $T-yerler -sekme 0 -ac yerler
+            ekran $T-yerler -sekme 2 -buyuk YES
             ekran $T-rota -sekme 0 -rota YES
-            ekran $T-bolge -sekme 1 -ac bolge
-            ekran $T-takvim -sekme 0 -ac takvim -takvimGun "$GUN" -buyuk YES
+            ekran $T-bolge -sekme 2 -ac bolge
+            ekran $T-takvim -sekme 1 -ac takvim -takvimGun "$GUN" -buyuk YES
           else
-            ekran $T-gunler -sekme 0 -buyuk YES
+            ekran $T-bugun-buyuk -sekme 0 -buyuk YES
+            ekran $T-gecmis-buyuk -sekme 1 -buyuk YES
             ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
-            ekran $T-pasaport-buyuk -sekme 1 -buyuk YES
-            ekran $T-pasaport-ay -sekme 1 -donem Ay
-            ekran $T-ara -sekme 3 -ara Taksim
+            ekran $T-ozet-buyuk -sekme 3 -buyuk YES
+            ekran $T-ozet-yil -sekme 3 -donem Yıl -buyuk YES
+            ekran $T-ara -sekme 1 -buyuk YES -ara Taksim
           fi
           test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0

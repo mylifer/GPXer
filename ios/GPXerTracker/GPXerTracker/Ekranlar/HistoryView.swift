@@ -1,0 +1,269 @@
+import SwiftUI
+import TrackerCore
+
+/// Telefonun günleri ve bilgisayardan gelen kayıtlar: hepsi tek haritada ve
+/// aylara göre listede. Arama da burada.
+struct HistoryView: View {
+    private enum Source: String, CaseIterable { case all = "Tümü", phone = "iPhone", desktop = "Bilgisayar" }
+
+    /// Haritadaki bir gün ya da kayıt.
+    private struct Item: Identifiable {
+        let id: String
+        let year: Int?
+        /// "2026-12"
+        let month: String?
+        let start: Double
+        let phone: Bool
+        let meters: Double
+        let lines: [[Double]]
+        let day: DaySummary?
+        let record: ArchiveRecord?
+    }
+
+    @State private var path = Route.launch(.history)
+    @State private var query = UserDefaults.standard.string(forKey: "ara") ?? ""
+    @State private var source = Source.all
+    /// 0: bütün yıllar.
+    @State private var year = 0
+    @State private var items: [Item] = []
+    @State private var picking = false
+    @State private var pickingMain = false
+    @Environment(\.scenePhase) private var phase
+    private var history: History { .shared }
+    private var archive: Archive { .shared }
+    private var transfer: Transfer { .shared }
+
+    private func pick(main: Bool) { pickingMain = main; picking = true }
+
+    /// Liste her çizimde yeniden kurulmaz: binlerce kayıt olabilir.
+    private var itemsKey: String { "\(archive.records.count)|\(archive.records.first?.id ?? "")|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(history.lines.count)" }
+
+    private func collect() {
+        let cal = Calendar.current
+        // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
+        items = (history.days.map { d in
+            Item(id: d.day, year: Int(d.day.prefix(4)), month: String(d.day.prefix(7)), start: LogStore.date(d.day)?.timeIntervalSince1970 ?? 0, phone: true, meters: PeriodStats([d]).ground, lines: history.lines[d.day] ?? [], day: d, record: nil)
+        } + archive.records.map { r in
+            Item(id: r.id, year: r.start.map { cal.component(.year, from: Date(timeIntervalSince1970: $0)) }, month: r.start.map { String(LogStore.dayName(Date(timeIntervalSince1970: $0)).prefix(7)) }, start: r.start ?? 0,
+                 // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.
+                 phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r)
+        }).sorted { ($0.start, $0.id) > ($1.start, $1.id) }
+    }
+
+    private struct Month { let id: String; let title: String; var items: [Item] = []; var meters = 0.0 }
+
+    private func grouped(_ list: [Item]) -> [Month] {
+        var out: [Month] = []
+        for i in list {
+            let id = i.month ?? ""
+            if out.last?.id != id {
+                let first = LogStore.date(id + "-01")
+                out.append(Month(id: id, title: first?.formatted(.dateTime.month(.wide).year()) ?? "Tarihsiz"))
+            }
+            out[out.count - 1].items.append(i)
+            out[out.count - 1].meters += i.meters
+        }
+        return out
+    }
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var filtered: Bool { year != 0 || source != .all }
+
+    var body: some View {
+        let shown = items.filter { (year == 0 || $0.year == year) && (source == .all || $0.phone == (source == .phone)) }
+        NavigationStack(path: $path) {
+            List {
+                if searching { SearchResults(query: query) } else {
+                    Section { NavigationLink(value: Route.journeys) { Label("Geziler", systemImage: "suitcase") }.badge(AppData.shared.journeys.count) } footer: { status }
+                    if source != .phone { computer }
+                    ForEach(grouped(shown), id: \.id) { m in
+                        Section {
+                            ForEach(m.items) { i in
+                                if let r = i.record { NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
+                                else if let d = i.day { NavigationLink(value: Route.day(d.day)) { DayRow(day: d.day, summary: d) } }
+                            }
+                        } header: { SectionHead(title: m.title, detail: Fmt.distance(m.meters)) }
+                    }
+                    if shown.isEmpty, archive.progress == nil, !history.loading {
+                        ContentUnavailableView(filtered ? "Bu seçimde kayıt yok" : "Henüz kayıt yok", systemImage: "clock", description: Text(filtered ? "Süzgeci değiştirin." : "Bugün sekmesinden konum kaydını açın.")).bareRow()
+                    }
+                }
+            }
+            .screenList()
+            .navigationTitle("Geçmiş")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .searchable(text: $query, prompt: "Yer, ilçe ya da not")
+            .navigationDestination(for: Route.self) { $0.screen }
+            .stage(scene(shown))
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Takvim", systemImage: "calendar") { path.append(.calendar) }
+                    filter
+                }
+            }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) {
+                if case .success(let u) = $0 { if pickingMain { transfer.choose(u) } else { archive.choose(u) } }
+            }
+            .refreshable { await archive.reload() }
+            .task(id: itemsKey) { collect() }
+            // Sekmeye her gelişte ve uygulamaya dönüşte bakılır.
+            .task(id: phase) { if phase == .active { archive.refreshIfOld() } }
+        }
+    }
+
+    private var filter: some View {
+        Menu("Süz", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
+            Picker("Kaynak", selection: $source) { ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("Yıl", selection: $year) {
+                Text("Bütün Yıllar").tag(0)
+                ForEach(Set(items.compactMap(\.year)).sorted(by: >), id: \.self) { Text(String($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            if archive.folderName != nil {
+                Section("Bilgisayardaki Kayıtlar") {
+                    Button("Yenile", systemImage: "arrow.clockwise") { archive.refresh() }
+                    if !archive.usesMain, transfer.folderName != nil { Button("GPXer Klasörünü Kullan", systemImage: "folder") { archive.useMain() } }
+                    Button("Başka Klasör Seç…", systemImage: "folder.badge.gearshape") { pick(main: false) }
+                }
+            }
+        }
+    }
+
+    private func scene(_ shown: [Item]) -> MapScene {
+        let key = "gecmis-\(source.rawValue)-\(year)-\(shown.count)-\(history.lines.count)"
+        var s = MapScene(key: key, fitKey: key)
+        s.lines = [.tracks(key, shown.flatMap(\.lines))]
+        if shown.isEmpty { s.fit = .none }
+        return s
+    }
+
+    /// Bilgisayarın izleri henüz gelmiyorsa ne yapılacağı.
+    @ViewBuilder private var computer: some View {
+        if archive.folderName == nil {
+            Section {
+                Text("Bilgisayardaki GPXer izlerinizi de burada görebilirsiniz.").font(.subheadline)
+                if transfer.folderName == nil { Button("GPXer Klasörünü Seç…") { pick(main: true) } } else { Button("İzleri Göster") { archive.useMain() } }
+                Button("Başka Klasör Seç…") { pick(main: false) }
+            } header: { Text("Bilgisayardaki İzler") } footer: {
+                Text("Bilgisayarda Ayarlar → GPXer klasörü'nde aynı klasörü seçin ve “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın.")
+            }
+        } else if archive.records.isEmpty, archive.progress == nil, let m = archive.missing {
+            Section {
+                switch m {
+                case .desktop:
+                    Text("Bilgisayardaki GPXer bu klasörü henüz kullanmıyor.").font(.subheadline)
+                    Text("1. Ayarlar → GPXer klasörü'nü açın.\n2. “\(archive.folderName ?? "GPXer")” klasörünü seçin.\n3. “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın.").font(.subheadline)
+                case .tracks:
+                    Text("Bilgisayar bu klasöre bağlı ama izlerini kopyalamıyor. Orada Ayarlar → GPXer klasörü'nde “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın.").font(.subheadline)
+                }
+            } header: { Text("Bilgisayardaki İzler") } footer: { Text("Sonra listeyi aşağı çekin. iCloud'un dosyaları taşıması birkaç dakika sürebilir.") }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if let p = archive.progress {
+            Text(p.total > 0 ? "Bilgisayardaki kayıtlar okunuyor: \(p.done) / \(p.total)" : "Bilgisayardaki kayıtlara bakılıyor…").monospacedDigit()
+        } else if let e = archive.error {
+            Text(e)
+        } else if archive.skipped > 0 {
+            Text("Bilgisayardan gelen \(archive.skipped) dosya okunamadı.")
+        }
+    }
+}
+
+struct RecordRow: View {
+    let record: ArchiveRecord
+    var body: some View {
+        let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }
+        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .gray, title: date ?? record.name, subtitle: date == nil ? "Tarihsiz" : record.name, value: Fmt.distance(record.distance))
+    }
+}
+
+struct RecordView: View {
+    @Environment(Recorder.self) private var recorder
+    let id: String
+
+    /// Parçalar arasındaki boşluk düz geçilir.
+    private func line(_ record: ArchiveRecord) -> [(lat: Double, lon: Double)] {
+        var out: [(lat: Double, lon: Double)] = []
+        for l in record.lines { for i in stride(from: 0, to: l.count - 1, by: 2) { out.append((l[i], l[i + 1])) } }
+        return out
+    }
+
+    var body: some View {
+        if let r = Archive.shared.records.first(where: { $0.id == id }) { page(r) } else {
+            ContentUnavailableView("Kayıt bulunamadı", systemImage: "mappin.slash", description: Text("Silinmiş ya da taşınmış olabilir."))
+        }
+    }
+
+    private func page(_ record: ArchiveRecord) -> some View {
+        List {
+            Section {
+                if let a = record.start, let b = record.end { MetricRow([("Yol", Fmt.distance(record.distance)), ("Süre", Fmt.duration(b - a))]) } else { MetricRow([("Yol", Fmt.distance(record.distance))]) }
+            }
+            Section {
+                if let a = record.start {
+                    LabeledContent("Tarih", value: Date(timeIntervalSince1970: a).formatted(.dateTime.day().month(.wide).year()))
+                    LabeledContent("Başlangıç", value: Fmt.clock(a))
+                }
+                if let b = record.end { LabeledContent("Bitiş", value: Fmt.clock(b)) }
+                LabeledContent("Kaynak", value: ArchiveRecord.phoneDay(record.id) == nil ? "Bilgisayar" : "iPhone")
+            }
+            Section {
+                Button("Bu Rotayı İzle") { recorder.startGuide(name: record.name, line: line(record)) }
+            } footer: { Text("Haritada rotayı gösterir, uzaklaşınca uyarır.") }
+            if !record.districts.isEmpty {
+                Section("Geçtiği İlçeler") { ForEach(record.districts, id: \.self) { Text($0) } }
+            }
+        }
+        .screenList()
+        .navigationTitle(record.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .stage(MapScene(key: "kayit-" + id, lines: [.init(id: "kayit-" + id, parts: record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
+    }
+
+    private func ends(_ r: ArchiveRecord) -> [MapScene.Pin] {
+        guard let a = r.lines.first, let b = r.lines.last, a.count >= 2, b.count >= 2 else { return [] }
+        return [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])]
+    }
+}
+
+struct DistrictsView: View {
+    private var data: AppData { .shared }
+
+    private struct Province { let name: String; let seen: [String]; let missing: [String] }
+
+    /// Çok gezilen il önce, sonra ada göre.
+    private var provinces: [Province] {
+        var groups: [String: [String]] = [:]
+        for d in data.districts?.all ?? [] {
+            let il = d.key.components(separatedBy: ", ").last ?? ""
+            groups[il, default: []].append(d.key)
+        }
+        var out: [Province] = []
+        for (il, keys) in groups {
+            let sorted = keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            out.append(Province(name: il, seen: sorted.filter { data.visited.contains($0) }, missing: sorted.filter { !data.visited.contains($0) }))
+        }
+        return out.sorted { a, b in
+            if a.seen.count != b.seen.count { return a.seen.count > b.seen.count }
+            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
+
+    var body: some View {
+        List {
+            ForEach(provinces, id: \.name) { p in
+                DisclosureGroup {
+                    ForEach(p.seen, id: \.self) { Label(short($0), systemImage: "checkmark") }
+                    ForEach(p.missing, id: \.self) { Text(short($0)).foregroundStyle(.secondary) }
+                } label: { LabeledContent(p.name, value: "\(p.seen.count) / \(p.seen.count + p.missing.count)") }
+            }
+        }
+        .screenList()
+        .navigationTitle("Gezilen İlçeler")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func short(_ k: String) -> String { String(k.split(separator: ",")[0]) }
+}

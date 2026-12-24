@@ -1,7 +1,7 @@
 import SwiftUI
 import TrackerCore
 
-enum AppTab: Int { case days, passport, archive, search }
+enum AppTab: Int { case today, history, places, summary }
 
 /// Uygulamanın her yerinden geçilen ekranlar.
 enum Route: Hashable {
@@ -20,44 +20,42 @@ enum Route: Hashable {
         }
     }
 
-    /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` doğrudan açar.
+    /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` açılan sekmede doğrudan açar.
     static func launch(_ tab: AppTab) -> [Route] {
-        let d = UserDefaults.standard, open = d.string(forKey: "ac")
-        if tab == .days {
-            if let g = d.string(forKey: "gun") { return [.day(g)] }
-            switch open {
-            case "yerler": return [.places]
-            case "takvim": return [.calendar]
-            case "gezi": return [.journeys, .journey("deneme")]
-            default: break
-            }
+        let d = UserDefaults.standard
+        guard d.integer(forKey: "sekme") == tab.rawValue else { return [] }
+        if let g = d.string(forKey: "gun") { return [.day(g)] }
+        switch d.string(forKey: "ac") {
+        case "takvim": return [.calendar]
+        case "gezi": return [.journeys, .journey("deneme")]
+        case "bolge": return [.regions]
+        default: return []
         }
-        return tab == .passport && open == "bolge" ? [.regions] : []
     }
 }
 
-/// Arkada tek harita, önünde hiç kapanmayan yüzen kart. Sekmeler kartın içindedir.
+/// Arkada tek harita, önünde hiç kapanmayan kart. Sekmeler kartın içindedir.
 struct RootView: View {
     @Environment(Recorder.self) private var recorder
     @Environment(\.scenePhase) private var phase
     @State private var stage = MapStage.shared
     /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
-    @State private var tab = AppTab(rawValue: UserDefaults.standard.integer(forKey: "sekme")) ?? .days
+    @State private var tab = AppTab(rawValue: UserDefaults.standard.integer(forKey: "sekme")) ?? .today
     @State private var detent = UserDefaults.standard.bool(forKey: "buyuk") ? PresentationDetent.large : RootView.half
     /// Kayıt sürerken uygulama arkada da uyumaz: harita ayakta kalsa telefonu yorardı.
     @State private var asleep = false
-    @State private var note: UserNote?
 
-    static let half = PresentationDetent.fraction(0.56)
-    private static let low = PresentationDetent.height(190)
+    private static let half = PresentationDetent.fraction(0.5)
+    private static let lowHeight = 160.0
+    private static let low = PresentationDetent.height(lowHeight)
 
     var body: some View {
         GeometryReader { g in
             let height = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
             ZStack(alignment: .topTrailing) {
-                if asleep { Design.panel.ignoresSafeArea() } else {
-                    StageMap(scene: stage.scene, satellite: satellite, bottom: detent == Self.low ? 190 : height * 0.56, locate: stage.locate).ignoresSafeArea()
-                    buttons.padding(.trailing, 16).padding(.top, 6)
+                if asleep { Color(.systemBackground).ignoresSafeArea() } else {
+                    StageMap(scene: stage.scene, satellite: stage.look == .satellite, bottom: detent == Self.low ? Self.lowHeight : height * 0.5, locate: stage.locate).ignoresSafeArea()
+                    controls.padding(.trailing, 16).padding(.top, 8)
                 }
             }
         }
@@ -66,10 +64,9 @@ struct RootView: View {
                 .presentationDetents([Self.low, Self.half, .large], selection: $detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Self.half))
                 .presentationContentInteraction(.scrolls)
-                .presentationBackground(Design.panel)
+                .presentationBackground(Color(.systemGroupedBackground))
                 .presentationDragIndicator(.visible)
                 .interactiveDismissDisabled()
-                .sheet(item: $note) { NoteSheet(note: $0) }
         }
         .task(id: phase) {
             guard phase == .background else { asleep = false; return }
@@ -79,47 +76,32 @@ struct RootView: View {
         }
     }
 
-    private var satellite: Bool {
-        switch stage.look {
-        case .auto: stage.scene.wide
-        case .plain: false
-        case .satellite: true
-        }
-    }
-
     private var panel: some View {
         TabView(selection: $tab) {
-            Tab("Günlerim", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill", value: AppTab.days) { DaysView() }
-            Tab("Pasaport", systemImage: "person.text.rectangle.fill", value: AppTab.passport) { PassportView() }
-            Tab("Arşiv", systemImage: "archivebox.fill", value: AppTab.archive) { ArchiveView() }
-            Tab(value: AppTab.search, role: .search) { SearchView() }
+            Tab("Bugün", systemImage: "location.fill", value: AppTab.today) { TodayView() }
+            Tab("Geçmiş", systemImage: "clock.fill", value: AppTab.history) { HistoryView() }
+            Tab("Yerler", systemImage: "mappin.and.ellipse", value: AppTab.places) { PlacesTab() }
+            Tab("Özet", systemImage: "chart.bar.fill", value: AppTab.summary) { SummaryView() }
         }
-        .tint(Design.accent)
-        // Rota izleme başlayınca kayıt kartına dönülür.
-        .onChange(of: recorder.guide?.id) { _, g in if g != nil { tab = .days; detent = Self.half } }
-        // Arama klavyesi yarım kartı doldururdu.
-        .onChange(of: tab) { old, t in if t == .search { detent = .large } else if old == .search { detent = Self.half } }
+        // Rota izleme başlayınca bugüne dönülür.
+        .onChange(of: recorder.guide?.id) { _, g in if g != nil { tab = .today; detent = Self.half } }
     }
 
-    private var buttons: some View {
-        VStack(spacing: 10) {
+    /// Haritanın düğmeleri tek cam parçada durur.
+    private var controls: some View {
+        VStack(spacing: 0) {
             Menu {
-                Picker("Harita", selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } }
-                Toggle("Ham GPS ölçümleri", systemImage: "circle.dotted", isOn: .init(get: { recorder.showsRaw }, set: { recorder.showsRaw = $0 }))
-            } label: { icon("map.fill") }
+                Picker("Harita", selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) } }
+                Toggle("Ham GPS Ölçümleri", systemImage: "circle.dotted", isOn: .init(get: { recorder.showsRaw }, set: { recorder.showsRaw = $0 }))
+            } label: { control("map") }
             .accessibilityLabel("Harita görünümü")
-            Button { stage.goToUser() } label: { icon("location.fill") }.accessibilityLabel("Bulunduğum yer")
-            Button {
-                guard let h = recorder.here else { return }
-                note = UserNote(t: Date().timeIntervalSince1970, lat: h.lat, lon: h.lon, text: "")
-            } label: { icon("square.and.pencil") }
-            .accessibilityLabel("Buraya not")
-            .disabled(recorder.recording == false)
+            Button { stage.goToUser() } label: { control("location") }.accessibilityLabel("Bulunduğum yer")
         }
         .tint(.primary)
+        .glass(Capsule())
     }
 
-    private func icon(_ n: String) -> some View {
-        Image(systemName: n).font(.system(size: 18, weight: .semibold)).frame(width: 48, height: 48).contentShape(.circle).glass(Circle())
+    private func control(_ name: String) -> some View {
+        Image(systemName: name).font(.body.weight(.medium)).frame(width: 44, height: 48).contentShape(.rect)
     }
 }

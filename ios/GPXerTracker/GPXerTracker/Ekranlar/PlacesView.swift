@@ -15,17 +15,18 @@ struct PlaceRow: View {
     let from: Double?
 
     var body: some View {
-        HStack(spacing: 13) {
-            RoundIcon(name: place.place == nil ? "mappin" : "star.fill", color: place.place == nil ? .gray : Design.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name).font(.body.weight(.semibold)).lineLimit(1)
-                Text("son gidiş: \(ago(place.last))").font(.subheadline).foregroundStyle(.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.duration(place.seconds(from: from ?? -.infinity))).font(.body.weight(.semibold)).monospacedDigit()
-                Text("\(place.count(from: from ?? -.infinity)) kez").font(.subheadline).foregroundStyle(.secondary)
-            }
+        ItemRow(icon: place.place == nil ? "mappin" : "star.fill", color: place.place == nil ? .gray : .blue, title: place.name,
+                subtitle: "\(place.count(from: from ?? -.infinity)) ziyaret · son: \(ago(place.last))", value: Fmt.duration(place.seconds(from: from ?? -.infinity)))
+    }
+}
+
+/// Yerler sekmesi.
+struct PlacesTab: View {
+    @State private var path = Route.launch(.places)
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            PlacesView().toolbarTitleDisplayMode(.inlineLarge).navigationDestination(for: Route.self) { $0.screen }
         }
     }
 }
@@ -39,16 +40,20 @@ struct PlacesView: View {
         let all = History.shared.places.filter { $0.seconds(from: from ?? -.infinity) > 0 }
         let list = Array(all.sorted { $0.seconds(from: from ?? -.infinity) > $1.seconds(from: from ?? -.infinity) }.prefix(200))
         List {
-            HStack(spacing: 8) { Pill(title: "Bu ay", on: month) { month = true }; Pill(title: "Tüm zamanlar", on: !month) { month = false } }.panelRow()
-            ForEach(list) { p in NavigationLink(value: Route.place(p.id)) { PlaceRow(place: p, from: from) }.panelRow(9) }
+            Section { Segments(title: "Dönem", selection: $month, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
+            Section { NavigationLink(value: Route.regions) { Label("Gezilen Bölgeler", systemImage: "map") } }
             if list.isEmpty {
-                Group { if History.shared.loading { ProgressView() } else { Text("Henüz duruş yok.").foregroundStyle(.secondary) } }.panelRow()
+                Group {
+                    if History.shared.loading { ProgressView().frame(maxWidth: .infinity) } else { ContentUnavailableView("Henüz yer yok", systemImage: "mappin.slash", description: Text("Durduğunuz yerler burada toplanır.")) }
+                }
+                .bareRow()
+            } else {
+                Section { ForEach(list) { p in NavigationLink(value: Route.place(p.id)) { PlaceRow(place: p, from: from) } } }
             }
         }
-        .panelList()
+        .screenList()
         .stage(scene(list))
         .navigationTitle("Yerler")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -80,38 +85,26 @@ struct PlaceDetail: View {
         let week = (cal.dateInterval(of: .weekOfYear, for: now)?.start ?? now).timeIntervalSince1970
         let year = (cal.dateInterval(of: .year, for: now)?.start ?? now).timeIntervalSince1970
         return List {
-            VStack(alignment: .leading, spacing: 3) {
-                Overline("Son gidiş: \(ago(p.last))")
-                Text(p.name).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.7)
+            Section {
+                total("Bu Hafta", p, week)
+                total("Bu Ay", p, monthStart())
+                total("Bu Yıl", p, year)
+                total("Toplam", p, -.infinity)
             }
-            .panelRow(4)
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                GridRow { total("Bu hafta", p, week); total("Bu ay", p, monthStart()) }
-                GridRow { total("Bu yıl", p, year); total("Toplam", p, -.infinity) }
-            }
-            .panelRow()
-            Text("Ziyaretler").font(.title3.bold()).panelRow(8)
-            ForEach(Array(p.visits.suffix(100).reversed().enumerated()), id: \.offset) { _, v in
-                NavigationLink(value: Route.day(LogStore.dayName(Date(timeIntervalSince1970: v.from)))) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Overline(Date(timeIntervalSince1970: v.from).formatted(.dateTime.day().month(.abbreviated).year().weekday(.abbreviated)))
-                            Text("\(Fmt.clock(v.from)) – \(Fmt.clock(v.to))").font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(Design.good)
-                        }
-                        Spacer()
-                        Text(Fmt.duration(v.to - v.from)).monospacedDigit().foregroundStyle(.secondary)
+            Section("Ziyaretler") {
+                ForEach(Array(p.visits.suffix(100).reversed().enumerated()), id: \.offset) { _, v in
+                    NavigationLink(value: Route.day(LogStore.dayName(Date(timeIntervalSince1970: v.from)))) {
+                        ItemRow(title: Fmt.day(Date(timeIntervalSince1970: v.from)), subtitle: "\(Fmt.clock(v.from)) – \(Fmt.clock(v.to))", value: Fmt.duration(v.to - v.from))
                     }
                 }
-                .panelRow(8)
             }
         }
-        .panelList()
+        .screenList()
         .navigationTitle(p.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) { Text("") }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(p.place == nil ? "Ad ver" : "Düzenle", systemImage: "pencil") {
+                Button(p.place == nil ? "Ad Ver" : "Düzenle", systemImage: "pencil") {
                     naming = AppData.shared.places.first { $0.id == p.place } ?? NamedPlace(name: "", lat: p.lat, lon: p.lon)
                 }
             }
@@ -121,6 +114,7 @@ struct PlaceDetail: View {
     }
 
     private func total(_ name: String, _ p: PlaceVisits, _ from: Double) -> some View {
-        FactCard(title: "\(name) · \(p.count(from: from)) kez", value: Fmt.duration(p.seconds(from: from)))
+        let n = p.count(from: from)
+        return LabeledContent(name, value: n == 0 ? "–" : "\(Fmt.duration(p.seconds(from: from))) · \(n) ziyaret")
     }
 }

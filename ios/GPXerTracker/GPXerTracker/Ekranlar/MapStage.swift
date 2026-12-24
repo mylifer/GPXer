@@ -18,6 +18,11 @@ struct MapScene {
         var alpha: CGFloat = 1
         /// Açık renk kenar: uydu görüntüsünde de okunur.
         var edge = true
+
+        /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
+        static func tracks(_ id: String, _ parts: [[Double]]) -> Line {
+            parts.count > 60 ? Line(id: id, parts: parts, color: .systemBlue, width: 2.5, alpha: 0.6, edge: false) : Line(id: id, parts: parts, color: .systemBlue)
+        }
     }
 
     enum Mark { case stop, end, note, photo(DayPhoto) }
@@ -58,20 +63,13 @@ struct MapScene {
     var fit = Fit.content
     /// Değişince görünüm yeniden ortalanır; aynı kalırsa kullanıcının bıraktığı yerde durur.
     var fitKey = ""
-    /// Geniş alan gösterilir: kendiliğinden uydu görüntüsü.
-    var wide = false
     var onTap: ((String) -> Void)?
 }
 
 enum MapLook: String, CaseIterable {
-    case auto, plain, satellite
-    var title: String {
-        switch self {
-        case .auto: "Kendiliğinden"
-        case .plain: "Harita"
-        case .satellite: "Uydu"
-        }
-    }
+    case plain, satellite
+    var title: String { self == .plain ? "Standart" : "Uydu" }
+    var icon: String { self == .plain ? "map" : "globe.europe.africa" }
 }
 
 @MainActor @Observable
@@ -79,7 +77,7 @@ final class MapStage {
     static let shared = MapStage()
 
     private(set) var scene = MapScene(key: "", user: true, fit: .user, fitKey: "ilk")
-    var look = MapLook(rawValue: UserDefaults.standard.string(forKey: "haritaGorunumu") ?? "") ?? .auto {
+    var look = MapLook(rawValue: UserDefaults.standard.string(forKey: "haritaGorunumu") ?? "") ?? .plain {
         didSet { UserDefaults.standard.set(look.rawValue, forKey: "haritaGorunumu") }
     }
     /// Artınca kullanıcının yerine gidilir.
@@ -142,7 +140,6 @@ struct StageMap: UIViewRepresentable {
         m.delegate = context.coordinator
         m.showsCompass = false
         m.isPitchEnabled = false
-        m.pointOfInterestFilter = .excludingAll
         if let r = MapStage.shared.last { m.setVisibleMapRect(r, animated: false); context.coordinator.restored = true }
         return m
     }
@@ -194,7 +191,16 @@ struct StageMap: UIViewRepresentable {
         func show(_ v: StageMap, on m: MKMapView) {
             if satellite != v.satellite {
                 satellite = v.satellite
-                m.preferredConfiguration = v.satellite ? MKHybridMapConfiguration(elevationStyle: .flat) : MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+                // Dükkân ve durak simgeleri izle karışmasın.
+                if v.satellite {
+                    let c = MKHybridMapConfiguration(elevationStyle: .flat)
+                    c.pointOfInterestFilter = .excludingAll
+                    m.preferredConfiguration = c
+                } else {
+                    let c = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+                    c.pointOfInterestFilter = .excludingAll
+                    m.preferredConfiguration = c
+                }
             }
             let s = v.scene
             tap = s.onTap
@@ -383,14 +389,14 @@ private final class PinView: MKAnnotationView {
         isEnabled = true
         if p.label {
             let l = UILabel()
-            l.font = .systemFont(ofSize: 12, weight: .semibold)
+            l.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .semibold), maximumPointSize: 18)
             l.text = p.pin.title.count > 28 ? p.pin.title.prefix(27) + "…" : p.pin.title
-            l.textColor = .white
+            l.textColor = .label
             l.sizeToFit()
             put(l, l.bounds.size)
-            layer.shadowColor = UIColor.black.cgColor
-            layer.shadowOpacity = 0.9
-            layer.shadowRadius = 2.5
+            layer.shadowColor = UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor
+            layer.shadowOpacity = 1
+            layer.shadowRadius = 1.5
             layer.shadowOffset = .zero
             centerOffset = CGPoint(x: 0, y: 17)
             displayPriority = .defaultLow
@@ -402,18 +408,18 @@ private final class PinView: MKAnnotationView {
         collisionMode = .none
         switch p.pin.mark {
         case .stop, .end:
-            let side: CGFloat = 16
+            let side: CGFloat = 14
             let d = UIView()
             d.backgroundColor = .white
             d.layer.cornerRadius = side / 2
-            d.layer.borderWidth = 4
-            d.layer.borderColor = UIColor(Design.accent).cgColor
+            d.layer.borderWidth = 3
+            d.layer.borderColor = UIColor.systemBlue.cgColor
             put(d, .init(width: side, height: side))
         case .note:
             let i = UIImageView(image: UIImage(systemName: "note.text", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)))
             i.contentMode = .center
-            i.tintColor = .black
-            i.backgroundColor = .systemYellow
+            i.tintColor = .white
+            i.backgroundColor = .systemOrange
             i.layer.cornerRadius = 13
             put(i, .init(width: 26, height: 26))
         case .photo(let photo):

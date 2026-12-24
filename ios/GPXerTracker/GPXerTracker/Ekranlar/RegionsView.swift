@@ -30,26 +30,27 @@ struct RegionsView: View {
 
     var body: some View {
         List {
-            HStack(spacing: 8) { ForEach(Level.allCases, id: \.self) { l in Pill(title: l.rawValue, on: level == l) { level = l } } }.panelRow()
+            Section { Segments(title: "Bölge", selection: $level, options: Level.allCases.map { ($0, $0.rawValue) }).bareRow() }
             if let a = areas {
                 // Bir ülke birkaç parça olabilir (ör. Avustralya'nın adaları).
                 let keys = Set(a.all.map(\.key)), n = keys.intersection(seen).count, all = keys.count
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(n)").font(.system(size: 40, weight: .semibold))
-                        Text("/ \(all) \(level.rawValue.lowercased(with: Locale(identifier: "tr")))").font(.title3).foregroundStyle(.secondary)
-                        Spacer()
-                        Text(Double(n) / Double(max(1, all)), format: .percent.precision(.fractionLength(1))).font(.title3.weight(.semibold)).foregroundStyle(Design.good)
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(n) / \(all)").font(.title3.weight(.semibold))
+                            Spacer()
+                            Text(Double(n) / Double(max(1, all)), format: .percent.precision(.fractionLength(1))).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .monospacedDigit()
+                        ProgressView(value: Double(n), total: Double(max(1, all))).tint(.green)
                     }
-                    .monospacedDigit()
-                    ProgressView(value: Double(n), total: Double(max(1, all))).tint(Design.good)
+                    .padding(.vertical, 4)
+                    NavigationLink("Liste") { list }
                 }
-                .padding(16).outlined().panelRow()
-                NavigationLink { list } label: { Label("Listeyi göster", systemImage: "list.bullet").font(.body.weight(.semibold)) }.panelRow(12)
-            } else { ProgressView().panelRow() }
+            } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
         }
-        .panelList()
-        .navigationTitle("Gezilen bölgeler")
+        .screenList()
+        .navigationTitle("Gezilen Bölgeler")
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         // Arşiv ve günler ekran açıldıktan sonra da yüklenebilir.
@@ -130,10 +131,10 @@ private struct NameList: View {
     let missing: [String]
     var body: some View {
         List {
-            Section("Gezilen (\(seen.count))") { ForEach(seen, id: \.self) { Label($0, systemImage: "checkmark").foregroundStyle(.green) } }
+            Section("Gezilen (\(seen.count))") { ForEach(seen, id: \.self) { Label($0, systemImage: "checkmark") } }
             if !missing.isEmpty { Section("Gidilmeyen (\(missing.count))") { ForEach(missing, id: \.self) { Text($0).foregroundStyle(.secondary) } } }
         }
-        .scrollContentBackground(.hidden).background(Design.panel)
+        .screenList()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

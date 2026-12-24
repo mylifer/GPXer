@@ -11,8 +11,8 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
 | Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
-| Görünüm | Arkada tek harita, önünde üç boyda duran kart; Günlerim, Pasaport, Arşiv ve arama kartın içindedir. iOS 26'da sıvı cam, öncesinde buzlu zemin. |
-| Pasaport | Tüm zamanlar, yıl, ay ve haftanın dökümü renkli kartlarda: yol, gün, ilçe, il, ülke, ulaşım, yerler, en uzun gün. Telefonun günleri ve arşiv birlikte; ikisinde de olan gün bir kez sayılır. Önceki dönemle karşılaştırılır; her kart resim olarak paylaşılır. |
+| Görünüm | Arkada tek harita, önünde üç boyda duran kart; Bugün, Geçmiş, Yerler ve Özet kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
+| Özet | Hafta, ay, yıl ve bütün zamanların yolu, günü, ilçesi, ili, ülkesi, ulaşımı, yerleri ve en uzun günü. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Önceki dönemle karşılaştırılır; resim olarak paylaşılır. |
 | Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
 | Geçen yıllarda bugün | Kendi günlerinden ve arşivden. |
@@ -25,8 +25,8 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
-| Arşiv | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Sekme her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
-| Tek harita | Arşiv'de telefonun günleri ve bilgisayarın kayıtları birlikte; yıla ve kaynağa göre süzülür. |
+| Bilgisayardaki izler | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Geçmiş her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Tek harita | Geçmiş'te telefonun günleri ve bilgisayarın kayıtları birlikte; yıla ve kaynağa göre süzülür, aranır. |
 | O gün neredeydim? | Takvimde kayıtlı günler işaretlidir; seçilen günün telefon ve arşiv kayıtları birlikte gelir. |
 | Canlı Etkinlik | O anki yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic Island'da. Yolda yarım dakikada bir, dururken 10 dakikada bir güncellenir; süreyi sistem işletir. iOS yalnızca uygulama öndeyken ya da Kısayollar'dan başlatmaya izin verir; bir saat durunca kalkar. |
 | Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
@@ -119,7 +119,7 @@ arşivler, imzalar ve yükler. Bir kez hazırlanması gerekenler:
 4. Xcode'da telefonu seçip ▶︎'ya basın. Kurulunca Xcode'u durdurup uygulamayı
    **telefondan** açın: hata ayıklayıcı bağlıyken pil ve arka plan davranışı
    gerçek değildir.
-5. **Kaydı başlat** → konum için **Uygulamayı Kullanırken**, ardından gelen
+5. Bugün'de **Konum Kaydı**'nı açın → konum için **Uygulamayı Kullanırken**, ardından gelen
    soruda **Her Zaman**; **Hareket ve Fitness** için **İzin Ver**. Ekranda
    turuncu uyarı kalmamalı.
 
@@ -138,7 +138,7 @@ kapatmayın: iOS bunu "artık çalışma" diye yorumlayabilir. İçinde şunlar 
 Pil için ilk gün yalnızca bu uygulama, ikinci gün yalnızca eskisi çalışırsa
 karşılaştırma anlamlı olur; ikisi birlikteyken GPS'i ortak kullanırlar.
 
-Sonra **Günlerim**'den her gün için **GPX** ve **Ham günlük**ü AirDrop'la
+Sonra **Geçmiş**'ten her gün için **GPX** ve **Ham günlük**ü AirDrop'la
 Mac'e gönderin. GPX'i masaüstü GPXer'da eskisiyle karşılaştırın. Günlük özeti:
 
 ```sh

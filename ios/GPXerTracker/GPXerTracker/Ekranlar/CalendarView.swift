@@ -14,20 +14,20 @@ struct CalendarView: View {
         let own = own, byDay = archive.byDay, records = byDay[day] ?? [], mine = own.contains(day)
         let lines = history.lines[day] ?? []
         List {
-            DayCalendar(own: own, archive: Set(byDay.keys), day: $day).frame(height: 420).panelRow(0)
-            HStack(spacing: 14) { mark(.orange, "iPhone"); mark(.blue, "Arşiv") }.font(.footnote).foregroundStyle(.secondary).panelRow()
-            Text(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year().weekday(.wide)) ?? day).font(.title3.bold()).panelRow(8)
-            if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) }.panelRow(8) }
-            ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) }.panelRow(8) }
-            if !mine, records.isEmpty {
-                Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary).panelRow()
-                let all = own.union(byDay.keys)
-                if let d = all.filter({ $0 < day }).max() { jump("Önceki kayıtlı gün", d).panelRow(10) }
-                if let d = all.filter({ $0 > day }).min() { jump("Sonraki kayıtlı gün", d).panelRow(10) }
+            Section { DayCalendar(marked: own.union(byDay.keys), day: $day).frame(height: 400) }
+            Section(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day) {
+                if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) } }
+                ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
+                if !mine, records.isEmpty {
+                    Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary)
+                    let all = own.union(byDay.keys)
+                    if let d = all.filter({ $0 < day }).max() { jump("Önceki Kayıtlı Gün", d) }
+                    if let d = all.filter({ $0 > day }).min() { jump("Sonraki Kayıtlı Gün", d) }
+                }
             }
         }
-        .panelList()
-        .navigationTitle("O gün neredeydim?")
+        .screenList()
+        .navigationTitle("Takvim")
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene(records, lines))
         .task { archive.refreshIfOld() }
@@ -36,7 +36,7 @@ struct CalendarView: View {
     private func scene(_ records: [ArchiveRecord], _ lines: [[Double]]) -> MapScene {
         let key = "takvim-\(day)-\(records.count)-\(lines.count)"
         var s = MapScene(key: key, fitKey: key)
-        s.lines = [.init(id: key + "a", parts: records.flatMap(\.lines), color: UIColor(Design.accent)), .init(id: key + "t", parts: lines, color: .systemOrange)]
+        s.lines = [.init(id: key, parts: records.flatMap(\.lines) + lines, color: .systemBlue)]
         if records.isEmpty, lines.isEmpty { s.fit = .none }
         return s
     }
@@ -44,16 +44,11 @@ struct CalendarView: View {
     private func jump(_ title: String, _ d: String) -> some View {
         Button { day = d } label: { LabeledContent(title, value: LogStore.date(d)?.formatted(date: .abbreviated, time: .omitted) ?? d) }
     }
-
-    private func mark(_ c: Color, _ name: String) -> some View {
-        HStack(spacing: 5) { Circle().fill(c).frame(width: 7, height: 7); Text(name) }
-    }
 }
 
 /// Kaydı olan günleri noktayla gösteren takvim; ay ve yıl başlığa dokunup seçilir.
 private struct DayCalendar: UIViewRepresentable {
-    let own: Set<String>
-    let archive: Set<String>
+    let marked: Set<String>
     @Binding var day: String
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -72,7 +67,7 @@ private struct DayCalendar: UIViewRepresentable {
     }
 
     func updateUIView(_ v: UICalendarView, context: Context) {
-        let c = context.coordinator, changed = c.parent.own != own || c.parent.archive != archive
+        let c = context.coordinator, changed = c.parent.marked != marked
         c.parent = self
         if let s = v.selectionBehavior as? UICalendarSelectionSingleDate, s.selectedDate.map({ DayIndex.name($0) }) != day { show(day, in: v, animated: true) }
         guard changed, let n = Self.calendar.date(from: v.visibleDateComponents).flatMap({ Self.calendar.range(of: .day, in: .month, for: $0) }) else { return }
@@ -99,25 +94,7 @@ private struct DayCalendar: UIViewRepresentable {
         init(_ p: DayCalendar) { parent = p }
 
         func calendarView(_ v: UICalendarView, decorationFor c: DateComponents) -> UICalendarView.Decoration? {
-            let d = DayIndex.name(c)
-            switch (parent.own.contains(d), parent.archive.contains(d)) {
-            case (true, true): return .customView { Self.dots() }
-            case (true, false): return .default(color: .systemOrange, size: .small)
-            case (false, true): return .default(color: .systemBlue, size: .small)
-            default: return nil
-            }
-        }
-
-        private static func dots() -> UIView {
-            let s = UIStackView(arrangedSubviews: [UIColor.systemOrange, .systemBlue].map { c in
-                let d = UIView()
-                d.backgroundColor = c
-                d.layer.cornerRadius = 3
-                NSLayoutConstraint.activate([d.widthAnchor.constraint(equalToConstant: 6), d.heightAnchor.constraint(equalToConstant: 6)])
-                return d
-            })
-            s.spacing = 3
-            return s
+            parent.marked.contains(DayIndex.name(c)) ? .default(color: .systemBlue, size: .small) : nil
         }
 
         func dateSelection(_ s: UICalendarSelectionSingleDate, didSelectDate c: DateComponents?) {

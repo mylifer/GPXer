@@ -24,12 +24,12 @@ struct NoteSheet: View {
                 }
                 Section {
                     if voice.recording {
-                        Button("Kaydı bitir", systemImage: "stop.circle.fill") { voice.stop() }.tint(.red)
+                        Button("Kaydı Bitir", systemImage: "stop.circle.fill") { voice.stop() }.tint(.red)
                     } else if let a = note.audio {
                         Button(voice.playing ? "Durdur" : "Dinle", systemImage: voice.playing ? "stop.fill" : "play.fill") { voice.toggle(a) }
-                        Button("Sesi sil", systemImage: "trash", role: .destructive) { note.audio = nil }
+                        Button("Sesi Sil", systemImage: "trash", role: .destructive) { note.audio = nil }
                     } else {
-                        Button("Ses kaydet", systemImage: "mic.fill") {
+                        Button("Ses Kaydet", systemImage: "mic.fill") {
                             focused = false
                             Task { if let n = await voice.start() { note.audio = n; fresh = n } }
                         }
@@ -37,10 +37,10 @@ struct NoteSheet: View {
                     if voice.denied { Text("Mikrofon izni kapalı; iPhone Ayarları'ndan açabilirsiniz.").font(.footnote).foregroundStyle(.orange) }
                 }
                 if exists {
-                    Button("Notu sil", role: .destructive) { AppData.shared.delete(note); saved = true; dismiss() }
+                    Button("Notu Sil", role: .destructive) { AppData.shared.delete(note); saved = true; dismiss() }
                 }
             }
-            .navigationTitle(exists ? "Not" : "Buraya not")
+            .navigationTitle(exists ? "Not" : "Yeni Not")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }

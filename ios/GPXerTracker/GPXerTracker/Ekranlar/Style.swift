@@ -61,6 +61,14 @@ enum Fmt {
         return m < 60 ? "\(m) dk" : m % 60 == 0 ? "\(m / 60) sa" : "\(m / 60) sa \(m % 60) dk"
     }
 
+    /// "Bugün", "Dün", "23 Aralık Çarşamba"; başka yılda yıl da yazılır.
+    static func day(_ d: Date) -> String {
+        let c = Calendar.current
+        if c.isDateInToday(d) { return "Bugün" }
+        if c.isDateInYesterday(d) { return "Dün" }
+        return c.isDate(d, equalTo: Date(), toGranularity: .year) ? d.formatted(.dateTime.day().month(.wide).weekday(.wide)) : d.formatted(.dateTime.day().month(.wide).year())
+    }
+
     static func clock(_ t: Double) -> String { Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .shortened) }
 }
 

@@ -82,25 +82,17 @@ private struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Image(systemName: entry.icon).font(.footnote.bold()).frame(width: 28, height: 28).background(.white.opacity(0.2), in: .circle)
-                        Spacer()
-                        Text("GPXer").font(.caption2.bold()).opacity(0.7)
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Image(systemName: entry.icon).font(.title2).foregroundStyle(entry.color)
                     Spacer()
-                    Text(entry.title).font(.footnote.weight(.semibold)).opacity(0.85).lineLimit(1)
-                    Text(entry.distance).font(.system(size: 30, weight: .semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                    Text("bugün").font(.caption).opacity(0.7)
+                    Text("Bugün").font(.subheadline).foregroundStyle(.secondary)
+                    Text(entry.distance).font(.title.weight(.semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                    Text(entry.title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .containerBackground(for: .widget) {
-            LinearGradient(colors: entry.stale ? [.orange, Color(red: 0.65, green: 0.27, blue: 0.1)] : entry.state?.recording != true ? [.gray, Color(white: 0.3)]
-                : [Color(red: 0.12, green: 0.30, blue: 0.93), Color(red: 0.45, green: 0.21, blue: 0.82)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
+        .containerBackground(.background, for: .widget)
     }
 }
 
@@ -108,16 +100,16 @@ private struct TodayView: View {
 struct TripWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripActivity.self) { c in
-            HStack(spacing: 14) {
-                Image(systemName: icon(c)).font(.title3.bold()).foregroundStyle(.white).frame(width: 46, height: 46).background(tint(c).gradient, in: .circle)
+            HStack(spacing: 12) {
+                Image(systemName: icon(c)).font(.headline).foregroundStyle(.white).frame(width: 40, height: 40).background(tint(c), in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(c)).font(.headline)
-                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.title3.weight(.semibold)).foregroundStyle(tint(c)) }
+                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title2.weight(.semibold)).monospacedDigit()
-                    Text(c.state.moving ? "bugün \(km(c.state.today))" : "bugün").font(.caption).foregroundStyle(.secondary)
+                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.weight(.semibold)).monospacedDigit()
+                    Text(c.state.moving ? "bugün \(km(c.state.today))" : "bugün").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .padding()
@@ -127,7 +119,7 @@ struct TripWidget: Widget {
                     Label(title(c), systemImage: icon(c)).font(.headline).foregroundStyle(tint(c)).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.bold()).monospacedDigit()
+                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.weight(.semibold)).monospacedDigit()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {

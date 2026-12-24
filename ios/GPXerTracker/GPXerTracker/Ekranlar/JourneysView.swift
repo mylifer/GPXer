@@ -10,19 +10,10 @@ struct JourneysView: View {
     var body: some View {
         List {
             ForEach(list) { j in
-                NavigationLink(value: Route.journey(j.id)) {
-                    HStack(spacing: 13) {
-                        RoundIcon(name: "suitcase.fill", color: .orange)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Overline(j.dates)
-                            Text(j.name).font(.body.weight(.semibold))
-                        }
-                    }
-                }
-                .panelRow(9)
+                NavigationLink(value: Route.journey(j.id)) { ItemRow(icon: "suitcase.fill", color: .orange, title: j.name, subtitle: j.dates) }
             }
         }
-        .panelList()
+        .screenList()
         .stage(MapScene(key: "geziler", fit: .none, fitKey: "geziler"))
         .overlay {
             if list.isEmpty { ContentUnavailableView("Gezi yok", systemImage: "suitcase", description: Text("Birkaç günü bir gezide toplayın; haritası, fotoğrafları ve notlarıyla PDF ya da resim olarak paylaşın.")) }
@@ -30,7 +21,7 @@ struct JourneysView: View {
         .navigationTitle("Geziler")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Yeni gezi", systemImage: "plus") {
+            Button("Yeni Gezi", systemImage: "plus") {
                 let today = LogStore.dayName(Date())
                 editing = Journey(name: "", from: today, to: today)
             }
@@ -62,7 +53,7 @@ private struct JourneySheet: View {
                 DatePicker("İlk gün", selection: $from, in: ...Date(), displayedComponents: .date)
                 DatePicker("Son gün", selection: $to, in: from..., displayedComponents: .date)
                 if exists {
-                    Section { Button("Geziyi sil", role: .destructive) { AppData.shared.delete(journey); dismiss() } } footer: { Text("Günler ve izler silinmez.") }
+                    Section { Button("Geziyi Sil", role: .destructive) { AppData.shared.delete(journey); dismiss() } } footer: { Text("Günler ve izler silinmez.") }
                 }
             }
             .navigationTitle("Gezi")
@@ -110,7 +101,7 @@ struct JourneyView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Düzenle", systemImage: "pencil") { editing = journey }
                 Menu("Paylaş", systemImage: "square.and.arrow.up") {
-                    Button("PDF günlük", systemImage: "doc.richtext") { make(pdf: true) }
+                    Button("PDF Günlük", systemImage: "doc.richtext") { make(pdf: true) }
                     Button("Resim", systemImage: "photo") { make(pdf: false) }
                 }
                 .disabled(content == nil || making != nil)
@@ -130,49 +121,40 @@ struct JourneyView: View {
 
     private func page(_ c: JourneyContent) -> some View {
         List {
-            VStack(alignment: .leading, spacing: 3) {
-                Overline(c.journey.dates)
-                Text(c.journey.name).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.7)
-                Text(c.totals + (c.photoCount > 0 ? " · \(c.photoCount) fotoğraf" : "")).foregroundStyle(.secondary)
-            }
-            .panelRow(4)
-            if DayPhotos.canAsk {
-                Button("O günlerin fotoğraflarını ekle", systemImage: "photo") {
-                    Task {
-                        await DayPhotos.ask()
-                        content = await JourneyContent.load(c.journey)
+            Section {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.journey.dates).font(.headline)
+                    Text(c.totals + (c.photoCount > 0 ? " · \(c.photoCount) fotoğraf" : "")).font(.subheadline).foregroundStyle(.secondary)
+                }
+                if DayPhotos.canAsk {
+                    Button("Fotoğrafları Ekle") {
+                        Task {
+                            await DayPhotos.ask()
+                            content = await JourneyContent.load(c.journey)
+                        }
                     }
                 }
-                .buttonStyle(.bordered)
-                .panelRow()
-            }
+            } footer: { Text("Gizli yerlerin çevresi haritada ve paylaşımda gösterilmez.") }
             ForEach(c.days) { d in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(d.title).font(.headline)
-                    Text(d.line).foregroundStyle(.secondary)
+                Section(d.title) {
+                    let line = Text(d.line).font(.subheadline)
+                    if let s = d.day { NavigationLink(value: Route.day(s)) { line } } else { line }
                     if !d.photos.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack { ForEach(d.photos) { p in PhotoThumb(photo: p).frame(width: 90, height: 90).clipShape(.rect(cornerRadius: 12)) } }
+                            HStack(spacing: 8) { ForEach(d.photos) { p in PhotoThumb(photo: p).frame(width: 90, height: 90).clipShape(.rect(cornerRadius: 10)) } }
                         }
                     }
                     ForEach(d.notes) { n in Label(n.title, systemImage: "note.text").font(.subheadline) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .outlined()
-                // Ok işareti kartın dışında kalmasın diye bağlantı arkadadır.
-                .background { if let s = d.day { NavigationLink(value: Route.day(s)) { EmptyView() }.opacity(0) } }
-                .panelRow(5)
             }
-            Text("Gizli yerlerin çevresi haritada ve paylaşımda gösterilmez.").font(.footnote).foregroundStyle(.secondary).panelRow()
         }
-        .panelList()
+        .screenList()
         .stage(scene(c))
     }
 
     private func scene(_ c: JourneyContent) -> MapScene {
         let key = "gezi-\(c.journey.id)-\(c.journey.from)-\(c.journey.to)"
-        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines), color: UIColor(Design.accent))], fitKey: key)
+        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines), color: .systemBlue)], fitKey: key)
     }
 
     private func make(pdf: Bool) {

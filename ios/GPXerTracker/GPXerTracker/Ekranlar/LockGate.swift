@@ -60,7 +60,7 @@ private struct LockView: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary)
-            Button("Kilidi aç", action: open).buttonStyle(.borderedProminent)
+            Button("Kilidi Aç", action: open).buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
