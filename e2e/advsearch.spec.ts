@@ -14,6 +14,8 @@ test("gelişmiş arama: ölçütler önizlenir, arama adıyla kaydedilir ve pale
   await expect(app.locator("fieldset", { hasText: "Kayıtlı aramalar" })).toContainText("Hafta sonu gezileri");
   await app.getByLabel("Günler").selectOption("");
   await app.getByLabel("En az km").fill("300");
+  // Önizleme bir sonraki çizimde yenilenir; eski sayı okunmasın.
+  await expect(app.getByTestId("adv-count")).not.toHaveText(`${all} kayıt uyuyor.`);
   const long = Number((await app.getByTestId("adv-count").textContent())!.split(" ")[0]);
   expect(long).toBeGreaterThan(0);
   expect(long).toBeLessThan(all);
