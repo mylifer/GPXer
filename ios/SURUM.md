@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.3.2
+- Tek GPXer klasörü: aktarma, bilgisayarla eşitleme ve Arşiv aynı klasörü
+  kullanır. Bilgisayarda da Ayarlar → GPXer klasörü'nde aynısını seçin.
+- Bilgisayardaki kayıtlar Arşiv'e kendiliğinden gelir (bilgisayarda “Diğer
+  bilgisayarlarla eşitle” açıksa). Telefonda olan günler ikinci kez görünmez.
+- Arşiv için ayrı seçilmiş klasör olduğu gibi çalışır.
+
 0.3.1
 - Başka saat dilimine gidince aktarılan günler arasında saat kaybolmuyor.
 - Aktarma sürerken yapılan düzeltme unutulmuyor.
