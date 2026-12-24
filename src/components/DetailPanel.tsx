@@ -17,6 +17,8 @@ import {
   IconZoomIn,
 } from "@tabler/icons-react";
 import { Btn, IconBtn } from "../ui/primitives";
+import { isModern } from "../ui/mode";
+import { InfoLine, MoreActions } from "../ui/DetailExtras";
 import { weatherDays, weatherFor, weatherLabel, type WeatherDay } from "../weather";
 import { isPhoneFile } from "../phoneFiles";
 import { fmtCo2, fmtFuel, fmtMoney, fuelFor, type FuelPrefs } from "../fuel";
@@ -576,6 +578,7 @@ export function DetailPanel(p: Props) {
   /** Durakta biriken noktaların sadeleştirilmesiyle düşenler (sıçramalardan ayrı). */
   const collapsed = s.collapsedPoints ?? 0;
   const tz = tzOf(s);
+  const [infoOpen, setInfoOpen] = useState(false);
   const dragStart = useRef<{ y: number; h: number } | null>(null);
   const available = useMemo(() => (p.detail ? ALL_METRICS.filter((m) => hasMetric(p.detail!, m)) : []), [p.detail]);
   const timeOk = p.detail ? canUseTime(p.detail) : false;
@@ -617,6 +620,17 @@ export function DetailPanel(p: Props) {
     p.onResize(Math.max(200, Math.min(max, dragStart.current.h + dragStart.current.y - e.clientY)));
   };
 
+  const fileInfo = (
+    <>
+      {s.fileName} · {fmtBytes(s.fileSize)} · {fmtNumber(st.pointCount)} nokta
+      {st.segmentCount > 1 && ` · ${st.segmentCount} parça`}
+      {s.waypoints.length > 0 && ` · ${s.waypoints.length} işaret`}
+      {s.removedPoints > 0 && ` · ${fmtNumber(s.removedPoints)} GPS sıçraması ayıklandı`}
+      {collapsed > 0 && ` · duraklamalarda ${fmtNumber(collapsed)} nokta sadeleştirildi`}
+    </>
+  );
+  const noPlay = !d || d.lat.length < 2;
+
   return (
     <section className="detail" style={{ height: p.height }}>
       <div
@@ -633,13 +647,11 @@ export function DetailPanel(p: Props) {
           <div className="muted">
             {fmtDateTime(st.startTime, tz)}
             {tz && ` (${tz})`}
-            {isPhoneFile(s.fileName) && " · iPhone'dan geldi"} · {s.fileName} · {fmtBytes(s.fileSize)} · {fmtNumber(st.pointCount)} nokta
-            {st.segmentCount > 1 && ` · ${st.segmentCount} parça`}
-            {s.waypoints.length > 0 && ` · ${s.waypoints.length} işaret`}
-            {s.removedPoints > 0 && ` · ${fmtNumber(s.removedPoints)} GPS sıçraması ayıklandı`}
-            {collapsed > 0 && ` · duraklamalarda ${fmtNumber(collapsed)} nokta sadeleştirildi`}
+            {isPhoneFile(s.fileName) && " · iPhone'dan geldi"}
+            {!isModern && <> · {fileInfo}</>}
           </div>
           {placeLabel(s) && <div className="muted place-line">{placeLabel(s)}</div>}
+          {isModern && <InfoLine summary={s} meta={p.meta} open={infoOpen} onToggle={() => setInfoOpen((v) => !v)} />}
           {p.overlaps.length > 0 && (
             <div className="overlap-line">
               <span>Bu kayıtla çakışan:</span>
@@ -668,6 +680,8 @@ export function DetailPanel(p: Props) {
           <Btn icon={<IconArrowBackUp size={15} />} emoji="↶" onClick={p.onUndoRewrite} title="Kaydın düzeltmeden önceki haline dön">
             Düzeltmeyi geri al
           </Btn>
+        ) : isModern ? (
+          p.rewriting && <span className="muted">{p.rewriting === "elevation" ? "Yükseklikler alınıyor…" : "Yola oturtuluyor…"}</span>
         ) : (
           <>
             <Btn
@@ -695,18 +709,56 @@ export function DetailPanel(p: Props) {
         <Btn icon={<IconDeviceFloppy size={15} />} onClick={p.onExportGpx} title="Farklı kaydet (GPX, KML, TCX, FIT) (Ctrl/⌘+S)">
           Farklı kaydet…
         </Btn>
+        {isModern && (
+          <MoreActions
+            actions={[
+              { label: "Hikâye", hint: "Harita, istatistikler ve fotoğraflarla tek sayfalık gezi hikâyesi (HTML)", icon: <IconBook size={16} />, run: p.onStory },
+              { label: "Video", hint: "Yolculuğu haritada çizerek video olarak kaydet", icon: <IconVideo size={16} />, run: p.onVideo, disabled: noPlay },
+              { label: "Noktaları düzenle", hint: "İzin bir noktasını taşıyın ya da silin; geri alınabilir", icon: <IconPointer size={16} />, run: p.onEditMode, disabled: !d || p.editMode },
+              ...(p.onUndoRewrite
+                ? []
+                : [
+                    {
+                      label: "Yüksekliği düzelt",
+                      hint: "Gürültülü yüksekliği arazi verisiyle değiştirir; internet gerekir, geri alınabilir",
+                      icon: <IconMountain size={16} />,
+                      run: () => p.onRewrite("elevation"),
+                      disabled: p.rewriting != null,
+                    },
+                    ...(isSparse(s)
+                      ? [
+                          {
+                            label: "Yola oturt",
+                            hint: "Seyrek noktalı kaydı yollara oturtur; internet gerekir, geri alınabilir",
+                            icon: <IconRoad size={16} />,
+                            run: () => p.onRewrite("snap"),
+                            disabled: p.rewriting != null,
+                          },
+                        ]
+                      : []),
+                  ]),
+            ]}
+          />
+        )}
         <IconBtn icon={<IconX size={18} />} glyph="×" label="Kapat (Esc)" onClick={p.onClose} />
       </header>
-      <MetaEditor
-        summary={s}
-        meta={p.meta}
-        allTags={p.allTags}
-        allPeople={p.allPeople}
-        onChange={p.onMeta}
-        onAttach={p.onAttach}
-        onDetach={p.onDetach}
-        onOpenAttachment={p.onOpenAttachment}
-      />
+      {(!isModern || infoOpen) && (
+        <MetaEditor
+          summary={s}
+          meta={p.meta}
+          allTags={p.allTags}
+          allPeople={p.allPeople}
+          onChange={p.onMeta}
+          onAttach={p.onAttach}
+          onDetach={p.onDetach}
+          onOpenAttachment={p.onOpenAttachment}
+        />
+      )}
+      {isModern && infoOpen && (
+        <div className="record-info muted" data-testid="file-info">
+          {fileInfo}
+        </div>
+      )}
       <div className="detail-toolbar">
         <div className="chips" role="group" aria-label="Grafikte gösterilecekler">
           {ALL_METRICS.filter((m) => available.includes(m)).map((m) => (
@@ -781,54 +833,64 @@ export function DetailPanel(p: Props) {
             icon={p.playing ? <IconPlayerPauseFilled size={14} /> : <IconPlayerPlayFilled size={14} />}
             emoji={p.playing ? "❚❚" : "▶"}
             onClick={p.onPlay}
-            disabled={!d || d.lat.length < 2}
-            title={d && d.lat.length < 2 ? "Oynatmak için en az iki nokta gerekir" : "Oynat / duraklat (Boşluk)"}
+            disabled={noPlay}
+            title={d && noPlay ? "Oynatmak için en az iki nokta gerekir" : "Oynat / duraklat (Boşluk)"}
           >
             {p.playing ? "Duraklat" : "Oynat"}
           </Btn>
-          <Btn
-            icon={<IconVideo size={15} />}
-            emoji="🎥"
-            onClick={p.onVideo}
-            disabled={!d || d.lat.length < 2}
-            title="Yolculuğu haritada çizerek video olarak kaydet"
-          >
-            Video
-          </Btn>
-          <Btn
-            icon={<IconPointer size={15} />}
-            emoji="✥"
-            active={p.editMode}
-            onClick={p.onEditMode}
-            disabled={!d}
-            title="Haritada izin bir noktasına tıklayın: sürükleyerek taşıyın ya da silin (Delete). Değişiklikler geri alınabilir."
-          >
-            Noktaları düzenle
-          </Btn>
+          {!isModern && (
+            <Btn
+              icon={<IconVideo size={15} />}
+              emoji="🎥"
+              onClick={p.onVideo}
+              disabled={!d || d.lat.length < 2}
+              title="Yolculuğu haritada çizerek video olarak kaydet"
+            >
+              Video
+            </Btn>
+          )}
+          {(!isModern || p.editMode) && (
+            <Btn
+              icon={<IconPointer size={15} />}
+              emoji="✥"
+              active={p.editMode}
+              onClick={p.onEditMode}
+              disabled={!d}
+              title="Haritada izin bir noktasına tıklayın: sürükleyerek taşıyın ya da silin (Delete). Değişiklikler geri alınabilir."
+            >
+              Noktaları düzenle
+            </Btn>
+          )}
           {p.editMode && p.editIdx != null && (
             <Btn icon={<IconTrash size={15} />} emoji="🗑" danger onClick={p.onDeletePoint} title="Seçili noktayı sil (Delete)">
               Noktayı sil
             </Btn>
           )}
-          <Btn
-            icon={<IconBook size={15} />}
-            emoji="📖"
-            onClick={p.onStory}
-            title="Harita, istatistikler, gün gün döküm, yükseklik ve fotoğraflarla tek sayfalık gezi hikâyesi (HTML)"
-          >
-            Hikâye
-          </Btn>
-          <select value={p.playSpeed} onChange={(e) => p.onPlaySpeed(Number(e.target.value))} title="Oynatma hızı">
-            {PLAY_SPEEDS.map((v) => (
-              <option key={v} value={v}>
-                {v}×
-              </option>
-            ))}
-          </select>
-          <label className="check">
-            <input type="checkbox" checked={p.follow} onChange={(e) => p.onFollow(e.target.checked)} />
-            Takip et
-          </label>
+          {!isModern && (
+            <Btn
+              icon={<IconBook size={15} />}
+              emoji="📖"
+              onClick={p.onStory}
+              title="Harita, istatistikler, gün gün döküm, yükseklik ve fotoğraflarla tek sayfalık gezi hikâyesi (HTML)"
+            >
+              Hikâye
+            </Btn>
+          )}
+          {(!isModern || p.playing) && (
+            <>
+              <select value={p.playSpeed} onChange={(e) => p.onPlaySpeed(Number(e.target.value))} title="Oynatma hızı">
+                {PLAY_SPEEDS.map((v) => (
+                  <option key={v} value={v}>
+                    {v}×
+                  </option>
+                ))}
+              </select>
+              <label className="check">
+                <input type="checkbox" checked={p.follow} onChange={(e) => p.onFollow(e.target.checked)} />
+                Takip et
+              </label>
+            </>
+          )}
         </div>
       </div>
 

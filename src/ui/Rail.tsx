@@ -1,22 +1,46 @@
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { Menu, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   IconBookmarks,
   IconCalendarEvent,
   IconChartBar,
   IconCommand,
+  IconDots,
   IconFilePlus,
+  IconFilterSearch,
   IconFolderOpen,
   IconHelp,
-  IconFilterSearch,
   IconHistory,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconPlus,
   IconRoute,
   IconSettings,
 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
-/** Modern görünümde soldaki simge çubuğu: sık kullanılan işler tek tıkla. */
+interface ItemProps extends ComponentPropsWithoutRef<"button"> {
+  text: string;
+  /** Kısayoluyla birlikte tam adı. */
+  label: string;
+  icon: ReactNode;
+  /** Menü açan düğmede ipucu menünün üstüne binerdi. */
+  menu?: boolean;
+}
+
+/** Simgesi ve kısa adı olan düğme. Menü hedefi de olabildiği için ref alır. */
+const Item = forwardRef<HTMLButtonElement, ItemProps>(function Item({ text, label, icon, menu, ...rest }, ref) {
+  return (
+    <Tooltip label={label} position="right" disabled={menu}>
+      <UnstyledButton {...rest} ref={ref} className="rail-item" aria-label={label}>
+        {icon}
+        <span>{text}</span>
+      </UnstyledButton>
+    </Tooltip>
+  );
+});
+
+/** Modern görünümde soldaki çubuk: sık kullanılan işler yazılı, ötekiler
+ * "Diğer" menüsünde. */
 export function Rail(p: {
   sidebarOpen: boolean;
   hasFiles: boolean;
@@ -33,36 +57,50 @@ export function Rail(p: {
   onHelp(): void;
   onSettings(): void;
 }) {
-  const item = (label: string, icon: ReactNode, onClick: () => void, disabled = false) => (
-    <Tooltip label={label} position="right" key={label}>
-      <ActionIcon size={36} radius="md" onClick={onClick} disabled={disabled} aria-label={label}>
-        {icon}
-      </ActionIcon>
-    </Tooltip>
-  );
   const s = 20;
+  const row = (text: string, icon: ReactNode, onClick: () => void, keys?: string, disabled = false) => (
+    <Menu.Item leftSection={icon} onClick={onClick} disabled={disabled} rightSection={keys && <kbd className="menu-key">{keys}</kbd>}>
+      {text}
+    </Menu.Item>
+  );
   return (
     <nav className="rail" aria-label="Araçlar">
-      <div className="rail-logo" aria-hidden>
-        G
-      </div>
-      {item(
-        p.sidebarOpen ? "Kenar çubuğunu gizle (Ctrl/⌘+B)" : "Kenar çubuğunu göster (Ctrl/⌘+B)",
-        p.sidebarOpen ? <IconLayoutSidebarLeftCollapse size={s} /> : <IconLayoutSidebarLeftExpand size={s} />,
-        p.onToggleSidebar,
+      {!p.sidebarOpen && (
+        <Item text="Kayıtlar" label="Kayıt listesini göster (Ctrl/⌘+B)" icon={<IconLayoutSidebarLeftExpand size={s} />} onClick={p.onToggleSidebar} />
       )}
-      {item("Dosya aç (Ctrl/⌘+O)", <IconFilePlus size={s} />, p.onOpenFiles)}
-      {item("Klasör aç (Ctrl/⌘+Shift+O)", <IconFolderOpen size={s} />, p.onOpenFolder)}
-      {item("Özet (Ctrl/⌘+I)", <IconChartBar size={s} />, p.onSummary, !p.hasFiles)}
-      {item("Gün akışı", <IconCalendarEvent size={s} />, p.onDay, !p.hasFiles)}
-      {item("Tarihe git (G)", <IconHistory size={s} />, p.onGoTo, !p.hasFiles)}
-      {item("Gelişmiş arama", <IconFilterSearch size={s} />, p.onSearch, !p.hasFiles)}
-      {item("Yer imleri listesi", <IconBookmarks size={s} />, p.onBookmarks)}
-      {item("Rota planla", <IconRoute size={s} />, p.onPlan)}
-      {item("Komut paleti (Ctrl/⌘+K)", <IconCommand size={s} />, p.onPalette)}
+      <Menu shadow="md" width={230} position="right-start">
+        <Menu.Target>
+          <Item menu text="Ekle" label="Kayıt ekle" icon={<IconPlus size={s} />} />
+        </Menu.Target>
+        <Menu.Dropdown>
+          {row("Dosya aç", <IconFilePlus size={16} />, p.onOpenFiles, "Ctrl/⌘+O")}
+          {row("Klasör aç", <IconFolderOpen size={16} />, p.onOpenFolder, "Ctrl/⌘+⇧+O")}
+        </Menu.Dropdown>
+      </Menu>
+      <Item text="Özet" label="Özet (Ctrl/⌘+I)" icon={<IconChartBar size={s} />} onClick={p.onSummary} disabled={!p.hasFiles} />
+      <Item text="Günler" label="Gün akışı" icon={<IconCalendarEvent size={s} />} onClick={p.onDay} disabled={!p.hasFiles} />
+      <Item text="Tarihe git" label="Tarihe git (G)" icon={<IconHistory size={s} />} onClick={p.onGoTo} disabled={!p.hasFiles} />
+      <Item text="Rota" label="Rota planla" icon={<IconRoute size={s} />} onClick={p.onPlan} />
+      <Menu shadow="md" width={270} position="right-start">
+        <Menu.Target>
+          <Item menu text="Diğer" label="Diğer araçlar" icon={<IconDots size={s} />} />
+        </Menu.Target>
+        <Menu.Dropdown>
+          {row("Komut paleti", <IconCommand size={16} />, p.onPalette, "Ctrl/⌘+K")}
+          {row("Gelişmiş arama", <IconFilterSearch size={16} />, p.onSearch, undefined, !p.hasFiles)}
+          {row("Yer imleri listesi", <IconBookmarks size={16} />, p.onBookmarks)}
+          {row(
+            p.sidebarOpen ? "Kayıt listesini gizle" : "Kayıt listesini göster",
+            p.sidebarOpen ? <IconLayoutSidebarLeftCollapse size={16} /> : <IconLayoutSidebarLeftExpand size={16} />,
+            p.onToggleSidebar,
+            "Ctrl/⌘+B",
+          )}
+          <Menu.Divider />
+          {row("Kısayollar ve yardım", <IconHelp size={16} />, p.onHelp, "?")}
+        </Menu.Dropdown>
+      </Menu>
       <div className="rail-spacer" />
-      {item("Kısayollar ve yardım (?)", <IconHelp size={s} />, p.onHelp)}
-      {item("Ayarlar (Ctrl/⌘+,)", <IconSettings size={s} />, p.onSettings)}
+      <Item text="Ayarlar" label="Ayarlar (Ctrl/⌘+,)" icon={<IconSettings size={s} />} onClick={p.onSettings} />
     </nav>
   );
 }

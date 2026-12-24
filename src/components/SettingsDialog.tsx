@@ -267,11 +267,11 @@ export function SettingsDialog({
             <Switch label="iPhone ile eşitle" checked={plan.phone} disabled={!plan.main} onChange={(phone) => setPlan({ ...plan, phone })} />
           </Row>
           <Row
-            title="Diğer bilgisayarlarla eşitle"
+            title="İzlerimi telefonda ve diğer bilgisayarlarda göster"
             help="Bütün kütüphane bu klasöre kopyalanır; açılışta ve 15 dakikada bir eşitlenir."
             more="Kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları eşitlenir. Bir bilgisayarda silinen kayıt öbürlerinde çöp kutusuna taşınır; bu yüzden eşitleme yedek yerine geçmez."
           >
-            <Switch label="Diğer bilgisayarlarla eşitle" checked={plan.computers} disabled={!plan.main} onChange={(computers) => setPlan({ ...plan, computers })} />
+            <Switch label="İzlerimi telefonda ve diğer bilgisayarlarda göster" checked={plan.computers} disabled={!plan.main} onChange={(computers) => setPlan({ ...plan, computers })} />
           </Row>
           {plan.computers && (
             <Row title="Son eşitleme" help={syncUnsaved ? "Önce ayarları kaydedin" : syncLast != null ? fmtTimestamp(syncLast, undefined) : "Henüz eşitlenmedi."}>

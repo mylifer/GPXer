@@ -1,4 +1,4 @@
-import { answer, emit, expect, ruleStore, test } from "./app";
+import { answer, emit, expect, openMore, ruleStore, test } from "./app";
 
 /** Genel denetimde bulunan hataların gerileme testleri. */
 
@@ -9,7 +9,7 @@ const openPalette = async (app: import("@playwright/test").Page, text: string) =
 };
 
 test("gelişmiş arama: ondalıklı kilometre virgülle yazılabilir", async ({ app }) => {
-  await app.getByRole("button", { name: /Gelişmiş arama/ }).first().click();
+  await openMore(app, "Gelişmiş arama");
   const km = app.getByLabel("En az km");
   await km.pressSequentially("2,5");
   await expect(km).toHaveValue("2,5");
@@ -47,7 +47,7 @@ test("filtreyle gizlenen kayıt çoklu seçimde kalmaz", async ({ app }) => {
   await rows.nth(0).click({ modifiers: ["Control"] });
   await rows.nth(1).click({ modifiers: ["Control"] });
   await expect(app.getByText("2 kayıt seçili")).toBeVisible();
-  await app.getByRole("button", { name: /Gelişmiş arama/ }).first().click();
+  await openMore(app, "Gelişmiş arama");
   await app.getByLabel("Metin", { exact: true }).fill("hiçbir kayda uymayan metin");
   await app.getByRole("button", { name: "Uygula" }).click();
   await expect(app.getByText(/kayıt seçili/)).toHaveCount(0);
@@ -86,7 +86,7 @@ test("açılışta okunamayan veri dosyası bildirilir", async ({ app, mock }) =
 });
 
 test("paletten açılan pencere kapanınca odak eski yerine döner", async ({ app }) => {
-  const search = app.getByRole("button", { name: /Gelişmiş arama/ }).first();
+  const search = app.getByRole("button", { name: "Filtrele", exact: true });
   await search.focus();
   await openPalette(app, "Ayarlar");
   await expect(app.getByRole("dialog", { name: "Ayarlar" })).toBeVisible();
@@ -117,7 +117,8 @@ test.describe("İngilizce", () => {
     // Sayı ile birim ayrı düğümlerde: yalnızca sayı yenilenir.
     const shown = app.locator(".sidebar, aside").getByText(/recordings? shown/);
     const filter = async (weekday: string) => {
-      await app.getByRole("button", { name: /Advanced search/ }).first().click();
+      await app.getByRole("button", { name: "More tools" }).click();
+      await app.getByRole("menuitem", { name: "Advanced search" }).click();
       await app.locator(".adv-search select").first().selectOption(weekday);
       await app.locator(".adv-search button[type=submit]").click();
     };

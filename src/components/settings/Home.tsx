@@ -135,13 +135,13 @@ export function SettingsHome({
         </Tile>
         <Tile
           icon={IconDeviceLaptop}
-          title="Diğer bilgisayarlar"
+          title="Telefon ve diğer bilgisayarlar"
           state={plan.computers ? "ok" : "off"}
           badge={plan.computers ? "Açık" : "Kapalı"}
           onOpen={() => onOpen("sync", "main-folder")}
-          action={<Switch label="Diğer bilgisayarlarla eşitle" checked={plan.computers} disabled={!plan.main} onChange={(computers) => onPlan({ ...plan, computers })} />}
+          action={<Switch label="İzlerimi telefonda ve diğer bilgisayarlarda göster" checked={plan.computers} disabled={!plan.main} onChange={(computers) => onPlan({ ...plan, computers })} />}
         >
-          {!plan.computers ? "Yalnızca bu bilgisayar." : synced ? t(`Son eşitleme: ${synced}`) : "Henüz eşitlenmedi."}
+          {!plan.computers ? "İzler yalnızca bu bilgisayarda." : synced ? t(`Son eşitleme: ${synced}`) : "Henüz eşitlenmedi."}
         </Tile>
         <Tile
           icon={IconShieldCheck}

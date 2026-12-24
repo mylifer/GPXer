@@ -1,8 +1,10 @@
-import { memo, useMemo } from "react";
-import { ActionIcon, Badge, Button, Checkbox, CloseButton, Group, Progress, Select, TextInput, Tooltip } from "@mantine/core";
+import { memo, useMemo, useState } from "react";
+import { Badge, Button, Checkbox, CloseButton, Group, Menu, Progress, Select, TextInput, Tooltip } from "@mantine/core";
 import {
+  IconAdjustmentsHorizontal,
   IconArrowsDiff,
-  IconCalendarEvent,
+  IconArrowsSort,
+  IconCheck,
   IconCopy,
   IconDeviceMobile,
   IconBook,
@@ -10,9 +12,7 @@ import {
   IconEye,
   IconEyeOff,
   IconFileSpreadsheet,
-  IconFilterOff,
   IconGitMerge,
-  IconHistory,
   IconMarquee2,
   IconSearch,
   IconTag,
@@ -29,6 +29,20 @@ import { DateRange } from "../components/DateRange";
 import { FileList } from "../components/FileList";
 import type { SidebarProps } from "../components/Sidebar";
 import { useDebouncedText } from "../hooks/useDebouncedText";
+import { activeFilters } from "./activeFilters";
+
+const SORTS: [SortKey, string][] = [
+  ["date-desc", "Yeni → eski"],
+  ["date-asc", "Eski → yeni"],
+  ["name", "Ad"],
+  ["distance", "Mesafe"],
+];
+const GROUPS: [GroupBy, string][] = [
+  ["month", "Aya göre"],
+  ["year", "Yıla göre"],
+  ["trip", "Geziye göre"],
+  ["none", "Gruplama yok"],
+];
 
 /** Modern görünümde kayıt listesi: arama, filtreler, liste ve toplamlar. */
 export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
@@ -44,6 +58,8 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
   const [query, setQuery] = useDebouncedText(p.filters.query, (q) => set({ query: q }));
   const filtered = p.shown.length !== p.files.length;
   const anyFilter = filtersActive(p.filters);
+  const active = activeFilters(p.filters, p.routeLabel ?? null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hiddenCount = p.shown.length - totals.visible;
   const multi = [...p.multi];
   const showMultiHint = !p.multiHintSeen && !!p.selected && multi.length <= 1 && p.shown.length > 1;
@@ -61,11 +77,9 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
         )}
         <span className="spacer" />
         {anyFilter && (
-          <Tooltip label="Filtreleri sıfırla">
-            <ActionIcon size="sm" onClick={() => p.onFilters(resetFilters(p.filters))} aria-label="Filtreleri sıfırla">
-              <IconFilterOff size={16} />
-            </ActionIcon>
-          </Tooltip>
+          <button className="link small" onClick={() => p.onFilters(resetFilters(p.filters))}>
+            Filtreleri sıfırla
+          </button>
         )}
       </div>
 
@@ -94,141 +108,154 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
 
       {p.files.length > 0 && (
         <div className="filters">
-          <TextInput
-            size="xs"
-            placeholder="Ad, yer, etiket ya da notta ara…"
-            leftSection={<IconSearch size={14} />}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-            rightSection={query ? <CloseButton size="xs" onClick={() => setQuery("")} aria-label="Aramayı temizle" /> : null}
-          />
-          <DateRange from={p.filters.from} to={p.filters.to} years={p.years} onChange={(from, to) => set({ from, to })} />
-          {(p.filters.from || p.filters.to) && (
-            <Checkbox
+          <Group gap={6} wrap="nowrap">
+            <TextInput
               size="xs"
-              label="Tarihsiz kayıtları da göster"
-              checked={p.filters.includeUndated}
-              onChange={(e) => set({ includeUndated: e.currentTarget.checked })}
+              style={{ flex: 1 }}
+              placeholder="Ad, yer, etiket ya da notta ara…"
+              leftSection={<IconSearch size={14} />}
+              value={query}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              rightSection={query ? <CloseButton size="xs" onClick={() => setQuery("")} aria-label="Aramayı temizle" /> : null}
             />
-          )}
-          <Group gap={6} grow wrap="nowrap">
-            <Select
+            <Button
               size="xs"
-              aria-label="Etkinlik türüne göre filtrele"
-              allowDeselect={false}
-              value={p.filters.activity}
-              onChange={(v) => set({ activity: v ?? "" })}
-              data={[opt("", "Tüm türler"), ...ACTIVITIES.map((a) => ({ value: a.id, label: `${a.icon} ${t(a.label)}` }))]}
-            />
-            <Select
-              size="xs"
-              aria-label="Etikete göre filtrele"
-              allowDeselect={false}
-              disabled={!p.allTags.length}
-              value={p.filters.tag}
-              onChange={(v) => set({ tag: v ?? "" })}
-              data={[opt("", p.allTags.length ? "Tüm etiketler" : "Etiket yok"), ...p.allTags.map((x) => ({ value: x, label: x }))]}
-            />
-          </Group>
-          <Group gap={6}>
-            <Tooltip label="Haritada sürükleyerek bir alan çizin; yalnızca oradan geçen kayıtlar listelenir">
-              <Button
-                size="compact-xs"
-                variant={p.areaMode ? "filled" : "light"}
-                leftSection={<IconMarquee2 size={14} />}
-                onClick={() => p.onAreaMode(!p.areaMode)}
-              >
-                Alan seç
-              </Button>
-            </Tooltip>
-            <Tooltip
-              label={
-                p.overlaps.size
-                  ? "Yalnızca zamanı başka bir kayıtla en az 30 dakika çakışan kayıtları göster (ör. aynı anda iki cihazla kaydedilenler)"
-                  : "Zamanı çakışan kayıt yok"
-              }
+              px={10}
+              variant={filtersOpen ? "light" : "default"}
+              leftSection={<IconAdjustmentsHorizontal size={15} />}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
             >
-              <Button
-                size="compact-xs"
-                variant={p.filters.overlap ? "filled" : "light"}
-                leftSection={<IconArrowsDiff size={14} />}
-                disabled={!p.overlaps.size && !p.filters.overlap}
-                onClick={() => set({ overlap: !p.filters.overlap })}
-              >
-                Çakışanlar{p.overlaps.size ? ` (${fmtNumber(p.overlaps.size)})` : ""}
-              </Button>
-            </Tooltip>
-            {(phoneCount > 0 || p.filters.source === "phone") && (
-              <Tooltip label="Yalnızca iPhone'daki GPXer'dan gelen kayıtları göster">
-                <Button
-                  size="compact-xs"
-                  variant={p.filters.source === "phone" ? "filled" : "light"}
-                  aria-pressed={p.filters.source === "phone"}
-                  leftSection={<IconDeviceMobile size={14} />}
-                  onClick={() => set({ source: p.filters.source === "phone" ? "" : "phone" })}
-                >
-                  iPhone ({fmtNumber(phoneCount)})
-                </Button>
-              </Tooltip>
-            )}
-            {p.duplicateGroups > 0 && (
-              <Tooltip label="Aynı yolculuğun farklı adla ya da biraz farklı kesilmiş kopyaları: hangisi tutulsun?">
-                <Button size="compact-xs" variant="light" color="orange" leftSection={<IconCopy size={14} />} onClick={p.onDuplicates}>
-                  Kopyalar ({fmtNumber(p.duplicateGroups)})
-                </Button>
-              </Tooltip>
-            )}
-            <Tooltip label="Ne zaman neredeydim? Bir tarih ve saat girin; o anı kapsayan kayda gidilir (G)">
-              <Button size="compact-xs" variant="light" color="gray" leftSection={<IconHistory size={14} />} onClick={p.onGoTo}>
-                Tarihe git
-              </Button>
-            </Tooltip>
-            <Tooltip label="Mesafe, gün, kişi, etiket ve tarihe göre ara; aramaları adıyla kaydet">
-              <Button size="compact-xs" variant="light" color="gray" leftSection={<IconSearch size={14} />} onClick={p.onSearch}>
-                Gelişmiş arama
-              </Button>
-            </Tooltip>
-            <Tooltip label="Bir günün akışı: nerede durulmuş, nereden nereye gidilmiş">
-              <Button size="compact-xs" variant="light" color="gray" leftSection={<IconCalendarEvent size={14} />} onClick={p.onDay}>
-                Gün akışı
-              </Button>
-            </Tooltip>
+              Filtrele
+            </Button>
           </Group>
-          {(p.filters.area || p.filters.route) && (
-            <Group gap={6}>
-              {p.filters.area && (
-                <Badge variant="light" rightSection={<CloseButton size="xs" onClick={() => set({ area: null })} aria-label="Alan filtresini kaldır" />}>
-                  Seçilen alandan geçenler
-                </Badge>
+
+          {(active.length > 0 || p.duplicateGroups > 0) && (
+            <div className="active-filters">
+              {active.map((x) => (
+                <button key={x.id} className="active-filter" onClick={() => set(x.clear)} title="Bu filtreyi kaldır">
+                  <span>{x.label}</span>
+                  {x.value && <span data-no-i18n>: {x.value}</span>}
+                  <IconX size={12} aria-hidden />
+                </button>
+              ))}
+              {p.duplicateGroups > 0 && (
+                <Tooltip label="Aynı yolculuğun farklı adla ya da biraz farklı kesilmiş kopyaları: hangisi tutulsun?">
+                  <Button size="compact-xs" variant="light" color="orange" leftSection={<IconCopy size={14} />} onClick={p.onDuplicates}>
+                    Kopyalar ({fmtNumber(p.duplicateGroups)})
+                  </Button>
+                </Tooltip>
               )}
-              {p.filters.route && (
-                <Badge variant="light" rightSection={<CloseButton size="xs" onClick={() => set({ route: null })} aria-label="Güzergâh filtresini kaldır" />}>
-                  Güzergâh: {p.routeLabel ?? "seçili"}
-                </Badge>
+            </div>
+          )}
+
+          {filtersOpen && (
+            <div className="filter-panel">
+              <DateRange from={p.filters.from} to={p.filters.to} years={p.years} onChange={(from, to) => set({ from, to })} />
+              {(p.filters.from || p.filters.to) && (
+                <Checkbox
+                  size="xs"
+                  label="Tarihsiz kayıtları da göster"
+                  checked={p.filters.includeUndated}
+                  onChange={(e) => set({ includeUndated: e.currentTarget.checked })}
+                />
               )}
-            </Group>
+              <Group gap={6} grow wrap="nowrap">
+                <Select
+                  size="xs"
+                  aria-label="Etkinlik türüne göre filtrele"
+                  allowDeselect={false}
+                  value={p.filters.activity}
+                  onChange={(v) => set({ activity: v ?? "" })}
+                  data={[opt("", "Tüm türler"), ...ACTIVITIES.map((a) => ({ value: a.id, label: `${a.icon} ${t(a.label)}` }))]}
+                />
+                <Select
+                  size="xs"
+                  aria-label="Etikete göre filtrele"
+                  allowDeselect={false}
+                  disabled={!p.allTags.length}
+                  value={p.filters.tag}
+                  onChange={(v) => set({ tag: v ?? "" })}
+                  data={[opt("", p.allTags.length ? "Tüm etiketler" : "Etiket yok"), ...p.allTags.map((x) => ({ value: x, label: x }))]}
+                />
+              </Group>
+              <Group gap={6}>
+                {(phoneCount > 0 || p.filters.source === "phone") && (
+                  <Tooltip label="Yalnızca iPhone'daki GPXer'dan gelen kayıtları göster">
+                    <Button
+                      size="compact-xs"
+                      variant={p.filters.source === "phone" ? "filled" : "light"}
+                      aria-pressed={p.filters.source === "phone"}
+                      leftSection={<IconDeviceMobile size={14} />}
+                      onClick={() => set({ source: p.filters.source === "phone" ? "" : "phone" })}
+                    >
+                      iPhone ({fmtNumber(phoneCount)})
+                    </Button>
+                  </Tooltip>
+                )}
+                <Tooltip label="Haritada sürükleyerek bir alan çizin; yalnızca oradan geçen kayıtlar listelenir">
+                  <Button
+                    size="compact-xs"
+                    variant={p.areaMode ? "filled" : "light"}
+                    leftSection={<IconMarquee2 size={14} />}
+                    onClick={() => p.onAreaMode(!p.areaMode)}
+                  >
+                    Alan seç
+                  </Button>
+                </Tooltip>
+                <Tooltip
+                  label={
+                    p.overlaps.size
+                      ? "Yalnızca zamanı başka bir kayıtla en az 30 dakika çakışan kayıtları göster (ör. aynı anda iki cihazla kaydedilenler)"
+                      : "Zamanı çakışan kayıt yok"
+                  }
+                >
+                  <Button
+                    size="compact-xs"
+                    variant={p.filters.overlap ? "filled" : "light"}
+                    leftSection={<IconArrowsDiff size={14} />}
+                    disabled={!p.overlaps.size && !p.filters.overlap}
+                    onClick={() => set({ overlap: !p.filters.overlap })}
+                  >
+                    Çakışanlar{p.overlaps.size ? ` (${fmtNumber(p.overlaps.size)})` : ""}
+                  </Button>
+                </Tooltip>
+              </Group>
+              <button className="link small" onClick={p.onSearch}>
+                Mesafe, gün, kişi ve kayıtlı aramalar…
+              </button>
+            </div>
           )}
           {p.areaMode && <div className="hint">Haritada sürükleyerek bir alan çizin (Esc: vazgeç).</div>}
-          <Group gap={6} wrap="nowrap">
+          <Group justify="space-between" wrap="nowrap">
             <Checkbox size="xs" label="Tümü" checked={allVisible} onChange={() => p.onToggleAll(!allVisible)} />
-            <Select
-              size="xs"
-              aria-label="Sıralama"
-              allowDeselect={false}
-              value={p.filters.sort}
-              onChange={(v) => v && set({ sort: v as SortKey })}
-              data={[opt("date-desc", "Yeni → eski"), opt("date-asc", "Eski → yeni"), opt("name", "Ad"), opt("distance", "Mesafe")]}
-              style={{ flex: 1 }}
-            />
-            <Select
-              size="xs"
-              aria-label="Gruplama"
-              allowDeselect={false}
-              value={p.groupBy}
-              onChange={(v) => v && p.onGroupBy(v as GroupBy)}
-              data={[opt("month", "Aya göre"), opt("year", "Yıla göre"), opt("trip", "Geziye göre"), opt("none", "Gruplama yok")]}
-              style={{ flex: 1 }}
-            />
+            <Menu shadow="md" width={200} position="bottom-end" closeOnItemClick={false}>
+              <Menu.Target>
+                <button className="link small sort-button" aria-label="Sıralama ve gruplama">
+                  <IconArrowsSort size={13} aria-hidden />
+                  <span>{SORTS.find(([k]) => k === p.filters.sort)![1]}</span>
+                  <span className="muted" aria-hidden>
+                    ·
+                  </span>
+                  <span>{GROUPS.find(([k]) => k === p.groupBy)![1]}</span>
+                </button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>Sıralama</Menu.Label>
+                {SORTS.map(([k, label]) => (
+                  <Menu.Item key={k} onClick={() => set({ sort: k })} rightSection={p.filters.sort === k && <IconCheck size={14} />}>
+                    {label}
+                  </Menu.Item>
+                ))}
+                <Menu.Divider />
+                <Menu.Label>Gruplama</Menu.Label>
+                {GROUPS.map(([k, label]) => (
+                  <Menu.Item key={k} onClick={() => p.onGroupBy(k)} rightSection={p.groupBy === k && <IconCheck size={14} />}>
+                    {label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
           </Group>
         </div>
       )}
@@ -273,14 +300,16 @@ export const ModernSidebar = memo(function ModernSidebar(p: SidebarProps) {
         </div>
       )}
 
+      <FileList {...p} />
+
+      {/* Listenin altında: üstte olsaydı ilk tıkta satırları kaydırır, çift
+          tıklamanın ikincisi başka kayda düşerdi. */}
       {showMultiHint && (
-        <div className="hint multi-hint" style={{ margin: "8px 10px 0" }}>
+        <div className="hint multi-hint" style={{ margin: "0 10px 8px" }}>
           <span>Ctrl/⌘ ile birden çok kayıt seçip karşılaştırabilir ya da birleştirebilirsiniz.</span>
           <CloseButton size="xs" icon={<IconX size={12} />} onClick={p.onDismissMultiHint} aria-label="İpucunu kapat" />
         </div>
       )}
-
-      <FileList {...p} />
 
       {p.files.length > 0 && (
         <div className="totals">

@@ -70,9 +70,9 @@ ile yazılmıştır.
 - Isı haritası: yüzlerce kayıtta en çok geçilen yerler.
 - Harita görüntüsü PNG olarak kaydedilebilir.
 - Duraklamalar: seçili kayıtta 2 dakikadan uzun duraklamalar haritada
-  işaretlenir; *Duraklamalar* düğmesi tüm kayıtlarda en sık duraklanan yerleri
+  işaretlenir; *Harita → Duraklamalar* tüm kayıtlarda en sık duraklanan yerleri
   gösterir.
-- Alan filtresi: *⬚ Alan seç* ile haritada bir dikdörtgen çizilir, liste o
+- Alan filtresi: *Filtrele → Alan seç* ile haritada bir dikdörtgen çizilir, liste o
   alandan geçen kayıtlara filtrelenir ("buradan hangi günler geçtim").
 
 **Grafik ve istatistik**
@@ -105,27 +105,27 @@ ile yazılmıştır.
   geri dönen noktalar ve segment başındaki/sonundaki kopuk konumlar atılır;
   düz giden hızlı hareket (uçak, tren) korunur. Bir yerde 10 dakikadan uzun
   süre 120 m içinde kalındığında (ev, iş yeri) oluşan konum titremesi
-  duraklamanın merkezindeki tek noktaya indirilir. Harita araç çubuğundaki
-  *GPS gürültüsünü temizle* kutusuyla açılıp kapatılır (duraklama kısmı
+  duraklamanın merkezindeki tek noktaya indirilir. *Harita* menüsündeki
+  *GPS gürültüsünü temizle* anahtarıyla açılıp kapatılır (duraklama kısmı
   Ayarlar'dan ayrıca kapatılabilir); orijinal dosya değişmez.
 - Kayıt boşlukları (uçuş, sinyal kaybı: 10 dakikadan uzun ve 2 km'den uzak ya
   da uçuş hızında 20 km'den uzun iki nokta arası) izi böler; haritada düz
   çizgiyle birleştirilmez. Seçili kayıtta boşluklar kesik çizgiyle gösterilir,
-  üstüne gelince süresi ve mesafesi görünür; araç çubuğundaki *Boşluklar*
+  üstüne gelince süresi ve mesafesi görünür; *Harita* menüsündeki *Boşluklar*
   kutusuyla gizlenebilir.
 
 **Yolculuklar, yerler ve fotoğraflar**
 - Uçuşlar: kayıttaki uçuş hızındaki boşluklar uçuş olarak listelenir (Özet →
   ✈ Uçuşlar: tarih, nereden → nereye, mesafe, süre, yıllık toplam);
-  *✈ Uçuşlar* düğmesi haritada yay olarak çizer.
+  *Harita → Uçuşlar* haritada yay olarak çizer.
 - Yerlere ad verme: bir duraklamaya ya da sık duraklanan yere tıklayıp *Bu
   yere ad ver…* (ör. Ev, İş). Adlar başlangıç/bitiş yerlerinde ve aramada
   kullanılır; Özet'te "Yerlerde geçen süre" aylık tablosu; Ayarlar'da düzenleme.
-- *🕑 Tarihe git* (G): bir tarih ve saat girilir, o anda hangi kayıtta ve nerede
+- *Tarihe git* (G): bir tarih ve saat girilir, o anda hangi kayıtta ve nerede
   olduğunuz haritada gösterilir.
 - Gezilen ülkeler ve şehirler: Özet'te yıl yıl ülkeler (gün sayısıyla), en çok
   bulunulan şehirler ve ilk ziyaret tarihleri.
-- Fotoğraflar: *📷 Fotoğraf ekle* (ya da fotoğrafları pencereye bırakın).
+- Fotoğraflar: *Harita → Fotoğraflar* (ya da fotoğrafları pencereye bırakın).
   Konumu olan fotoğraflar oraya, olmayanlar çekim saatine göre ize yerleşir;
   fotoğraf makinesinin saati yanlışsa ± saat düzeltmesi yapılabilir.
 - Çakışan kayıtlar: aynı zaman aralığını içeren kayıtlar (ör. günlük kayıt ve
@@ -165,14 +165,14 @@ ile yazılmıştır.
 
 **Dışa aktarma ve ayarlar**
 - Yükseklik düzeltme: telefon GPS'inin gürültülü yüksekliği, ayrıntı
-  panelindeki “⛰ Yüksekliği düzelt” ile arazi yüksekliğiyle (Copernicus DEM,
+  panelindeki *Diğer → Yüksekliği düzelt* ile arazi yüksekliğiyle (Copernicus DEM,
   Open-Meteo; internet gerekir) değiştirilir. Önceki hal saklanır, geri
   alınabilir.
 - Yıl kartı: Özet penceresinin sonunda seçilen yılın toplamları, gidilen
   ülkeler, en çok bulunulan yerler, en uzun yolculuk ve yılın izleri
   paylaşılabilir bir görüntü (PNG, 1080 × 1350) olarak kaydedilir.
 - Yola oturtma: seyrek noktalı kayıtlar (Google konum geçmişi, dakikada bir
-  nokta alan uygulamalar) “🛣 Yola oturt” ile OpenStreetMap yollarına
+  nokta alan uygulamalar) *Diğer → Yola oturt* ile OpenStreetMap yollarına
   eşleştirilir (OSRM, routing.openstreetmap.de; etkinlik türüne göre araç,
   bisiklet ya da yaya). Noktalar arası düz çizgiler izlenen yol olur; geri
   alınabilir.
@@ -189,9 +189,9 @@ ile yazılmıştır.
   ilerleme haritada gösterilir.
 
 **Planlama, analiz ve paylaşım**
-- Gezilen iller/ülkeler (Katmanlar; yurtdışında eyalet ve bölgeler), keşif kareleri, konaklama yerleri, günlük
-  zaman çizelgesi (*📅 Gün akışı*), hava durumu geçmişi (ayrıntı paneli).
-- Rota planlama (*Katmanlar → 🧭 Rota planla*), plan-gerçek karşılaştırma (plan
+- Gezilen iller/ülkeler (*Harita* menüsü; yurtdışında eyalet ve bölgeler), keşif kareleri, konaklama yerleri, günlük
+  zaman çizelgesi (soldaki *Günler*), hava durumu geçmişi (ayrıntı paneli).
+- Rota planlama (soldaki *Rota*), plan-gerçek karşılaştırma (plan
   ile kayıt karşılaştırıldığında), A→B güzergâh arama (sağ tık → *Buradan (A)* /
   *Buraya (B)*).
 - Özet penceresinde yıllık hedefler, sürüş alışkanlıkları, yer bazlı
@@ -203,20 +203,25 @@ ile yazılmıştır.
 - Gizlilik bölgeleri (adlandırılmış yer → *Gizli*): dışa aktarma, PNG, video ve
   kartlarda o çevredeki noktalar çıkarılır. Yedekler parolayla şifrelenebilir.
 - Komut paleti (Ctrl/⌘+K) ve İngilizce arayüz (Ayarlar → Genel).
-- İki görünüm: **Modern** (varsayılan; simge çubuğu, kart yerleşimi, açık/koyu
-  tema) ve **Klasik** (ilk tasarım). Ayarlar → Genel → Arayüz.
+- İki görünüm: **Modern** (varsayılan; açık/koyu tema) ve **Klasik** (ilk tasarım).
+  Ayarlar → Genel → Arayüz. Modernde solda sık kullanılan işler yazılı durur,
+  ötekiler *Diğer* menüsündedir; filtreler *Filtrele*, harita seçenekleri
+  *Harita*, kaydın türü, etiketi, kişileri ve notu *Bilgiler* altında açılır.
+  Açık filtreler etiket olarak görünür, tıklanınca kalkar. Bu belgedeki yerler
+  Modern görünüme göredir.
 - Haritada yer arama (Ctrl/⌘+F): adlandırılmış yerler, yer imleri, çevrimdışı
   ~145 bin yerleşim ve çevrimiçi adres araması (OpenStreetMap: Photon, bulamazsa
   Nominatim). "cd", "sk", "blv", "mah" gibi kısaltmalar anlaşılır.
   Cadde ve sokaklar da aranır: haritada gezilen ya da çevrimdışı için indirilen
   bölgelerdeki cadde, sokak, mahalle, mekân ve zirve adları (Sade/Koyu altlık,
   yakınlaştırma 13 ve üstü) otomatik dizine eklenir ve internetsiz bulunur.
-  Bir ilin ya da görünen alanın bütün sokakları *Katmanlar → Sokakları
+  Bir ilin ya da görünen alanın bütün sokakları *Harita → Sokakları
   çevrimdışı aramaya ekle* ile önceden indirilebilir. Aranan çıkmazsa arama
   panelindeki *Tanılama* her kaynağın ne döndürdüğünü gösterir.
 - Tek *GPXer klasörü* (Ayarlar → Eşitleme → GPXer klasörü): Drive, iCloud, Dropbox ya da
-  OneDrive'daki bir klasör hem *iPhone ile* hem *diğer bilgisayarlarla* eşitleme
-  için kullanılır; ikisi ayrı ayrı açılır. Bilgisayarların kendi alanı
+  OneDrive'daki bir klasör hem iPhone hem diğer bilgisayarlar için kullanılır.
+  *iPhone ile eşitle* telefonda biten günleri getirir; *İzlerimi telefonda ve
+  diğer bilgisayarlarda göster* bu bilgisayardaki izleri klasöre kopyalar. Bilgisayarların kendi alanı
   (`GPXer-esitleme/`) taranmaz, aynı kayıt iki kez alınmaz. Yedek ayrıdır
   (Ayarlar → Yedek): silme eşitlenir, yedekten dönülür.
 - Bilgisayarlar arasında eşitlenenler: kayıtlar, etiket/notlar, yerler,

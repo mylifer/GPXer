@@ -15,6 +15,7 @@ test("kayda belge iliştirme: eklenir, açılır, kaldırılır", async ({ app, 
   };
   const rows = app.locator(".file-row");
   await rows.filter({ hasText: "Marmaris → Datça" }).click();
+  await app.getByRole("button", { name: /^Bilgiler/ }).click();
   await app.getByRole("button", { name: "📎 Belge ekle…" }).click();
   const doc = app.getByRole("button", { name: "📎 feribot-bileti.pdf" });
   await expect(doc).toBeVisible();

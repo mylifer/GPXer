@@ -11,6 +11,7 @@ test("kişiler: kayda eklenir, Özet'te listelenir, ada tıklanınca liste süz�
   const rows = app.locator(".file-row");
   await rows.first().waitFor({ state: "attached" });
   await rows.filter({ hasText: "Marmaris → Datça" }).click();
+  await app.getByRole("button", { name: /^Bilgiler/ }).click();
   const input = app.getByLabel("Kimlerle? Kişi ekle…");
   await input.fill("Babam");
   await input.press("Enter");

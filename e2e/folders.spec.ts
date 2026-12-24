@@ -12,7 +12,7 @@ test("Ayarlar → GPXer klasörü: tek klasör telefon ve bilgisayarlar için ka
   await openSettings(app, "iPhone");
   const box = app.getByTestId("main-folder");
   const phone = box.getByLabel("iPhone ile eşitle");
-  const computers = box.getByLabel("Diğer bilgisayarlarla eşitle");
+  const computers = box.getByLabel("İzlerimi telefonda ve diğer bilgisayarlarda göster");
   await expect(phone).toBeDisabled();
   await expect(computers).toBeDisabled();
   await box.getByRole("button", { name: "Klasör seç…" }).click();
@@ -38,7 +38,7 @@ test("eski ayarlar yeni ekranda yerini bulur ve kaydedince değişmez", async ({
   const box = app.getByTestId("main-folder");
   await expect(box).toContainText("/Drive/GPXer");
   await expect(box.getByLabel("iPhone ile eşitle")).not.toBeChecked();
-  await expect(box.getByLabel("Diğer bilgisayarlarla eşitle")).toBeChecked();
+  await expect(box.getByLabel("İzlerimi telefonda ve diğer bilgisayarlarda göster")).toBeChecked();
   const extra = app.getByTestId("extra-folders");
   await expect(extra).toContainText("/telefon");
   await expect(extra).toContainText("/garmin");

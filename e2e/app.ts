@@ -62,6 +62,15 @@ const DEFAULTS: Record<string, Handler> = {
   list_trash: () => [],
 };
 
+/** Modern görünümde filtre bölümünü açar. */
+export const openFilters = (app: Page) => app.getByRole("button", { name: "Filtrele", exact: true }).click();
+
+/** Modern görünümde soldaki "Diğer" menüsünden bir işi açar. */
+export async function openMore(app: Page, name: string) {
+  await app.getByRole("button", { name: "Diğer araçlar" }).click();
+  await app.getByRole("menuitem", { name }).click();
+}
+
 /** Ayarları açar; `page` verilirse o bölümün sayfasına geçer. */
 export async function openSettings(app: Page, page?: string) {
   await app.keyboard.press("Control+k");

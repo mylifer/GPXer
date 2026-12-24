@@ -1,10 +1,16 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
+
+async function byTrip(app: Page) {
+  await app.getByRole("button", { name: "Sıralama ve gruplama" }).click();
+  await app.getByRole("menuitem", { name: "Geziye göre" }).click();
+  await app.keyboard.press("Escape");
+}
 
 test.use({ commutes: true });
 
 test("geziye göre gruplama ve gezinin kayıtlarını seçme", async ({ app }) => {
-  await app.locator('input[aria-label="Gruplama"]').click();
-  await app.getByRole("option", { name: "Geziye göre" }).click();
+  await byTrip(app);
   const labels = app.locator(".file-list .group-label");
   await expect(labels.filter({ hasText: "gezisi" }).first()).toBeVisible();
   const all = await labels.allInnerTexts();
@@ -23,8 +29,7 @@ test("seçilen gezinin hikâyesi tek HTML sayfası olarak kaydedilir", async ({ 
     html = a.contents as string;
     return null;
   };
-  await app.locator('input[aria-label="Gruplama"]').click();
-  await app.getByRole("option", { name: "Geziye göre" }).click();
+  await byTrip(app);
   const head = app.locator(".file-list .group-head", { hasText: "Ankara gezisi" }).first();
   await head.getByRole("button", { name: "Seç" }).click();
   await app.getByRole("button", { name: "Gezi hikâyesi…" }).click();

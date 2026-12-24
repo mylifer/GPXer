@@ -353,7 +353,7 @@ export function MapSearch({
       `Çevrimdışı sokak dizini: ${count(streets)}${index ? ` · dizinde ${index[0]} ad, ${index[1]} karo` : ""}`,
     ];
     if (index && index[0] === 0)
-      out.push("  Sokak dizini boş: Sade ya da Koyu haritada bölgeyi yakınlaştırarak gezin ya da Katmanlar → çevrimdışı için indirin.");
+      out.push("  Sokak dizini boş: Sade ya da Koyu haritada bölgeyi yakınlaştırarak gezin ya da harita menüsünden çevrimdışı için indirin.");
     if (query.length < 3) out.push("Çevrimiçi: en az 3 harf gerekir");
     else if (onlineState === "busy") out.push("Çevrimiçi: aranıyor…");
     else if (trace && trace[0] === query) out.push(...trace[1].map((l) => `Çevrimiçi · ${l}`));

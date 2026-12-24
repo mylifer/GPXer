@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { expect, openFilters, openMore, test } from "./app";
 import { SUMMARIES } from "./fixtures";
 
 const phone = { ...SUMMARIES[0], path: "/kutuphane/GPXer-2025-03-04.gpx", fileName: "GPXer-2025-03-04.gpx", name: "Telefon günü" };
@@ -14,6 +14,7 @@ for (const classic of [false, true])
       await load(app, mock);
       await expect(app.locator(".phone-badge")).toHaveCount(1);
       await expect(app.locator(".file-row", { hasText: "Telefon günü" }).locator(".phone-badge")).toBeVisible();
+      if (!classic) await openFilters(app);
       await button.click();
       await expect(app.locator(".file-row")).toHaveCount(1);
       await expect(app.locator(".file-row")).toContainText("Telefon günü");
@@ -26,7 +27,7 @@ for (const classic of [false, true])
 
 test("gelişmiş arama: kaynağa göre", async ({ app, mock }) => {
   await load(app, mock);
-  await app.getByRole("button", { name: /Gelişmiş arama/ }).first().click();
+  await openMore(app, "Gelişmiş arama");
   const count = app.getByTestId("adv-count");
   await app.getByLabel("Kaynak").selectOption("phone");
   await expect(count).toContainText("1 kayıt");
