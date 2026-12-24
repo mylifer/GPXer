@@ -40,6 +40,8 @@ struct PassportView: View {
     @State private var offset = 0
     @State private var sums: Sums?
     @State private var shownKey = ""
+    /// Haritanın ortalandığı dönem: yeni izler hesaplanınca değişir.
+    @State private var fitted = ""
     private var history: History { .shared }
     private var archive: Archive { .shared }
 
@@ -68,8 +70,8 @@ struct PassportView: View {
     private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.records.count)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)" }
 
     private var scene: MapScene {
-        var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-\(unit.rawValue)-\(offset)-\(sums == nil)", wide: true)
-        guard let x = sums else { s.fit = .none; return s }
+        var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-" + fitted, wide: true)
+        guard let x = sums, !(x.phone.isEmpty && x.archive.isEmpty) else { s.fit = .none; return s }
         let many = x.phone.count + x.archive.count > 60
         s.lines = [
             .init(id: "arsiv-" + shownKey, parts: x.archive, color: UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 1), width: many ? 3 : 5, alpha: many ? 0.8 : 1, edge: !many),
@@ -133,7 +135,7 @@ struct PassportView: View {
     // MARK: Hesap
 
     private func load() async {
-        let p = period(offset), old = previous, unit = unit, key = key
+        let p = period(offset), old = previous, unit = unit, key = key, place = "\(unit.rawValue)-\(offset)"
         let days = history.days, records = archive.records, lines = history.lines, named = AppData.shared.places, countries = Regions.shared.countries
         func name(_ d: Date?) -> String? { d.map(LogStore.dayName) }
         let a = name(p.from), b = name(p.to), oldRange = old.map { (name($0.from), name($0.to)) }
@@ -156,6 +158,8 @@ struct PassportView: View {
         }.value
         guard !Task.isCancelled else { return }
         shownKey = key
+        // Boş dönemden sonra gelen ilk izler de ortalanır.
+        fitted = place + "-\(s.phone.isEmpty && s.archive.isEmpty)"
         sums = s
     }
 
