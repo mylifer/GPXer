@@ -42,7 +42,7 @@ final class PhoneSync {
             defer { busy = false }
             do {
                 let start = first
-                let others = try await Task.detached { try Self.read(all: start) }.value
+                let others = try await Task.detached(priority: .utility) { try Self.read(all: start) }.value
                 // Buradan yazmaya kadar araya kullanıcının değişikliği giremez.
                 let before = doc
                 exchange(others)
@@ -50,7 +50,7 @@ final class PhoneSync {
                 first = false
                 AppData.shared.synced()
                 let out = doc
-                try await Task.detached { try Self.write(out) }.value
+                try await Task.detached(priority: .utility) { try Self.write(out) }.value
                 last = Date()
                 error = nil
                 routes()

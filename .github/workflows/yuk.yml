@@ -11,8 +11,17 @@ jobs:
   olc:
     runs-on: macos-26-intel
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Eski sürüm ve bu sürüm, aynı koşulda.
+        ref: ["f4f6ba85", ""]
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+      - if: matrix.ref != ''
+        run: git checkout -q ${{ matrix.ref }}
       - name: Derle
         working-directory: ios/GPXerTracker
         run: |
@@ -53,20 +62,31 @@ jobs:
           json.dump(dict(records=rec, stamps=st), open(d + "/Library/Application Support/arsiv.json", "w"))
           PY
           xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740 41.0400,28.9800 41.0700,28.9900 41.1200,29.0100 41.2000,29.0300
+          python3 - "$DATA/Documents/deneme/GPXer-esitleme/kayitlar" <<'PY'
+          import math, os, random, sys, time
+          r, d = random.Random(3), sys.argv[1]
+          os.makedirs(d, exist_ok=True)
+          for k in range(2500):
+              la, lo, h, t = 38 + r.random() * 3, 27 + r.random() * 9, r.random() * 6, 1.3e9 + k * 86400
+              p = []
+              for i in range(2500):
+                  h += r.gauss(0, 0.2); la += 0.0001 * math.cos(h); lo += 0.00012 * math.sin(h); t += 2
+                  p.append(f'<trkpt lat="{la:.6f}" lon="{lo:.6f}"><time>{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))}</time></trkpt>')
+              open(f"{d}/kayit-{k}.gpx", "w").write('<gpx version="1.1"><trk><name>K</name><trkseg>' + "".join(p) + "</trkseg></trk></gpx>")
+          PY
           olc() {
-            AD=$1; shift
+            AD=$1; BEKLE=$2; shift 2
             xcrun simctl terminate "$UDID" $ID || true
             PID=$(xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
-            sleep 40
-            A=$(ps -o time= -p "$PID"); sleep 30; B=$(ps -o time= -p "$PID")
-            echo "OLCUM $AD önde 30 sn: $A -> $B"
+            sleep "$BEKLE"
             xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null
-            sleep 20
+            A=$(ps -o time= -p "$PID"); sample "$PID" 5 -mayDie 2>/dev/null | grep -A45 "Call graph" | cut -c1-170 || true; sleep 5; B=$(ps -o time= -p "$PID")
+            echo "OLCUM $AD arkaya geçerken ~15 sn: $A -> $B"
+            sleep 10
             A=$(ps -o time= -p "$PID"); sleep 60; B=$(ps -o time= -p "$PID")
             echo "OLCUM $AD arkada 60 sn: $A -> $B"
-            footprint "$PID" 2>/dev/null | grep -m2 -i "footprint" || ps -o rss= -p "$PID"
-            sample "$PID" 8 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-170 || true
+            footprint "$PID" 2>/dev/null | grep -m1 "phys_footprint" || true
           }
-          olc kayit -sekme 0
-          olc gunler -sekme 1
-          olc hayat -sekme 2 -ac hayat
+          olc kayit 40 -sekme 0
+          olc arsiv-okuma 12 -sekme 0 -deneme YES
+          ls -la "$DATA/Library/Application Support/arsiv.json" || true

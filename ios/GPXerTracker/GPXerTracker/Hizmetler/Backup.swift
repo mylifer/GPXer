@@ -90,7 +90,7 @@ final class Backup {
         guard store.loaded, let key = Vault.key else { return }
         status = "Yedekleniyor…"
         let old = done
-        let r = await Task.detached { () -> (done: [String: String], id: String?, error: String?) in
+        let r = await Task.detached(priority: .utility) { () -> (done: [String: String], id: String?, error: String?) in
             var out = old, id: String?
             do {
                 try Self.folder.use { root in

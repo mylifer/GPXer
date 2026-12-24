@@ -82,16 +82,25 @@ private struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(entry.title, systemImage: entry.icon).font(.footnote).foregroundStyle(entry.color).lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Image(systemName: entry.icon).font(.footnote.bold()).frame(width: 28, height: 28).background(.white.opacity(0.2), in: .circle)
+                        Spacer()
+                        Text("GPXer").font(.caption2.bold()).opacity(0.7)
+                    }
                     Spacer()
-                    Text(entry.distance).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                    Text("bugün").font(.caption).foregroundStyle(.secondary)
+                    Text(entry.title).font(.footnote.weight(.semibold)).opacity(0.85).lineLimit(1)
+                    Text(entry.distance).font(.system(size: 30, weight: .semibold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                    Text("bugün").font(.caption).opacity(0.7)
                 }
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .containerBackground(.background, for: .widget)
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: entry.stale ? [.orange, Color(red: 0.65, green: 0.27, blue: 0.1)] : entry.state?.recording != true ? [.gray, Color(white: 0.3)]
+                : [Color(red: 0.12, green: 0.30, blue: 0.93), Color(red: 0.45, green: 0.21, blue: 0.82)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }
 
@@ -100,14 +109,14 @@ struct TripWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripActivity.self) { c in
             HStack(spacing: 14) {
-                Image(systemName: icon(c)).font(.title2).foregroundStyle(tint(c)).frame(width: 34)
+                Image(systemName: icon(c)).font(.title3.bold()).foregroundStyle(.white).frame(width: 46, height: 46).background(tint(c).gradient, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(c)).font(.headline)
-                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.subheadline).foregroundStyle(.secondary) }
+                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.title3.weight(.semibold)).foregroundStyle(tint(c)) }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title2.bold()).monospacedDigit()
+                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title2.weight(.semibold)).monospacedDigit()
                     Text(c.state.moving ? "bugün \(km(c.state.today))" : "bugün").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -141,7 +150,7 @@ struct TripWidget: Widget {
     private typealias Context = ActivityViewContext<TripActivity>
     private func title(_ c: Context) -> String { c.isStale ? "Haber yok" : c.state.status }
     private func icon(_ c: Context) -> String { c.isStale ? "exclamationmark.triangle.fill" : c.state.icon }
-    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? .green : .secondary }
+    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? .green : .blue }
 
     /// Süreyi sistem kendisi işletir: uygulamanın uyanması gerekmez.
     @ViewBuilder private func clock(_ s: TripActivity.ContentState) -> some View {

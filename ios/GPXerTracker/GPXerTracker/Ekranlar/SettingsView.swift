@@ -67,6 +67,10 @@ struct SettingsView: View {
                     }
                     if AppData.shared.places.isEmpty { Text("Bir günde duruşa dokunup ad verin.").foregroundStyle(.secondary) }
                 } header: { Text("Yerler") }
+                Section {
+                    LabeledContent("Arka planda", value: LoadMeter.shared.summary)
+                    LabeledContent("Telefonun ısısı", value: LoadMeter.shared.heat)
+                } header: { Text("Telefona yükü (son 24 saat)") } footer: { Text("Telefon yavaşlarsa buraya bakın: arka planda işlemci %5'in altındaysa neden büyük olasılıkla bu uygulama değildir.") }
                 Section { LabeledContent("Sürüm", value: version) }
             }
             .navigationTitle("Ayarlar")

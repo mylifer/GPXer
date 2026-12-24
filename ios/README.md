@@ -11,7 +11,9 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
 | Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
-| Özet ve yerler | Hafta, ay, yıl dökümü önceki dönemle karşılaştırılır; her yerde geçen süre ve son gidiş. |
+| Görünüm | Arkada tek harita, önünde üç boyda duran kart; Günlerim, Pasaport, Arşiv ve arama kartın içindedir. iOS 26'da sıvı cam, öncesinde buzlu zemin. |
+| Pasaport | Tüm zamanlar, yıl, ay ve haftanın dökümü renkli kartlarda: yol, gün, ilçe, il, ülke, ulaşım, yerler, en uzun gün. Telefonun günleri ve arşiv birlikte; ikisinde de olan gün bir kez sayılır. Önceki dönemle karşılaştırılır; her kart resim olarak paylaşılır. |
+| Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
 | Geçen yıllarda bugün | Kendi günlerinden ve arşivden. |
 | Geziler | Birkaç gün bir gezide toplanır; PDF ya da resim olarak paylaşılır. Gizli yerler her zaman çıkarılır. |
@@ -24,7 +26,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
 | Arşiv | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Sekme her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
-| Tek harita | Telefonun günleri ve arşiv birlikte; yıla ve kaynağa göre süzülür. |
+| Tek harita | Arşiv'de telefonun günleri ve bilgisayarın kayıtları birlikte; yıla ve kaynağa göre süzülür. |
 | O gün neredeydim? | Takvimde kayıtlı günler işaretlidir; seçilen günün telefon ve arşiv kayıtları birlikte gelir. |
 | Canlı Etkinlik | O anki yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic Island'da. Yolda yarım dakikada bir, dururken 10 dakikada bir güncellenir; süreyi sistem işletir. iOS yalnızca uygulama öndeyken ya da Kısayollar'dan başlatmaya izin verir; bir saat durunca kalkar. |
 | Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
@@ -49,6 +51,12 @@ yöne, makul hızla ve sıçramadan gitmesi gerekir. Durmadan hemen önceki
 **GPS yalnızca gerekince çalışır.** Dururken doğruluk 3 km'ye indirilir (konum
 servisi kapanmaz, uygulama uyutulmaz). Yürüyüş/araç bildirimi, 100 m'lik
 çitten çıkış ya da sistemin kaba konumu GPS'i uyandırır.
+
+**Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden
+ekrana ait her iş uygulama arkaya geçince durur: harita bellekten kalkar, arşiv
+okuma bekler, ekran değerleri yalnızca değişince yazılır. Aktarma, özet ve yedek
+düşük öncelikle çalışır. Gerçek yük (işlemci, bellek, ısı) Ayarlar'da görünür ve
+saatte bir ham günlüğe yazılır.
 
 **Boşluğun nedeni yazılır:** sinyal yok (metro, tünel), uçuş, uygulama kapalı.
 Uçuş; hız ve GPS yüksekliğiyle tanınır, basınç ölçer kabinde kullanılmaz.
@@ -130,7 +138,7 @@ kapatmayın: iOS bunu "artık çalışma" diye yorumlayabilir. İçinde şunlar 
 Pil için ilk gün yalnızca bu uygulama, ikinci gün yalnızca eskisi çalışırsa
 karşılaştırma anlamlı olur; ikisi birlikteyken GPS'i ortak kullanırlar.
 
-Sonra **Günler** ekranından her gün için **GPX** ve **Ham günlük**ü AirDrop'la
+Sonra **Günlerim**'den her gün için **GPX** ve **Ham günlük**ü AirDrop'la
 Mac'e gönderin. GPX'i masaüstü GPXer'da eskisiyle karşılaştırın. Günlük özeti:
 
 ```sh

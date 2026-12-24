@@ -108,6 +108,7 @@ final class Recorder: NSObject {
 
     func sceneChanged(active: Bool) {
         sceneActive = active
+        Archive.shared.active = active
         if active {
             unlocked()
             if recording {
@@ -251,6 +252,7 @@ final class Recorder: NSObject {
             send(.tick(t: now, battery: battery))
             engine.forget(before: now - 2 * 86_400)
             Alerts.alive()
+            if let l = LoadMeter.shared.sample(active: sceneActive) { send(.note(t: now, text: l, launch: false)) }
             if store.isHealthy { storageAlerted = false } else if !storageAlerted, UIApplication.shared.isProtectedDataAvailable {
                 storageAlerted = true
                 Alerts.storage()

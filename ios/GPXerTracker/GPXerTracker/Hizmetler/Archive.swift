@@ -38,9 +38,13 @@ final class Archive {
     @ObservationIgnored private var index = Index()
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var last: Date?
+    /// Uygulama önde mi. Arkadayken arşiv okunmaz: kayıt sürdüğü için uygulama
+    /// uyumaz, binlerce dosyayı okumak öndeki uygulamaları yavaşlatırdı.
+    @ObservationIgnored var active = false
     /// Kaynak değişince artar: eski klasörün süren taraması sayılmaz.
     @ObservationIgnored private var generation = 0
 
+    private nonisolated static let broken = "bozuk|"
     private nonisolated static let file = URL.applicationSupportDirectory.appending(path: "arsiv.json")
 
     private init() {
@@ -143,7 +147,9 @@ final class Archive {
             for _ in 0..<100 where AppData.shared.districts == nil { try? await Task.sleep(for: .milliseconds(200)) }
             let old = index, districts = AppData.shared.districts
             missing = usesMain ? await Task.detached { Self.missingStep(folder) }.value : nil
-            let r = await Task.detached { await Self.scan(folder, old, districts) { d, t in await MainActor.run { self.progress = (d, t) } } }.value
+            let r = await Task.detached(priority: .utility) {
+                await Self.scan(folder, old, districts, wait: { while await !self.active { try? await Task.sleep(for: .seconds(1)) } }) { d, t, part in await self.step(d, t, part, started) }
+            }.value
             progress = nil
             guard started == generation else { return refresh() }
             switch r {
@@ -152,7 +158,7 @@ final class Archive {
                 index = new
                 skipped = bad
                 last = Date()
-                if !same { do { try Self.save(new) } catch { self.error = error.localizedDescription } }
+                if !same { await save(new) }
                 // Telefonun günleri de değişmiş olabilir: liste her seferinde kurulur.
                 await publish()
                 AppData.shared.addVisited(new.records.values.flatMap(\.districts))
@@ -169,12 +175,29 @@ final class Archive {
         }
     }
 
-    private static func save(_ i: Index) throws {
-        try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(i).write(to: file, options: .atomic)
+    /// Tarama sürerken: ilerleme yazılır, okunanlar saklanır. Uygulama yarıda
+    /// kapanırsa kalan yerden sürer, her şey baştan okunmaz.
+    private func step(_ done: Int, _ total: Int, _ part: Index?, _ started: Int) async {
+        guard started == generation else { return }
+        progress = (done, total)
+        guard let part else { return }
+        index = part
+        await save(part)
+        await publish()
     }
 
-    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, _ report: @escaping @Sendable (Int, Int) async -> Void) async -> Result<(Index, Int), Error> {
+    private func save(_ i: Index) async {
+        let e = await Task.detached(priority: .utility) { () -> String? in
+            do {
+                try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+                try JSONEncoder().encode(i).write(to: Self.file, options: .atomic)
+                return nil
+            } catch { return error.localizedDescription }
+        }.value
+        if let e { error = e }
+    }
+
+    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, wait: @escaping @Sendable () async -> Void, _ report: @escaping @Sendable (Int, Int, Index?) async -> Void) async -> Result<(Index, Int), Error> {
         guard let root = folder.url else { return .failure(FolderError.missing) }
         let ok = root.startAccessingSecurityScopedResource()
         defer { if ok { root.stopAccessingSecurityScopedResource() } }
@@ -194,18 +217,35 @@ final class Archive {
         // Telefonun kendi yazdığı günler okunmaz; günlükleri burada zaten var.
         let days = Set(LogStore.localDays())
         files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
-        var new = Index(), bad = 0
+        var new = Index(), bad = 0, read = 0
         for (i, f) in files.enumerated() {
-            if i % 10 == 0 { await report(i, files.count) }
+            if i % 10 == 0 {
+                await wait()
+                await report(i, files.count, nil)
+            }
+            if read >= 150 {
+                read = 0
+                // Henüz bakılmayanların eski hali korunur.
+                await report(i, files.count, Index(records: old.records.merging(new.records) { $1 }, stamps: old.stamps.merging(new.stamps) { $1 }))
+            }
             let v = try? f.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let stamp = "\(v?.fileSize ?? -1)|\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
             if v?.fileSize != nil, old.stamps[f.path] == stamp { new.records[f.path] = old.records[f.path]; new.stamps[f.path] = stamp; continue }
+            // İzi olmayan ya da bozuk dosya değişmedikçe yeniden okunmaz.
+            if v?.fileSize != nil, old.stamps[f.path] == Self.broken + stamp { new.stamps[f.path] = Self.broken + stamp; new.records[f.path] = old.records[f.path]; bad += 1; continue }
+            read += 1
             autoreleasepool {
-                if let d = try? Coordinated.read(f.url), let g = GPXReader(data: d) {
+                let data = try? Coordinated.read(f.url)
+                if let d = data, let g = GPXReader(data: d) {
                     new.records[f.path] = g.record(id: f.path, districts: districts)
                     let w = try? f.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
                     new.stamps[f.path] = "\(w?.fileSize ?? d.count)|\(w?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
-                } else if let o = old.records[f.path] { new.records[f.path] = o; bad += 1 } else { bad += 1 }
+                } else {
+                    bad += 1
+                    new.records[f.path] = old.records[f.path]
+                    // İnmemiş dosya sonra yeniden denenir.
+                    if data != nil { new.stamps[f.path] = Self.broken + stamp }
+                }
             }
         }
         return .success((new, bad))

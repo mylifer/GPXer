@@ -107,7 +107,7 @@ final class Transfer {
         // Yeni masaüstü notları kendi eşitlemesinden alır; dosyada da olursa iki kez görünür.
         let withNotes = !PhoneSync.shared.desktopReplaces
         Task {
-            let r = await Task.detached { () -> (done: [String], error: String?) in
+            let r = await Task.detached(priority: .utility) { () -> (done: [String], error: String?) in
                 var done: [String] = []
                 do {
                     try Self.folder.use { folder in

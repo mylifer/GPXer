@@ -40,7 +40,7 @@ final class History {
     private func compute() async {
         let data = AppData.shared, old = cache
         let fixes = data.fixes, edits = data.edits, learned = data.learned, airports = data.airports, districts = data.districts, cleared = data.cleared
-        let r = await Task.detached { () -> (cache: [String: Entry], found: [ModeFix]) in
+        let r = await Task.detached(priority: .utility) { () -> (cache: [String: Entry], found: [ModeFix]) in
             let old = old ?? ((try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:])
             // Öğrenilen yollar değişince bütün günlere yeniden bakılır.
             let routes = learned.map { "\($0.from)\($0.mode.rawValue)" }.joined()
