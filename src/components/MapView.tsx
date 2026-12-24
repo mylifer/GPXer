@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { legsOf } from "../legs";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre worker'ı kendi yanında arar; bu Vite paketinde ve tauri:// adresinde
@@ -242,7 +243,7 @@ export const MapView = forwardRef<MapHandle, MapViewProps>(function MapView(prop
   useAreaSelect(refs, areaMode, box);
   const selSummary = useMemo(() => files.find((x) => x.summary.path === selected)?.summary, [files, selected]);
   const zone = selSummary ? tzOf(selSummary) : undefined;
-  useDetailLayers(refs, { detail, trackColorBy, legs: selSummary?.legs, dark, range, hoverIdx, followCursor, cursors, win, zone });
+  useDetailLayers(refs, { detail, trackColorBy, legs: selSummary && legsOf(selSummary), dark, range, hoverIdx, followCursor, cursors, win, zone });
   useBaseLayerSwitch(refs, baseLayer, vectorState);
   usePhotoMarkers(refs, photos);
   usePinMarkers(refs, props.pins);

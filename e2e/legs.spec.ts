@@ -17,6 +17,9 @@ test("kayıt içindeki ulaşım bölümleri listelenir, seçilir ve iz türe gö
   };
   const byPath = new Map(SUMMARIES.map((s) => [s.path, withLegs(s)]));
   mock.load_files = (a) => (a.paths as string[]).map((p) => ({ status: "ok", file: byPath.get(p) }));
+  let modes: unknown[] = [];
+  mock.get_modes = () => modes;
+  mock.set_mode = (a) => (modes = a.mode ? [a] : []);
   await app.reload();
   await app.locator(".file-row").first().dblclick();
 
@@ -25,7 +28,13 @@ test("kayıt içindeki ulaşım bölümleri listelenir, seçilir ve iz türe gö
   await btn.click();
   const rows = app.locator(".leg-list li button");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toContainText("Araç");
+  const mode = app.getByRole("combobox", { name: "Ulaşım türü", exact: true }).nth(1);
+  await expect(mode).toHaveValue("vehicle");
+  // Tür elle düzeltilir, geri alınır.
+  await mode.selectOption("train");
+  await expect(btn).toContainText("🚆 42,00 km");
+  await mode.selectOption("auto");
+  await expect(btn).toContainText("🚗 42,00 km");
   // Bölüme tıklamak grafikte aralık seçer.
   await rows.nth(1).click();
   await expect(app.getByRole("button", { name: "Buradan böl" })).toBeVisible();

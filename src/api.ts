@@ -43,7 +43,19 @@ export interface Gap {
   toPlace?: string | null;
 }
 
-export type Mode = "foot" | "bike" | "vehicle";
+export type Mode = "foot" | "run" | "bike" | "vehicle" | "train" | "ferry" | "flight";
+
+/** Bir zaman aralığının elle verilen ulaşım türü (Unix ms); telefonla eşitlenir. */
+export interface SharedMode {
+  from: number;
+  to: number;
+  mode: Mode;
+}
+export const getModes = () => invoke<SharedMode[]>("get_modes");
+/** `mode` null: düzeltme kalkar. Bütün düzeltmeleri döner. */
+export const setMode = (from: number, to: number, mode: Mode | null) => invoke<SharedMode[]>("set_mode", { from, to, mode });
+/** İzlenen klasördeki telefonla yer, not ve türleri eşitler. */
+export const phoneSync = () => invoke<{ found: boolean; places: boolean; notes: boolean; modes: boolean }>("phone_sync");
 
 /** Ulaşım türü bölümü (Unix ms aralığı). */
 export interface Leg {

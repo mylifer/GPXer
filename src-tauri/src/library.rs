@@ -893,6 +893,12 @@ impl Library {
         let copied = !self.contains(Path::new(&path));
         let stored = if !copied {
             path
+        } else if let Some(target) = self.replace_phone_day(Path::new(&path)) {
+            // Telefon günü yeniden yazdı (tür ya da iz düzeltmesi): ikinci
+            // kayıt açılmaz, eskisinin yerine geçer.
+            let target = target.to_string_lossy().into_owned();
+            known.retain(|_, v| *v != target);
+            target
         } else {
             match self.copy_in(Path::new(&path)) {
                 Ok(p) => p.to_string_lossy().into_owned(),
@@ -932,6 +938,22 @@ impl Library {
         LoadResult::Ok {
             file: Box::new(file),
         }
+    }
+
+    /// Telefonun yeniden yazdığı gün dosyası (`GPXer-2026-12-23.gpx`)
+    /// kütüphanedeki aynı adlı kopyanın yerine konur; önceki hali çöp
+    /// kutusunda kalır. Kullanıcı kopyayı burada düzenlediyse (yazan artık
+    /// telefon değildir) dokunulmaz, yenisi ayrı kayıt olur.
+    fn replace_phone_day(&self, src: &Path) -> Option<PathBuf> {
+        crate::phone::day_of(src)?;
+        let target = self.dir.join(src.file_name()?);
+        if !crate::phone::by_phone(&target) || !crate::phone::by_phone(src) {
+            return None;
+        }
+        let bytes = std::fs::read(src).ok()?;
+        self.keep_previous(&target.to_string_lossy()).ok()?;
+        crate::store::write_atomic(&target, &bytes).ok()?;
+        Some(target)
     }
 
     /// Dosyayı okuyup kütüphaneye ekler.

@@ -308,6 +308,9 @@ export function SettingsDialog({
             bildirilir. Telefondaki kayıt uygulaması dosyaları OneDrive, iCloud Drive, Google Drive ya da Dropbox'a
             kaydediyorsa o klasörü buraya ekleyin: telefonda biten kayıt bilgisayara kendiliğinden gelir.
           </small>
+          <small>
+            iPhone'daki GPXer bu klasöre kaydediyorsa yer adları, notlar ve ulaşım türü düzeltmeleri de iki yönlü eşitlenir.
+          </small>
           <ul className="folder-list">
             {folders.map((f) => (
               <li key={f}>

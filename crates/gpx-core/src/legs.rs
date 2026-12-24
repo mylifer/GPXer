@@ -18,6 +18,11 @@ pub enum Mode {
     Foot,
     Bike,
     Vehicle,
+    // Hızdan ayırt edilmez; telefonda ya da burada elle seçilir.
+    Run,
+    Train,
+    Ferry,
+    Flight,
 }
 
 /// Bir ulaşım bölümü: zaman aralığı (Unix ms) ve mesafe.

@@ -14,6 +14,7 @@ mod menu;
 mod meta;
 mod mvt;
 mod openexport;
+mod phone;
 mod photos;
 mod places;
 mod rewrite;
@@ -564,6 +565,7 @@ pub fn run() {
                     (sync::RULES, rules.fresh),
                 ],
             );
+            app.manage(phone::PhoneStore::open(&root));
             app.manage(journal);
             app.manage(meta);
             app.manage(places);
@@ -656,6 +658,9 @@ pub fn run() {
             streets::search_streets_offline,
             streets::streets_info,
             sync::sync_now,
+            phone::phone_sync,
+            phone::get_modes,
+            phone::set_mode,
             sync::sync_info,
             store::startup_problems,
             take_pending_paths,

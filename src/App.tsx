@@ -73,6 +73,8 @@ import type { Dialog } from "./hooks/dialog";
 import { useBaseLayer, usePrefs } from "./hooks/usePrefs";
 import { useNotices } from "./hooks/useNotices";
 import { useFileLoader } from "./hooks/useFileLoader";
+import { usePhone } from "./hooks/usePhone";
+import { legsOf } from "./legs";
 import { usePlaces } from "./hooks/usePlaces";
 import { useRuleList } from "./hooks/useRuleList";
 import { META_CHANGED, EMPTY_META, useMeta } from "./hooks/useMeta";
@@ -144,6 +146,7 @@ export default function App() {
   const [segQuery, setSegQuery] = useState<{ seg: [number, number][]; path: string } | null>(null);
   const [routeModal, setRouteModal] = useState<Route | null>(null);
   const mapRef = useRef<MapHandle>(null);
+  const replacedRef = useRef<(paths: string[]) => void>(() => {});
   const routeInfoRef = useRef<{ routes: Route[]; byPath: Map<string, Route> } | null>(null);
 
   // ---------- Kütüphane ve yükleme ----------
@@ -175,7 +178,7 @@ export default function App() {
     removePaths,
     forgetPaths,
     closeAll,
-  } = useFileLoader({ prefsRef, persistedSel, up, say, fail, setErrors, setDuplicates, setEmpties, mapRef, setCompare, setMulti, routeInfoRef });
+  } = useFileLoader({ prefsRef, persistedSel, up, say, fail, setErrors, setDuplicates, setEmpties, mapRef, setCompare, setMulti, routeInfoRef, replacedRef });
   const { places, setPlacesState, namePrompt, setNamePrompt, updatePlaces, onNamePlace, namePlace } = usePlaces(say, fail);
   const { meta, setMetaState, allTags, allPeople, updateMeta, tagMany, attach, detach, openDoc, refreshMeta } = useMeta({ fail, say, patchFiles, multi, setDialog });
   const clearOldRules = useCallback(() => up({ tagRules: [] }), [up]);
@@ -338,6 +341,7 @@ export default function App() {
     },
     [selected, setRange],
   );
+  replacedRef.current = onReplaced;
   /** Nokta düzenleme (silme, taşıma): yerinde, geri alınabilir. */
   const editPoints = useCallback(
     async (path: string, run: () => Promise<RewriteResult>, msg: string) => {
@@ -514,6 +518,8 @@ export default function App() {
   const syncFolder = settings?.syncFolder ?? null;
   useArchive({ settings, records: files.length, say, fail });
   const runSync = useSync({ syncFolder, addResults: addKnown, replaceSummary, onReplaced, forgetPaths, refreshMeta, setPlacesState, setMarks: bookmarks.setMarks, refreshJournal: journal.refresh, refreshRules: ruleList.refresh, say, fail });
+
+  const { changeMode } = usePhone({ watching: !!settings?.watchedFolders.length, setPlacesState, refreshMeta, say, fail });
 
   const { trim, split, merge, openMerge } = useTrackEdits({
     selected,
@@ -940,7 +946,7 @@ export default function App() {
             dateLegend={dateLegend}
             detail={detail}
             trackColorBy={prefs.trackColorBy}
-            legs={selectedEntry?.summary.legs}
+            legs={selectedEntry ? legsOf(selectedEntry.summary) : undefined}
           />
 
           {reloading && (
@@ -1057,6 +1063,7 @@ export default function App() {
             meta={meta[selectedEntry.summary.path] ?? EMPTY_META}
             allTags={allTags}
             allPeople={allPeople}
+            onMode={changeMode}
             onMeta={(m) => updateMeta(selectedEntry.summary.path, m)}
             onAttach={() => attach(selectedEntry.summary.path)}
             onDetach={(name) => detach(selectedEntry.summary.path, name)}

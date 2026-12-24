@@ -659,3 +659,37 @@ fn trash_is_listed_restored_and_purged() {
     assert!(lib.trash_list().is_empty());
     assert!(Path::new(&restored[0].1).exists());
 }
+
+#[test]
+fn phone_day_is_replaced_not_duplicated() {
+    let root = temp_root("telefon-gun");
+    let src = root.join("src").join("GPXer-2026-01-02.gpx");
+    std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+    let phone = |lat: &str| track(lat).replace("<gpx>", "<gpx creator=\"GPXer Tracker\">");
+    let cfg = StatsConfig::default();
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    let lib = Library::open(&root).unwrap();
+    let path_of = |r: LoadResult| match r {
+        LoadResult::Ok { file } => file.path,
+        _ => panic!(),
+    };
+
+    std::fs::write(&src, phone("41.0")).unwrap();
+    let first = path_of(lib.load(s(&src), &cfg, None));
+    // Telefon günü düzeltip yeniden yazdı: aynı kayıt yenilenir, eskisi çöpte.
+    std::fs::write(&src, phone("41.005")).unwrap();
+    assert_eq!(path_of(lib.load(s(&src), &cfg, None)), first);
+    assert_eq!(lib.files().len(), 1);
+    assert_eq!(std::fs::read(&first).unwrap(), std::fs::read(&src).unwrap());
+    assert_eq!(lib.trash_list().len(), 1);
+    assert!(matches!(
+        lib.load(s(&src), &cfg, None),
+        LoadResult::Duplicate { .. }
+    ));
+    // Burada düzenlenen kopyaya dokunulmaz.
+    std::fs::write(&first, track("41.006")).unwrap();
+    std::fs::write(&src, phone("41.007")).unwrap();
+    assert_ne!(path_of(lib.load(s(&src), &cfg, None)), first);
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), track("41.006"));
+    let _ = std::fs::remove_dir_all(&root);
+}

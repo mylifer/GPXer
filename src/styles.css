@@ -1894,6 +1894,13 @@ kbd {
   padding: 3px 2px;
 }
 
+.leg-mode {
+  flex: none;
+  width: 104px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+
 .route-list ol {
   max-height: 260px;
   margin: 4px 0 0;

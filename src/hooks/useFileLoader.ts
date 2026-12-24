@@ -78,6 +78,8 @@ interface Deps {
   setMulti: Dispatch<SetStateAction<Set<string>>>;
   /** Güncel güzergâh bilgisi (kaldırılan kayda bağlı güzergâh filtresi için). */
   routeInfoRef: RefObject<{ byPath: Map<string, Route> } | null>;
+  /** Dosyası dışarıdan yenilenen kayıtlar (telefon günü yeniden yazdı). */
+  replacedRef: RefObject<(paths: string[]) => void>;
 }
 
 /**
@@ -98,6 +100,7 @@ export function useFileLoader({
   setCompare,
   setMulti,
   routeInfoRef,
+  replacedRef,
 }: Deps) {
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(prefsRef.current.selected);
@@ -222,6 +225,7 @@ export function useFileLoader({
       const added: FileEntry[] = [];
       const newErrors: LoadError[] = [];
       const newDuplicates: Duplicate[] = [];
+      const replaced: FileEntry["summary"][] = [];
       const newEmpties: string[] = [];
       let selectExisting: string | null = null;
       const label = (f: FileEntry) => f.summary.name || f.summary.fileName;
@@ -238,7 +242,7 @@ export function useFileLoader({
             if (!known.has(r.file.path)) {
               known.add(r.file.path);
               batch.push(entryFor(r.file));
-            }
+            } else if (!todo.includes(r.file.path)) replaced.push(r.file);
           } else if (r.status === "duplicate") {
             newDuplicates.push({ path: r.path, existing: existingOf(r.existing) });
             // Tek bir dosya açıldıysa ve zaten kütüphanedeyse onu seç.
@@ -265,6 +269,11 @@ export function useFileLoader({
       send();
       setLoading(null);
       flushCache().catch(() => {});
+      if (replaced.length) {
+        const fresh = new Map(replaced.map((s) => [s.path, s]));
+        patchFiles((list) => list.map((f) => (fresh.has(f.summary.path) ? { ...f, summary: fresh.get(f.summary.path)! } : f)));
+        replacedRef.current([...fresh.keys()]);
+      }
       if (selectExisting) pick(selectExisting);
       if (newErrors.length) setErrors((prev) => [...prev, ...newErrors]);
       if (newDuplicates.length && !opts.quiet) setDuplicates((prev) => [...prev, ...newDuplicates]);
@@ -284,7 +293,7 @@ export function useFileLoader({
       }
       return added;
     },
-    [entryFor, say, pick],
+    [entryFor, say, pick, patchFiles],
   );
 
   const openPaths = useCallback(

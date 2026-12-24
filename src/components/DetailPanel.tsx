@@ -22,7 +22,7 @@ import { fmtCo2, fmtFuel, fmtMoney, fuelFor, type FuelPrefs } from "../fuel";
 import { nightsOf, type Night } from "../nights";
 import { recordRoads, venuesAt, type Venue, type Detail, type FileMeta, type FileSummary, type NamedPlace, type RewriteKind, type RoadSeg, type Stats, type Stop } from "../api";
 import { namedPlaceAt } from "../places";
-import { MODE_META, isMixed, legRange } from "../legs";
+import { MODES, MODE_META, isManual, isMixed, legRange, legsOf } from "../legs";
 import { darkStats, sunTimes } from "../sun";
 import type { Leg, Mode, Pin } from "../api";
 import { venueIcon } from "../venues";
@@ -96,6 +96,7 @@ interface Props {
   meta: FileMeta;
   allTags: string[];
   allPeople: string[];
+  onMode(from: number, to: number, mode: Mode | null): void;
   onMeta(m: FileMeta): void;
   onAttach?(): void;
   onDetach?(name: string): void;
@@ -244,9 +245,25 @@ function NightList({ nights, tz, onFocusPoint }: { nights: Night[]; tz: string |
   );
 }
 
+/** Telefondaki GPXer'ın gün dosyası: tek bölümlü olsa da türü değiştirilebilir. */
+const PHONE_DAY = /^GPXer-\d{4}-\d\d-\d\d/;
+
 /** Ulaşım türü bölümleri: yürüme, araç, bisiklet sırayla; tıklanan bölüm
- * grafikte seçilir. */
-function LegList({ legs, tz, detail, onRange }: { legs: Leg[]; tz: string | undefined; detail: Detail | null; onRange(r: [number, number]): void }) {
+ * grafikte seçilir. Türü elle değiştirilebilir (tren ile araba hızdan ayırt
+ * edilmez); telefondaki GPXer'la eşitlenir. */
+function LegList({
+  legs,
+  tz,
+  detail,
+  onRange,
+  onMode,
+}: {
+  legs: Leg[];
+  tz: string | undefined;
+  detail: Detail | null;
+  onRange(r: [number, number]): void;
+  onMode(from: number, to: number, mode: Mode | null): void;
+}) {
   const [open, setOpen] = useState(false);
   const totals = new Map<Mode, number>();
   for (const l of legs) totals.set(l.mode, (totals.get(l.mode) ?? 0) + l.distanceM);
@@ -268,13 +285,24 @@ function LegList({ legs, tz, detail, onRange }: { legs: Leg[]; tz: string | unde
                   <span className="stop-time">
                     {fmtTime(l.start, tz).slice(0, 5)}–{fmtTime(l.end, tz).slice(0, 5)}
                   </span>
-                  <span>
-                    {MODE_META[l.mode].emoji} {MODE_META[l.mode].label}
-                  </span>
                   <strong className="stop-name">
                     {fmtDistance(l.distanceM)} · {fmtDuration(l.end - l.start)}
                   </strong>
                 </button>
+                <select
+                  className="leg-mode"
+                  aria-label="Ulaşım türü"
+                  title="Ulaşım türünü düzelt"
+                  value={l.mode}
+                  onChange={(e) => onMode(l.start, l.end, e.target.value === "auto" ? null : (e.target.value as Mode))}
+                >
+                  {MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {MODE_META[m].emoji} {MODE_META[m].label}
+                    </option>
+                  ))}
+                  {isManual(l) && <option value="auto">Otomatik</option>}
+                </select>
               </li>
             );
           })}
@@ -544,6 +572,7 @@ function isSparse(s: FileSummary): boolean {
 
 export function DetailPanel(p: Props) {
   const s = p.entry.summary;
+  const legs = legsOf(s);
   const nights = useMemo(() => nightsOf(s, p.places), [s, p.places]);
   const st = s.stats;
   /** Durakta biriken noktaların sadeleştirilmesiyle düşenler (sıçramalardan ayrı). */
@@ -744,7 +773,7 @@ export function DetailPanel(p: Props) {
                 {METRICS[m].label}
               </option>
             ))}
-            {isMixed(s.legs) && <option value="mode">Ulaşım türü</option>}
+            {isMixed(legs) && <option value="mode">Ulaşım türü</option>}
           </select>
         </label>
         <div className="play">
@@ -849,7 +878,9 @@ export function DetailPanel(p: Props) {
               onFocusPoint={p.onFocusPoint}
             />
           )}
-          {isMixed(s.legs) && <LegList legs={s.legs} tz={tz} detail={d} onRange={p.onRange} />}
+          {legs && (legs.some(isManual) || PHONE_DAY.test(s.fileName) || isMixed(legs)) && (
+            <LegList legs={legs} tz={tz} detail={d} onRange={p.onRange} onMode={p.onMode} />
+          )}
           {(p.meta.pins?.length ?? 0) > 0 && (
             <PinList
               pins={p.meta.pins!}
