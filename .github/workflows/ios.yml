@@ -26,10 +26,10 @@ jobs:
         working-directory: ios/TrackerCore
 
   app:
-    name: Uygulama (benzetici)
+    name: Derleme
     # arm64 makineler sık sık bulunamıyor; benzetici için Intel yeterli.
     runs-on: macos-26-intel
-    timeout-minutes: 50
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Derle
@@ -40,11 +40,30 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
           APP=build/Build/Products/Release-iphonesimulator/GPXerTracker.app
           ls "$APP" "$APP/PlugIns" "$APP/Watch"
+      - name: Uygulamayı paketle
+        run: tar -C ios/GPXerTracker/build/Build/Products/Release-iphonesimulator -czf uygulama.tgz GPXerTracker.app
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: uygulama
+          path: uygulama.tgz
+          retention-days: 1
+
+  deneme:
+    name: Kayıt ve veri (benzetici)
+    needs: app
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: uygulama
+      - run: tar -xzf uygulama.tgz
       # Açılır, izin verilir, sahte bir yolculuk oynatılır; ekran ve ham günlük saklanır.
       - name: Benzeticide çalıştır
         working-directory: ios/GPXerTracker
         run: |
-          APP=build/Build/Products/Release-iphonesimulator/GPXerTracker.app
+          APP=$GITHUB_WORKSPACE/GPXerTracker.app
           ID=com.mylifer.gpxer.tracker
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID"
@@ -85,7 +104,6 @@ jobs:
             fi
           }
           ekran gunler -sekme 0 -deneme YES -buyuk YES
-          ekran gun -sekme 0 -gun "$GUN"
           # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
           D="$DATA/Documents/deneme"; ls -la "$D"
           # Notlar artık eşitleme dosyasında; bilgisayarın yeri ve türü telefona gelmiş olmalı.
@@ -130,23 +148,10 @@ jobs:
           r = json.load(open(sys.argv[1]))["records"]
           assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
           PY
-          ekran ayarlar -sekme 0 -ac ayarlar
-          ekran yerler -sekme 0 -ac yerler
           ekran gezi -sekme 0 -ac gezi -pdf YES
           sleep 15
           sips -s format png "$D/gezi.pdf" --out out/gezi-pdf.png > /dev/null
           sips -s format png "$D/gezi.jpg" --out out/gezi-resim.png > /dev/null
-          ekran rota -sekme 0 -rota YES
-          ekran pasaport -sekme 1
-          ekran bolge -sekme 1 -ac bolge
-          ekran ara -sekme 3 -ara Taksim
-          ekran takvim-arsiv -sekme 0 -ac takvim -takvimGun 2020-05-01 -buyuk YES
-          xcrun simctl ui "$UDID" appearance dark
-          ekran koyu-kayit -sekme 0
-          ekran koyu-gun -sekme 0 -gun "$GUN" -buyuk YES
-          ekran koyu-pasaport -sekme 1 -buyuk YES
-          ekran koyu-pasaport-ay -sekme 1 -donem Ay
-          ekran koyu-arsiv -sekme 2
           ekran kilit -sekme 0 -kilit YES
           # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
           for f in out/*.png; do
@@ -158,5 +163,80 @@ jobs:
         if: always()
         with:
           name: iphone-deneme
+          path: ios/GPXerTracker/out
+          if-no-files-found: ignore
+
+  ekranlar:
+    name: Ekranlar ${{ matrix.tema }} (benzetici)
+    needs: app
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tema: [light, dark]
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: uygulama
+      - run: tar -xzf uygulama.tgz
+      - name: Ekranları çek
+        working-directory: ios/GPXerTracker
+        run: |
+          APP=$GITHUB_WORKSPACE/GPXerTracker.app
+          ID=com.mylifer.gpxer.tracker
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location-always $ID
+          xcrun simctl privacy "$UDID" grant motion $ID || true
+          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
+          GUN=$(python3 ../deneme/sahte-gun.py "$DATA/Documents")
+          mkdir -p out "$DATA/Library/Application Support"
+          python3 ../deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json"
+          xcrun simctl ui "$UDID" appearance ${{ matrix.tema }}
+          xcrun simctl location "$UDID" set 41.0370,28.9850
+          ekran() {
+            AD=$1; shift
+            xcrun simctl terminate "$UDID" $ID || true
+            PID=$(xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
+            sleep 20
+            xcrun simctl io "$UDID" screenshot "out/$AD.png"
+            # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
+            if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
+              ps -o pid,%cpu,time -p "$PID" || true
+              sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
+              sleep 25
+              xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
+            fi
+          }
+          T=${{ matrix.tema }}
+          ekran $T-gun -sekme 0 -gun "$GUN"
+          ekran $T-pasaport -sekme 1
+          ekran $T-arsiv -sekme 2
+          if [ $T = light ]; then
+            ekran $T-ayarlar -sekme 0 -ac ayarlar
+            ekran $T-yerler -sekme 0 -ac yerler
+            ekran $T-rota -sekme 0 -rota YES
+            ekran $T-bolge -sekme 1 -ac bolge
+            ekran $T-takvim -sekme 0 -ac takvim -takvimGun "$GUN" -buyuk YES
+          else
+            ekran $T-gunler -sekme 0 -buyuk YES
+            ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
+            ekran $T-pasaport-buyuk -sekme 1 -buyuk YES
+            ekran $T-pasaport-ay -sekme 1 -donem Ay
+            ekran $T-ara -sekme 3 -ara Taksim
+          fi
+          # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
+          for f in out/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
+            echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
+          done
+          test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: iphone-ekranlar-${{ matrix.tema }}
           path: ios/GPXerTracker/out
           if-no-files-found: ignore
