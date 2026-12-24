@@ -40,7 +40,8 @@ ile yazılmıştır.
   kayda yerleşir.
 - *iPhone'daki GPXer ile eşitleme*: telefon uygulamasının ([ios/](ios/README.md))
   klasörü izleniyorsa yer adları, harita notları ve ulaşım türü düzeltmeleri iki
-  yönlü eşitlenir; telefonda düzeltilen gün eskisinin yerine geçer. Ulaşım türü
+  yönlü eşitlenir; telefonda düzeltilen gün eskisinin yerine geçer (gün
+  burada da düzenlenmişse dokunulmaz, yenisi ayrı kayıt olur). Ulaşım türü
   kaydın bölüm listesinden de değiştirilir (raylı, vapur, uçak dahil).
 - *Yıllık albüm (PDF)*: kapakta yıl kartı, her ay için izler, kayıtlar,
   kimlerle gidildiği, günlük notları ve o ay çekilen fotoğraflar.
