@@ -21,7 +21,8 @@ struct LifeMapView: View {
     private var archive: Archive { .shared }
 
     private var items: [Item] {
-        history.days.map { Item(year: Int($0.day.prefix(4)), phone: true, meters: $0.meters, lines: history.lines[$0.day] ?? []) }
+        // Uçuş sayılmaz: Günler'deki mesafeyle aynı olsun.
+        history.days.map { Item(year: Int($0.day.prefix(4)), phone: true, meters: PeriodStats([$0]).ground, lines: history.lines[$0.day] ?? []) }
             + archive.records.map { r in
                 Item(year: r.start.map { Calendar.current.component(.year, from: Date(timeIntervalSince1970: $0)) },
                      // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.

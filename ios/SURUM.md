@@ -1,5 +1,17 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.4.0
+- Arşiv kendini yeniler: sekmeyi her açtığınızda, uygulamaya döndüğünüzde ya da
+  listeyi aşağı çekince. İzler gelmiyorsa bilgisayarda hangi adımın eksik
+  olduğunu söyler.
+- Bütün izlerim tek haritada: telefonun günleri turuncu, bilgisayardan gelenler
+  mavi; yıla ve kaynağa göre süzülür (Arşiv'de).
+- O gün neredeydim: takvimden gün seçin, telefon ve arşiv kayıtları birlikte
+  gelir (Günler'de).
+- Canlı Etkinlik: yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic
+  Island'da. iOS yalnızca uygulama açıkken başlatır; Kısayollar'dan da
+  başlatılabilir. Ayarlar'dan kapatılır.
+
 0.3.2
 - Tek GPXer klasörü: aktarma, bilgisayarla eşitleme ve Arşiv aynı klasörü
   kullanır. Bilgisayarda da Ayarlar → GPXer klasörü'nde aynısını seçin.
