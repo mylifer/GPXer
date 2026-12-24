@@ -17,8 +17,9 @@ struct PlaceRow: View {
 
     var body: some View {
         HStack {
+            Image(systemName: place.place == nil ? "mappin" : "star.fill").foregroundStyle(.tint).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Label(place.name, systemImage: place.place == nil ? "mappin" : "star.fill").lineLimit(1)
+                Text(place.name).lineLimit(1)
                 Text("son gidiş: \(ago(place.last))").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()

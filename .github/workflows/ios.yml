@@ -112,7 +112,11 @@ jobs:
           ekran ayarlar -sekme 3
           ekran ozet -sekme 1 -ac ozet
           ekran yerler -sekme 1 -ac yerler
-          ekran gezi -sekme 1 -ac gezi
+          ekran gezi -sekme 1 -ac gezi -pdf YES
+          sleep 15
+          sips -s format png "$D/gezi.pdf" --out out/gezi-pdf.png > /dev/null
+          sips -s format png "$D/gezi.jpg" --out out/gezi-resim.png > /dev/null
+          ekran rota -sekme 0 -rota YES
           ekran bolge -sekme 2 -ac bolge
           ekran kilit -sekme 1 -kilit YES
           # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).

@@ -53,6 +53,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             try? FileManager.default.createDirectory(at: y, withIntermediateDirectories: true)
             Task { await Backup.shared.enable(folder: y, password: "deneme-parola") }
         }
+        if UserDefaults.standard.bool(forKey: "rota") {
+            recorder.startGuide(name: "Deneme rotası", line: [(41.0082, 28.9784), (41.0122, 28.9760), (41.0170, 28.9740), (41.0400, 28.9800)])
+        }
+        if UserDefaults.standard.bool(forKey: "pdf") {
+            Task {
+                guard let j = AppData.shared.journeys.first else { return }
+                let c = await JourneyContent.load(j), to = LogStore.documents.appending(path: "deneme")
+                for u in [try await JourneyExport.pdf(c), try await JourneyExport.image(c)] { try Data(contentsOf: u).write(to: to.appending(path: "gezi.\(u.pathExtension)")) }
+            }
+        }
         if UserDefaults.standard.bool(forKey: "geriyukle") {
             Task { _ = await Backup.shared.restore(folder: LogStore.documents.appending(path: "deneme/yedek"), password: "deneme-parola") }
         }

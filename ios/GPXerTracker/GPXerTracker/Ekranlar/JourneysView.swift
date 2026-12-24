@@ -124,7 +124,7 @@ struct JourneyView: View {
 
     private func page(_ c: JourneyContent) -> some View {
         List {
-            LinesMap(lines: c.days.flatMap(\.lines)).frame(height: 260).listRowInsets(.init())
+            LinesMap(lines: c.days.flatMap(\.lines)).id(c.journey.from + c.journey.to).frame(height: 260).listRowInsets(.init())
             Section {
                 LabeledContent("Tarih", value: c.journey.dates)
                 LabeledContent("Yol", value: c.totals)

@@ -23,6 +23,8 @@ struct JourneyContent {
     var photoCount: Int { days.reduce(0) { $0 + $1.photos.count } }
 
     @MainActor static func load(_ j: Journey) async -> JourneyContent {
+        // Yer adları ilçe sınırlarından gelir; onlar açılışta arka planda okunur.
+        for _ in 0..<100 where AppData.shared.districts == nil { try? await Task.sleep(for: .milliseconds(100)) }
         let data = AppData.shared, edits = data.edits, places = data.places, fixes = data.fixes, learned = data.learned, airports = data.airports
         var out: [Day] = [], sums: [DaySummary] = [], extra = 0.0
         var date = LogStore.date(j.from) ?? Date()
@@ -92,8 +94,8 @@ struct JourneyContent {
 /// Geziyi PDF ya da tek resim olarak çizer.
 @MainActor
 enum JourneyExport {
-    private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-    private static let margin: CGFloat = 40
+    private nonisolated static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
+    private nonisolated static let margin: CGFloat = 40
 
     static func pdf(_ c: JourneyContent) async throws -> URL {
         let width = page.width - 2 * margin
