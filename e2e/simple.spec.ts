@@ -79,11 +79,15 @@ test("kayıt paneli: bilgiler kapalı başlar, seyrek işler Diğer'de", async (
   await expect(panel.locator('select[title="Oynatma hızı"]')).toBeVisible();
 });
 
-test("çift tıklama aynı kaydı seçer: ilk tıkta çıkan ipucu listeyi kaydırmaz", async ({ app }) => {
-  const row = app.locator(".file-row", { hasText: "İstanbul → Ankara" }).first();
-  const before = (await row.boundingBox())!.y;
-  await row.dblclick();
-  await expect(app.locator(".multi-hint")).toBeVisible();
-  expect((await row.boundingBox())!.y).toBe(before);
-  await expect(app.locator(".detail")).toContainText("İstanbul → Ankara");
-});
+for (const classic of [false, true])
+  test.describe(classic ? "klasik" : "modern", () => {
+    test.use({ classic });
+    test("çift tıklama aynı kaydı seçer: ilk tıkta çıkan ipucu listeyi kaydırmaz", async ({ app }) => {
+      const row = app.locator(".file-row", { hasText: "Münih → Augsburg" }).first();
+      const before = (await row.boundingBox())!.y;
+      await row.dblclick();
+      await expect(app.locator(".multi-hint")).toBeVisible();
+      expect((await row.boundingBox())!.y).toBe(before);
+      await expect(app.locator(".detail")).toContainText("Münih → Augsburg");
+    });
+  });

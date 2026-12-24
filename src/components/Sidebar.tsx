@@ -324,6 +324,9 @@ export const Sidebar = memo(function Sidebar(p: SidebarProps) {
         </div>
       )}
 
+      <FileList {...p} />
+
+      {/* Listenin altında: üstte olsaydı ilk tıkta satırları kaydırırdı. */}
       {showMultiHint && (
         <div className="hint multi-hint">
           <span>Ctrl/⌘ ile birden çok kayıt seçip karşılaştırabilir ya da birleştirebilirsiniz.</span>
@@ -332,8 +335,6 @@ export const Sidebar = memo(function Sidebar(p: SidebarProps) {
           </button>
         </div>
       )}
-
-      <FileList {...p} />
 
       {p.files.length > 0 && (
         <div className="totals">
