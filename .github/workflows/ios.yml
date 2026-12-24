@@ -170,7 +170,7 @@ jobs:
     name: Ekranlar ${{ matrix.tema }} (benzetici)
     needs: app
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -197,19 +197,37 @@ jobs:
           python3 ../deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json"
           xcrun simctl ui "$UDID" appearance ${{ matrix.tema }}
           xcrun simctl location "$UDID" set 41.0370,28.9850
+          # simctl yanıtsız kalabiliyor: süre sınırı ve o an uygulamanın ne yaptığı.
+          sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          ac() {
+            for DENEME in 1 2 3; do
+              PID=$(sinirli 90 xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
+              [ -n "$PID" ] && return
+              echo "açılış yanıtsız ($DENEME)"; P=$(pgrep -x GPXerTracker | head -1) || true
+              [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
+              sinirli 30 xcrun simctl terminate "$UDID" $ID || true
+            done
+          }
           ekran() {
             AD=$1; shift
-            xcrun simctl terminate "$UDID" $ID || true
-            PID=$(xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
+            date -u "+$AD %T"
+            sinirli 30 xcrun simctl terminate "$UDID" $ID || true
+            ac "$@"
             sleep 20
-            xcrun simctl io "$UDID" screenshot "out/$AD.png"
+            sinirli 60 xcrun simctl io "$UDID" screenshot "out/$AD.png"
             # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
             if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
               ps -o pid,%cpu,time -p "$PID" || true
               sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
               sleep 25
-              xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
+              sinirli 60 xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
             fi
+            # Günlükten hemen bakılabilsin diye küçük kopyalar (uydurma veri).
+            for f in out/"$AD".png out/"$AD"-2.png; do
+              [ -f "$f" ] || continue
+              sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
+              echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
+            done
           }
           T=${{ matrix.tema }}
           ekran $T-gun -sekme 0 -gun "$GUN"
@@ -228,11 +246,6 @@ jobs:
             ekran $T-pasaport-ay -sekme 1 -donem Ay
             ekran $T-ara -sekme 3 -ara Taksim
           fi
-          # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
-          for f in out/*.png; do
-            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
-            echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
-          done
           test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()

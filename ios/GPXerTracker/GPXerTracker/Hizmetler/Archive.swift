@@ -148,7 +148,7 @@ final class Archive {
             let old = index, districts = AppData.shared.districts
             missing = usesMain ? await Task.detached { Self.missingStep(folder) }.value : nil
             let r = await Task.detached(priority: .utility) {
-                await Self.scan(folder, old, districts, wait: { while await !self.active { try? await Task.sleep(for: .seconds(1)) } }) { d, t, part in await self.step(d, t, part, started) }
+                await Self.scan(folder, old, districts, open: { await self.active }) { d, t, part in await self.step(d, t, part, started) }
             }.value
             progress = nil
             guard started == generation else { return refresh() }
@@ -197,7 +197,7 @@ final class Archive {
         if let e { error = e }
     }
 
-    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, wait: @escaping @Sendable () async -> Void, _ report: @escaping @Sendable (Int, Int, Index?) async -> Void) async -> Result<(Index, Int), Error> {
+    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, open: @escaping @Sendable () async -> Bool, _ report: @escaping @Sendable (Int, Int, Index?) async -> Void) async -> Result<(Index, Int), Error> {
         guard let root = folder.url else { return .failure(FolderError.missing) }
         let ok = root.startAccessingSecurityScopedResource()
         defer { if ok { root.stopAccessingSecurityScopedResource() } }
@@ -219,15 +219,15 @@ final class Archive {
         files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
         var new = Index(), bad = 0, read = 0
         for (i, f) in files.enumerated() {
-            if i % 10 == 0 {
-                await wait()
-                await report(i, files.count, nil)
-            }
-            if read >= 150 {
+            let paused = i % 10 == 0 ? await !open() : false
+            if i % 10 == 0 { await report(i, files.count, nil) }
+            // Arkaya geçince de saklanır: iOS uygulamayı orada kapatabilir.
+            if read >= 150 || paused && read > 0 {
                 read = 0
                 // Henüz bakılmayanların eski hali korunur.
                 await report(i, files.count, Index(records: old.records.merging(new.records) { $1 }, stamps: old.stamps.merging(new.stamps) { $1 }))
             }
+            while paused, await !open() { try? await Task.sleep(for: .seconds(1)) }
             let v = try? f.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let stamp = "\(v?.fileSize ?? -1)|\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
             if v?.fileSize != nil, old.stamps[f.path] == stamp { new.records[f.path] = old.records[f.path]; new.stamps[f.path] = stamp; continue }
