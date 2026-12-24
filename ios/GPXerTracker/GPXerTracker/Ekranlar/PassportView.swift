@@ -218,10 +218,11 @@ struct PassportView: View {
                     BigStat(label: "İl", value: num(s.now.provinces.count))
                     if !s.countries.isEmpty { BigStat(label: "Ülke", value: num(s.countries.count)) }
                 }
+                // Bilgisayarın kayıtlarında yol süresi ve uçuş bilgisi yok.
                 if s.now.seconds > 0 || s.now.flights > 0 {
                     HStack(alignment: .top) {
-                        if s.now.seconds > 0 { BigStat(label: "Yolda geçen süre", value: Fmt.duration(s.now.seconds)) }
-                        if s.now.flights > 0 { BigStat(label: "Uçuş", value: "\(num(s.now.flights)) · \(Fmt.distance(s.now.flight))") }
+                        if s.now.seconds > 0 { BigStat(label: s.archive.isEmpty ? "Yolda geçen süre" : "Yolda (iPhone)", value: Fmt.duration(s.now.seconds)) }
+                        if s.now.flights > 0 { BigStat(label: s.archive.isEmpty ? "Uçuş" : "Uçuş (iPhone)", value: "\(num(s.now.flights)) · \(Fmt.distance(s.now.flight))") }
                     }
                 }
             }

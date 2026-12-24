@@ -1,5 +1,16 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.5.0
+- Telefonu yavaşlatan iş bulundu: bilgisayardan gelen izler uygulama arkadayken
+  de okunuyor, yarıda kalınca baştan başlıyordu. Artık yalnızca uygulama
+  açıkken okunur ve kaldığı yerden sürer.
+- Yeni görünüm: arkada harita, önünde kayan kart. Günlerim, Pasaport, Arşiv ve
+  arama kartın içinde; Ayarlar, Günlerim'in sağ üstünde.
+- Pasaport: tüm zamanların, yılın, ayın ve haftanın özeti renkli kartlarda.
+  Telefonun günleri ve arşiv birlikte sayılır; kartlar resim olarak paylaşılır.
+- Ayarlar'da "Telefona yükü": uygulamanın arka planda ne kadar işlemci ve
+  bellek kullandığını gösterir.
+
 0.4.0
 - Arşiv kendini yeniler: sekmeyi her açtığınızda, uygulamaya döndüğünüzde ya da
   listeyi aşağı çekince. İzler gelmiyorsa bilgisayarda hangi adımın eksik

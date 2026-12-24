@@ -120,18 +120,27 @@ jobs:
           # Yeni telefon: günlükler ve notlar silinir, yedekten aynen döner.
           xcrun simctl terminate "$UDID" $ID || true
           cp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          # Yavaş makinede süre değişir: dönene dek beklenir, süresi yazılır.
+          don() {
+            for i in $(seq 1 90); do
+              if cmp -s "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl && [ -f "$DATA/Documents/veri/yerler.json" ]; then echo "yedek $((i * 2)) sn'de döndü"; sleep 5; return 0; fi
+              sleep 2
+            done
+            ls -laR "$DATA/Documents/ham" "$DATA/Documents/veri" || true
+            P=$(pgrep -x GPXerTracker | head -1) || true
+            [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
+            return 1
+          }
           rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
           xcrun simctl launch "$UDID" $ID -geriyukle YES
-          sleep 30
-          cmp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          don
           grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
           # Silinip kurulan uygulamada yedekleme geri yüklemeden açılırsa klasördeki
           # yedek ezilmez, önce telefona eklenir.
           xcrun simctl terminate "$UDID" $ID || true
           rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
           xcrun simctl launch "$UDID" $ID -deneme YES -yedekKasa baska
-          sleep 30
-          cmp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
+          don
           grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
           python3 - "$DATA/Documents" "$GUN" <<'PY'
           import json, sys

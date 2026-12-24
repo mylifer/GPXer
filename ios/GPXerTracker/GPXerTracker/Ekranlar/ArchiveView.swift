@@ -146,9 +146,9 @@ struct ArchiveView: View {
             Label("Bilgisayardaki izlerinizi de görün", systemImage: "desktopcomputer").font(.headline)
             Text(Self.hint + " İzler bir kez okunur, sonra internet gerekmez.").font(.subheadline).foregroundStyle(.secondary)
             if transfer.folderName == nil {
-                Button("GPXer klasörü seç", systemImage: "folder.badge.plus") { pick(main: true) }.buttonStyle(.borderedProminent)
+                Button("GPXer klasörü seç", systemImage: "folder.badge.plus") { pick(main: true) }.labelStyle(.titleOnly).buttonStyle(.borderedProminent)
             } else {
-                Button("GPXer klasöründeki izleri göster", systemImage: "folder") { archive.useMain() }.buttonStyle(.borderedProminent)
+                Button("GPXer klasöründeki izleri göster", systemImage: "folder") { archive.useMain() }.labelStyle(.titleOnly).buttonStyle(.borderedProminent)
             }
             Button("Arşiv için başka klasör seç", systemImage: "folder.badge.gearshape") { pick(main: false) }.buttonStyle(.bordered)
         }
