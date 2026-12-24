@@ -78,15 +78,36 @@ jobs:
       # Uygulama crate'i derlenirken arayüz paketinin (dist) var olması gerekir.
       - run: npm run build
       - run: npm test
-      # Uçtan uca arayüz testleri: derlenmiş arayüz sahte arka uçla tarayıcıda
-      # açılır (liste, arama, Özet, dil, klasik görünüm).
       - run: npx tsc -p e2e
-      - name: Arayüz testleri
-        run: |
-          npx playwright install --with-deps chromium
-          npx playwright test
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test -p gpx-core -p gpxer
+
+  # Uçtan uca arayüz testleri: derlenmiş arayüz sahte arka uçla tarayıcıda
+  # açılır (liste, arama, Özet, dil, klasik görünüm). Testler parçalara
+  # bölünüp aynı anda koşar; sürüm için parçaların hepsi geçmelidir.
+  ui:
+    name: Arayüz testleri (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      HEAVY: paletteki bütün komutlar
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # En uzun testler (bütün palet komutları) tek dosyadadır; hepsi aynı
+      # parçaya düşmesin diye ayrıca bölünür. İki komut birbirinin tümleyenidir.
+      - run: npx playwright test --grep-invert "$HEAVY" --shard=${{ matrix.shard }}/4
+      - run: npx playwright test --grep "$HEAVY" --shard=${{ matrix.shard }}/4
+        if: ${{ !cancelled() }}
 
   # Sürüm yayımlanacaksa önce tek bir TASLAK sürüm oluşturulur; iki platformun
   # derlemesi dosyalarını buna yükler. Taslak, her iki derleme de bitince
@@ -95,7 +116,7 @@ jobs:
   # sürüm görmez.
   release:
     name: Taslak sürüm
-    needs: [test, version]
+    needs: [test, ui, version]
     if: needs.version.outputs.tag != ''
     runs-on: ubuntu-24.04
     # Aynı sürümün dal ve etiket çalıştırmaları aynı anda taslak açmasın.
@@ -140,9 +161,9 @@ jobs:
 
   bundle:
     name: Kurulum (${{ matrix.name }})
-    needs: [test, version, release]
+    needs: [test, ui, version, release]
     # Sürüm yayımlanmayacaksa "release" atlanır; derleme yine yapılır.
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.version.result == 'success' && needs.release.result != 'failure' }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.ui.result == 'success' && needs.version.result == 'success' && needs.release.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:

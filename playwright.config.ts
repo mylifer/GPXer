@@ -16,7 +16,8 @@ export default defineConfig({
     locale: "tr-TR",
     timezoneId: "Europe/Istanbul",
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // CI'da iz dosyası saklanmıyor; kaydı yalnızca testleri yavaşlatır.
+    trace: process.env.CI ? "off" : "retain-on-failure",
     launchOptions: {
       executablePath: process.env.PW_CHROMIUM || undefined,
       // Harita WebGL ister; ekran kartı olmayan makinede yazılımsal çizim.
