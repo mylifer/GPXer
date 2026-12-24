@@ -741,3 +741,61 @@ fn phone_day_is_replaced_not_duplicated() {
     assert_eq!(lib.files().len(), 3);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Telefon ve öbür bilgisayarlar aynı GPXer klasörünü kullanırken: eşitleme
+/// alanındaki kopya taranmaz, telefonun düzelttiği gün tek kayıt kalır.
+#[test]
+fn one_shared_folder_does_not_import_twice() {
+    let root = temp_root("tek-klasor");
+    let main = root.join("Drive").join("GPXer");
+    let records = main.join(crate::sync::DIR).join("kayitlar");
+    std::fs::create_dir_all(&records).unwrap();
+    let phone = |lat: &str| track(lat).replace("<gpx>", "<gpx creator=\"GPXer Tracker\">");
+    let day = main.join("GPXer-2026-01-02.gpx");
+    std::fs::write(&day, phone("41.0")).unwrap();
+    let folder = main.to_string_lossy().into_owned();
+    let open = |main_folder: Option<String>| {
+        let dir = root.join(if main_folder.is_some() {
+            "yeni"
+        } else {
+            "eski"
+        });
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = crate::settings::SettingsStore::open(&dir);
+        store
+            .save(crate::settings::Settings {
+                watched_folders: vec![folder.clone()],
+                main_folder,
+                ..Default::default()
+            })
+            .unwrap();
+        (Library::open(&dir).unwrap(), store.sync_areas())
+    };
+    let cfg = StatsConfig::default();
+    let scan = |lib: &Library, areas: &crate::settings::SyncAreas| {
+        for p in crate::expand(vec![folder.clone()], areas) {
+            assert!(!matches!(lib.load(p, &cfg, None), LoadResult::Error { .. }));
+        }
+    };
+    let (lib, areas) = open(Some(folder.clone()));
+    let (plain, none) = open(None);
+    scan(&lib, &areas);
+    scan(&plain, &none);
+    assert_eq!((lib.files().len(), plain.files().len()), (1, 1));
+
+    // Telefon günü düzeltti; öbür bilgisayarın gönderdiği kopya daha eski bir
+    // hali. Koruma olmasaydı ikinci kayıt açılırdı.
+    std::fs::write(records.join("GPXer-2026-01-02.gpx"), phone("41.003")).unwrap();
+    std::fs::write(&day, phone("41.005")).unwrap();
+    scan(&lib, &areas);
+    scan(&lib, &areas);
+    scan(&plain, &none);
+    assert_eq!(plain.files().len(), 2);
+    let files = lib.files();
+    assert_eq!(files.len(), 1);
+    assert_eq!(
+        std::fs::read(&files[0]).unwrap(),
+        std::fs::read(&day).unwrap()
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

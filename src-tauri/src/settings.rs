@@ -15,7 +15,11 @@ pub struct Settings {
     pub stats: StatsConfig,
     /// Yeni GPX dosyaları kendiliğinden kütüphaneye eklenen klasörler.
     pub watched_folders: Vec<String>,
-    /// Cihazlar arası eşitleme için bulut klasörü (Drive, iCloud, Dropbox…).
+    /// GPXer klasörü: telefonun ve öbür bilgisayarların ortak bulut klasörü.
+    /// Telefonla eşitleme açıksa `watched_folders` içinde de durur,
+    /// bilgisayarlarla eşitleme açıksa `sync_folder` da budur.
+    pub main_folder: Option<String>,
+    /// Bilgisayarlar arası eşitleme için bulut klasörü (Drive, iCloud, Dropbox…).
     pub sync_folder: Option<String>,
     /// Otomatik yedeklerin yazıldığı klasör (yoksa otomatik yedek kapalı).
     pub backup_folder: Option<String>,
@@ -40,9 +44,50 @@ struct WatchedFolder {
 impl WatchedFolder {
     fn new(f: &str) -> Self {
         let raw = PathBuf::from(f);
-        let canonical = raw.canonicalize().ok();
+        let canonical = canonical(&raw);
         WatchedFolder { raw, canonical }
     }
+}
+
+/// Bilgisayarlar arası eşitlemenin kendi alanları (`GPXer-esitleme`). GPXer
+/// klasörü izlense de buradaki kayıtlar taranmaz: onları eşitleme getirir.
+/// Taransaydı telefonun düzelttiği bir günün eski kopyası ikinci kayıt olurdu.
+#[derive(Clone, Debug, Default)]
+pub struct SyncAreas(Vec<WatchedFolder>);
+
+impl SyncAreas {
+    fn new(s: &Settings) -> Self {
+        let mut roots: Vec<&String> = s.main_folder.iter().chain(&s.sync_folder).collect();
+        roots.dedup();
+        SyncAreas(
+            roots
+                .into_iter()
+                .map(|f| WatchedFolder::new(&Path::new(f).join(crate::sync::DIR).to_string_lossy()))
+                .collect(),
+        )
+    }
+
+    fn contains(&self, path: &Path) -> bool {
+        inside_any(path, &self.0)
+    }
+
+    /// `root` taranırken bu klasöre girilmesin mi. Eşitleme alanının kendisi
+    /// (ya da içi) verildiyse kullanıcı onu istemiştir.
+    pub fn skips(&self, root: &Path, dir: &Path) -> bool {
+        dir.file_name() == Some(crate::sync::DIR.as_ref())
+            && self.contains(dir)
+            && !self.contains(root)
+    }
+}
+
+/// Olaydaki dosya izlenen bir klasörden mi (eşitleme alanı dışında).
+fn wanted(path: &Path, watched: &[WatchedFolder], areas: &SyncAreas) -> bool {
+    if !areas.contains(path) {
+        return inside_any(path, watched);
+    }
+    watched
+        .iter()
+        .any(|w| areas.contains(&w.raw) && inside_any(path, std::slice::from_ref(w)))
 }
 
 /// Yolun gerçek hali; yol (henüz/artık) yoksa var olan en yakın üst
@@ -111,6 +156,10 @@ impl SettingsStore {
         self.current.lock().unwrap().clone()
     }
 
+    pub fn sync_areas(&self) -> SyncAreas {
+        SyncAreas::new(&self.current.lock().unwrap())
+    }
+
     pub fn stats(&self) -> StatsConfig {
         self.current.lock().unwrap().stats
     }
@@ -134,6 +183,7 @@ impl SettingsStore {
         // sonra biten de en son kaydedilen listeyi izler.
         let mut slot = self.watcher.lock().unwrap();
         let folders = self.current.lock().unwrap().watched_folders.clone();
+        let areas = self.sync_areas();
         let watched = self.watched.lock().unwrap().clone();
         *slot = None;
         if folders.is_empty() {
@@ -148,7 +198,7 @@ impl SettingsStore {
                 .map(|e| e.path)
                 // Olay yolları kanonik gelebilir (macOS); izlenen klasör
                 // dışındakiler atlanır.
-                .filter(|p| p.is_file() && is_track_file(p) && inside_any(p, &watched))
+                .filter(|p| p.is_file() && is_track_file(p) && wanted(p, &watched, &areas))
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect();
             paths.sort();
@@ -200,5 +250,62 @@ mod tests {
         assert!(inside_any(&canon.join("yeni").join("b.gpx"), &folders));
         assert!(!inside_any(&root.join("dis.gpx"), &folders));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sync_area_is_not_watched() {
+        let root = std::env::temp_dir().join(format!("gpxer-area-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let main = root.join("Drive").join("GPXer");
+        std::fs::create_dir_all(&main).unwrap();
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let set = |watched: &Path, main: Option<&Path>, sync: Option<&Path>| Settings {
+            watched_folders: vec![s(watched)],
+            main_folder: main.map(s),
+            sync_folder: sync.map(s),
+            ..Default::default()
+        };
+        let sees = |c: &Settings, p: &Path| wanted(p, &watched_folders(c), &SyncAreas::new(c));
+        let day = main.join("GPXer-2026-01-02.gpx");
+        let records = main.join(crate::sync::DIR).join("kayitlar");
+        let copy = records.join("GPXer-2026-01-02.gpx");
+        // Alan henüz yokken de, oluştuktan sonra da; ayarın hangi
+        // alanından bilinirse bilinsin; üst klasör izlense de.
+        for made in [false, true] {
+            if made {
+                std::fs::create_dir_all(&records).unwrap();
+                std::fs::write(&copy, "x").unwrap();
+            }
+            for c in [
+                set(&main, Some(&main), None),
+                set(&main, None, Some(&main)),
+                set(&root, Some(&main), Some(&main)),
+            ] {
+                assert!(sees(&c, &day));
+                assert!(!sees(&c, &copy));
+                assert!(!sees(&c, &copy.canonicalize().unwrap_or(copy.clone())));
+                let areas = SyncAreas::new(&c);
+                assert!(areas.skips(&main, &main.join(crate::sync::DIR)));
+                assert!(!areas.skips(&main, &main.join("alt")));
+                // Alanın kendisi açılırsa girilir.
+                assert!(!areas.skips(&records, &main.join(crate::sync::DIR)));
+            }
+        }
+        // Eskiden yalnızca izlenen klasör ve bilerek izlenen alan değişmez.
+        assert!(sees(&set(&main, None, None), &copy));
+        assert!(sees(&set(&records, None, Some(&main)), &copy));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn older_settings_keep_their_folders() {
+        let s: Settings = serde_json::from_str(
+            r#"{"watchedFolders":["/a","/b"],"syncFolder":"/c","backupFolder":"/d"}"#,
+        )
+        .unwrap();
+        assert_eq!(s.watched_folders, ["/a", "/b"]);
+        assert_eq!(s.sync_folder.as_deref(), Some("/c"));
+        assert_eq!(s.backup_folder.as_deref(), Some("/d"));
+        assert_eq!(s.main_folder, None);
     }
 }

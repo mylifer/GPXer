@@ -37,7 +37,7 @@ use tauri::{AppHandle, Manager};
 /// yükseltilir ([`needed_version`]) ve eski sürümler "önce güncelleyin" der.
 /// 2: harita notları (`FileMeta::pins`).
 const VERSION: u32 = 2;
-const DIR: &str = "GPXer-esitleme";
+pub(crate) const DIR: &str = "GPXer-esitleme";
 const RECORDS: &str = "kayitlar";
 const ATTACHMENTS: &str = "ekler";
 const STATE: &str = "durum.json";
@@ -931,7 +931,7 @@ pub(crate) async fn sync_now(
             .unwrap()
             .sync_folder
             .clone()
-            .ok_or("Eşitleme klasörü seçilmemiş (Ayarlar → Eşitleme)")?;
+            .ok_or("Eşitleme klasörü seçilmemiş (Ayarlar → GPXer klasörü)")?;
         if !Path::new(&folder).is_dir() {
             return Err(format!("Eşitleme klasörü bulunamadı: {folder}"));
         }

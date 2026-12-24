@@ -428,8 +428,6 @@ export const EN: Record<string, string> = {
   "Ulaşım türleri": "Transport modes",
   "ulaşım türleri": "transport modes",
   "yer adları": "place names",
-  "iPhone'daki GPXer bu klasöre kaydediyorsa yer adları, notlar ve ulaşım türü düzeltmeleri de iki yönlü eşitlenir.":
-    "If GPXer on the iPhone saves to this folder, place names, notes and transport mode corrections are also synced both ways.",
   notlar: "notes",
   "Telefondan güncellendi:": "Updated from the phone:",
   "Ulaşım türünü düzelt": "Correct the transport mode",
@@ -705,11 +703,7 @@ export const EN: Record<string, string> = {
   "Birim fiyat (₺)": "Unit price (₺)",
   "Araç türündeki kayıtlarda tahmini yakıt, maliyet ve CO₂ salımı gösterilir (kayıt panelinde ve Özet'te).":
     "Car recordings show estimated fuel, cost and CO₂ emissions (in the recording panel and the Summary).",
-  "İzlenen klasörler": "Watched folders",
-  "Bu klasörlere (alt klasörler dahil) eklenen GPX, FIT, TCX ve KML dosyaları kütüphaneye kendiliğinden eklenir ve bildirilir. Telefondaki kayıt uygulaması dosyaları OneDrive, iCloud Drive, Google Drive ya da Dropbox'a kaydediyorsa o klasörü buraya ekleyin: telefonda biten kayıt bilgisayara kendiliğinden gelir.":
-    "GPX, FIT, TCX and KML files added to these folders (including subfolders) are added to the library automatically, with a notification. If your phone's tracking app saves to OneDrive, iCloud Drive, Google Drive or Dropbox, add that folder here: recordings finished on the phone arrive on the computer by themselves.",
   "İzlemeyi bırak": "Stop watching",
-  "İzlenen klasör yok.": "No watched folders.",
   "Klasör ekle…": "Add folder…",
   "Adlandırılmış yerler": "Named places",
   "Haritada bir duraklamaya ya da sık durulan yere tıklayıp “Bu yere ad ver…” ile eklenir. Yarıçap içinde başlayan ya da biten kayıtlar ve oradaki duraklamalar bu adla gösterilir (“Ev → İş”); Özet'te her yerde geçen süre listelenir. “Gizli” işaretli yerler (ör. ev) gizlilik bölgesidir: paylaşılan dosya ve görüntülerde çevresi kırpılır.":
@@ -721,12 +715,28 @@ export const EN: Record<string, string> = {
     "Privacy zone: the surroundings (at least 300 m) are cut from exported files, map images, videos, the year card and trip stories",
   "Yerin adı": "Place name",
   "Yeri sil": "Delete place",
-  Yedekleme: "Backup",
   "Kayıtlar, etiketler, notlar, türler, adlandırdığınız yerler ve yer imleri tek bir .zip dosyasına (isteğe bağlı parolayla, AES-256) yedeklenir; başka bir bilgisayarda (Mac ↔ Windows) geri yüklenebilir. Geri yüklemede kütüphanede zaten olan kayıtlar atlanır, bilgiler mevcut olanlarla birleştirilir. Ayarlar (izlenen klasörler) yedeklenmez.":
     "Recordings, tags, notes, types, named places and bookmarks are backed up into a single .zip file (optionally password-protected, AES-256) that can be restored on another computer (Mac ↔ Windows). On restore, recordings already in the library are skipped and information is merged. Settings (watched folders) are not backed up.",
   "Yedek al…": "Back up…",
   "Yedekten geri yükle…": "Restore from backup…",
   Kütüphane: "Library",
+  "GPXer klasörü": "GPXer folder",
+  "iCloud Drive, Google Drive, Dropbox ya da OneDrive'da tek bir klasör seçin; iPhone'daki GPXer'da ve öbür bilgisayarlarınızda da aynı klasörü seçin. Aynı kayıt birden çok yoldan gelse de kütüphaneye bir kez eklenir.":
+    "Choose a single folder in iCloud Drive, Google Drive, Dropbox or OneDrive, and choose the same folder in GPXer on your iPhone and on your other computers. A recording that arrives by more than one route is added to the library only once.",
+  "GPXer klasörünü bırak": "Stop using the GPXer folder",
+  "Klasör seçilmedi.": "No folder chosen.",
+  "iPhone ile eşitle": "Sync with iPhone",
+  "Telefonda biten günler kendiliğinden gelir; yer adları, notlar ve ulaşım türü düzeltmeleri iki yönlü eşitlenir.":
+    "Days finished on the phone arrive by themselves; place names, notes and transport mode corrections sync both ways.",
+  "Diğer bilgisayarlarla eşitle": "Sync with other computers",
+  "Kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları açılışta ve 15 dakikada bir eşitlenir. Bir bilgisayarda silinen kayıt öbürlerinde çöp kutusuna taşınır; bu yüzden eşitleme yedek yerine geçmez.":
+    "Recordings, tags and notes, named places, bookmarks and tag rules sync at startup and every 15 minutes. A recording deleted on one computer moves to the trash on the others, so sync is not a substitute for a backup.",
+  "Eşitleme klasörü seçilmemiş (Ayarlar → GPXer klasörü)": "No sync folder chosen (Settings → GPXer folder)",
+  "Yedek ve denetim": "Backup and checks",
+  "Gelişmiş: başka izlenen klasörler": "Advanced: other watched folders",
+  "Garmin gibi başka kaynakların klasörleri. Alt klasörler dahil, eklenen GPX, FIT, TCX ve KML dosyaları kütüphaneye kendiliğinden eklenir ve bildirilir.":
+    "Folders of other sources such as Garmin. GPX, FIT, TCX and KML files added there, including subfolders, are added to the library automatically, with a notification.",
+  "Başka izlenen klasör yok.": "No other watched folders.",
   "Kütüphanedeki tüm kayıtları (": "Removes all recordings in the library (",
   ") listeden kaldırır. Orijinal dosyalarınız silinmez; hemen ardından “Geri al” ile geri getirebilirsiniz.":
     ") from the list. Your original files are not deleted; you can restore them right away with “Undo”.",
@@ -752,8 +762,6 @@ export const EN: Record<string, string> = {
   "Ada": "Island",
   "Zirve": "Peak",
   "Eşitleme:": "Sync:",
-  "Cihazlar arası eşitleme": "Sync between devices",
-  "Eşitleme kapalı.": "Sync is off.",
   "Öbür cihazlardan da sil": "Delete on other devices too",
   "Belgeyi kaldır": "Remove document",
   "(silinmiş yer)": "(deleted place)",
@@ -767,12 +775,9 @@ export const EN: Record<string, string> = {
   "Şimdi eşitle": "Sync now",
   "Eşitleniyor…": "Syncing…",
   "Önce ayarları kaydedin": "Save the settings first",
-  "Eşitlemeyi kapat": "Turn sync off",
   "Eşitleme: her şey güncel.": "Sync: everything is up to date.",
   "etiket, not, yer, yer imi, günlük ya da etiket kuralları güncellendi": "tags, notes, places, bookmarks, journal or tag rules updated",
   "Eşitleme zaten sürüyor": "Sync is already running",
-  "Eşitleme klasörü seçilmemiş (Ayarlar → Eşitleme)": "No sync folder chosen (Settings → Sync)",
-  "Google Drive, iCloud Drive, Dropbox ya da OneDrive'daki bir klasör seçin; kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları bu klasör üzerinden öbür bilgisayarlarınızdaki GPXer ile eşitlenir (açılışta ve 15 dakikada bir). Her bilgisayarda aynı klasörü seçin. Bir cihazda silinen kayıt öbürlerinde çöp kutusuna taşınır.": "Choose a folder in Google Drive, iCloud Drive, Dropbox or OneDrive; recordings, tags and notes, named places, bookmarks and tag rules are synced through it with GPXer on your other computers (at start-up and every 15 minutes). Choose the same folder on each computer. A recording deleted on one device is moved to the trash on the others.",
   "Haritada yer ara: şehir, kasaba, adres; adlandırılmış yerler ve yer imleri": "Search the map: cities, towns, addresses; named places and bookmarks",
   "Haritada ara": "Search the map",
   "Haritada ara… (Ctrl/⌘+F)": "Search the map… (Ctrl/⌘+F)",

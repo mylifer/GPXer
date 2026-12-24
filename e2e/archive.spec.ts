@@ -1,6 +1,6 @@
 import { expect, test } from "./app";
 
-test("Ayarlar → Arşiv: denetim sorunları gösterir, yedek klasörü kaydedilir", async ({ app, mock }) => {
+test("Ayarlar → Yedek ve denetim: denetim sorunları gösterir, yedek klasörü kaydedilir", async ({ app, mock }) => {
   let saved: Record<string, unknown> | null = null;
   mock.archive_info = () => ({ lastBackup: null, lastAutoBackup: null, lastCheck: null });
   mock.archive_check = () => ({
@@ -44,7 +44,7 @@ test("açık arşiv olarak dışa aktarma", async ({ app, mock }) => {
   await expect(app.getByText("7 kayıt açık arşiv olarak yazıldı: /Volumes/Yedek/GPXer-arsiv-2025-07-09")).toBeVisible();
 });
 
-test("Ayarlar → Arşiv: ikinci yedek klasörü ve yedek doğrulama", async ({ app, mock }) => {
+test("Ayarlar → Yedek ve denetim: ikinci yedek klasörü ve yedek doğrulama", async ({ app, mock }) => {
   let saved: Record<string, unknown> | null = null;
   mock.archive_info = () => ({ lastBackup: Date.now(), lastAutoBackup: Date.now(), lastCheck: null, lastVerify: null });
   mock.get_settings = () => ({
