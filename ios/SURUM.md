@@ -1,5 +1,15 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.3.1
+- Başka saat dilimine gidince aktarılan günler arasında saat kaybolmuyor.
+- Aktarma sürerken yapılan düzeltme unutulmuyor.
+- Yedekleme, eski telefonun yedeği olan klasörde onu ezmiyor; önce telefona ekliyor.
+- Yeni telefonun ilk eşitlemesi bilgisayardaki yeni değişiklikleri ezmiyor.
+- Bilgisayarda kaldırılan ulaşım türü geri gelmiyor.
+- Telefon yeniden başlayınca kayıt, kilit açılmadan da sürüyor.
+- Başladığı yerde biten rotada baştan "vardınız" denmiyor.
+- Bölge haritasında bazı ülkeler iki kez sayılmıyor.
+
 0.3.0
 - Yer adları, notlar ve ulaşım türleri bilgisayarla iki yönlü eşitlenir.
 - Bir yolculuğun türünü bir kez düzeltin; aynı yol sonra kendiliğinden tanınır.
