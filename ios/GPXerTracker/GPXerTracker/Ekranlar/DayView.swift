@@ -2,14 +2,13 @@ import MapKit
 import SwiftUI
 import TrackerCore
 
-/// Bir gün: harita ve okunur akış.
+/// Bir gün: haritada izi, kartta okunur akışı.
 struct DayView: View {
     let day: String
     @Environment(Recorder.self) private var recorder
     /// Düzeltilmemiş iz; düzeltmeler gösterirken uygulanır.
     @State private var raw: [Segment]?
     @State private var moving: DayItem?
-    @State private var camera = MapCameraPosition.automatic
     @State private var naming: NamedPlace?
     @State private var note: UserNote?
     @State private var photos: [DayPhoto] = []
@@ -29,55 +28,63 @@ struct DayView: View {
 
     var body: some View {
         let track = track, items = flow(track ?? [])
-        VStack(spacing: 0) {
-            // Harita etiketleri sonradan yenilenmiyor: ilçeler yüklenince bir kez yeniden kurulur.
-            map(items, track ?? []).id(data.districts != nil).frame(height: 300)
-            List {
-                if !photoState.isEmpty { Text(photoState).font(.footnote).foregroundStyle(.secondary) }
-                ForEach(items) { row($0, items, track ?? []) }
-                if !notes.isEmpty {
-                    Section("Notlar") {
-                        ForEach(notes) { n in
-                            Button { note = n } label: {
-                                Label { HStack { Text(n.title).lineLimit(2); Spacer(); Text(Fmt.clock(n.t)).foregroundStyle(.secondary) } } icon: {
-                                    Image(systemName: n.audio == nil ? "note.text" : "waveform")
-                                }
-                            }
-                            .tint(.primary)
+        List {
+            header(items).panelRow(4)
+            if !photoState.isEmpty { Text(photoState).font(.footnote).foregroundStyle(.secondary).panelRow() }
+            if track == nil { ProgressView().frame(maxWidth: .infinity).panelRow(30) } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash").panelRow() }
+            if !items.isEmpty {
+                facts(items, track ?? []).panelRow(6)
+                Text("Günün akışı").font(.title3.bold()).panelRow(8)
+                ForEach(items) { i in row(i, items, track ?? []).panelRow(0) }
+            }
+            if !notes.isEmpty {
+                Text("Notlar").font(.title3.bold()).panelRow(8)
+                ForEach(notes) { n in
+                    Button { note = n } label: {
+                        HStack(spacing: 12) {
+                            RoundIcon(name: n.audio == nil ? "note.text" : "waveform", color: .orange)
+                            Text(n.title).lineLimit(3)
+                            Spacer()
+                            Text(Fmt.clock(n.t)).foregroundStyle(.secondary).monospacedDigit()
                         }
+                        .contentShape(.rect)
                     }
-                }
-                if !edits.isEmpty {
-                    Section {
-                        ForEach(edits.reversed()) { e in
-                            HStack {
-                                Text(e.isRemoval ? "Silinen parça" : "Düzeltilen duruş")
-                                Text("\(Fmt.clock(max(e.from, range.from))) – \(Fmt.clock(min(e.to, range.to)))").foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Geri al") { data.remove(e) }.buttonStyle(.borderless)
-                            }
-                        }
-                    } header: { Text("Düzeltmeler") } footer: { Text("Ham günlük değişmez; her düzeltme sonradan geri alınabilir.") }
-                }
-                Section {
-                    if Transfer.shared.folderName != nil, Transfer.shared.sent.contains(day), !PhoneSync.shared.desktopReplaces {
-                        Button("Masaüstüne yeniden gönder", systemImage: "arrow.up.doc") { Transfer.shared.resend(day) }
-                    }
-                } footer: {
-                    if Transfer.shared.sent.contains(day), !PhoneSync.shared.desktopReplaces { Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; masaüstünde eski kopya da kalır, birini silin.") }
+                    .buttonStyle(.plain)
+                    .panelRow(7)
                 }
             }
-            .listStyle(.plain)
-            .overlay { if track == nil { ProgressView() } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash") } }
+            if !edits.isEmpty {
+                Text("Düzeltmeler").font(.title3.bold()).panelRow(8)
+                ForEach(edits.reversed()) { e in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.isRemoval ? "Silinen parça" : "Düzeltilen duruş")
+                            Text("\(Fmt.clock(max(e.from, range.from))) – \(Fmt.clock(min(e.to, range.to)))").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Geri al") { data.remove(e) }.buttonStyle(.bordered)
+                    }
+                    .panelRow(6)
+                }
+                Text("Ham günlük değişmez; her düzeltme sonradan geri alınabilir.").font(.footnote).foregroundStyle(.secondary).panelRow()
+            }
+            if Transfer.shared.sent.contains(day), !PhoneSync.shared.desktopReplaces {
+                if Transfer.shared.folderName != nil { Button("Masaüstüne yeniden gönder", systemImage: "arrow.up.doc") { Transfer.shared.resend(day) }.panelRow(10) }
+                Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; masaüstünde eski kopya da kalır, birini silin.").font(.footnote).foregroundStyle(.secondary).panelRow()
+            }
         }
+        .panelList()
         .navigationTitle(LogStore.date(day)?.formatted(.dateTime.day().month(.wide)) ?? day)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Başlık listenin içinde, büyük yazılır.
+            ToolbarItem(placement: .principal) { Text("") }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } }
                 shareMenu
             }
         }
+        .stage(scene(items, track))
         .task {
             guard let d = LogStore.date(day) else { return }
             raw = await Task.detached { LogStore.track(localDay: d) }.value
@@ -90,38 +97,72 @@ struct DayView: View {
         .alert("Paylaşılamadı", isPresented: .init(get: { error != nil }, set: { if !$0 { error = nil } })) {} message: { Text(error ?? "") }
     }
 
-    // MARK: Harita
+    /// "PER, 24 ARALIK 2026" ve "Ev → İş".
+    private func header(_ items: [DayItem]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Overline(LogStore.date(day)?.formatted(.dateTime.weekday(.wide).day().month(.wide).year()) ?? day)
+            Text(route(items)).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.7)
+        }
+    }
 
-    private func map(_ items: [DayItem], _ track: [Segment]) -> some View {
-        Map(position: $camera) {
-            ForEach(items) { i in
-                if case .trip(let m) = i.kind {
-                    ForEach(Array(lines(i, track).enumerated()), id: \.offset) { _, l in
-                        MapPolyline(coordinates: l).stroke(m.color, style: m == .flight ? .init(lineWidth: 3, dash: [8, 6]) : .init(lineWidth: 4))
-                    }
-                } else if case .gap = i.kind {
-                    MapPolyline(coordinates: ends(i)).stroke(.gray, style: .init(lineWidth: 2, dash: [4, 6]))
-                }
-            }
-            ForEach(items) { i in
-                if i.kind == .stay {
-                    Annotation(data.name(at: i.start.lat, i.start.lon), coordinate: .init(latitude: i.start.lat, longitude: i.start.lon)) {
-                        Circle().fill(.white).stroke(.blue, lineWidth: 3).frame(width: 12, height: 12)
-                    }
-                }
-            }
-            ForEach(notes) { n in
-                Annotation(n.title, coordinate: .init(latitude: n.lat, longitude: n.lon)) {
-                    Image(systemName: "note.text").padding(5).background(.yellow, in: .circle).font(.caption).foregroundStyle(.black).onTapGesture { note = n }
-                }
-            }
-            ForEach(photos) { p in
-                Annotation("", coordinate: .init(latitude: p.lat, longitude: p.lon)) {
-                    PhotoThumb(photo: p).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 6))
-                        .overlay { RoundedRectangle(cornerRadius: 6).stroke(.white, lineWidth: 2) }.onTapGesture { photo = p }
-                }
+    private func route(_ items: [DayItem]) -> String {
+        var names: [String] = []
+        for i in items where i.kind == .stay {
+            let n = data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]
+            if !names.contains(n) { names.append(n) }
+        }
+        if names.isEmpty { return items.isEmpty ? (LogStore.date(day)?.formatted(.dateTime.day().month(.wide)) ?? day) : "Yolda" }
+        return names.prefix(3).joined(separator: " → ") + (names.count > 3 ? " +\(names.count - 3)" : "")
+    }
+
+    private func facts(_ items: [DayItem], _ track: [Segment]) -> some View {
+        var meters = 0.0, seconds = 0.0, walked = 0.0, stayed = 0.0, count = 0
+        for i in items {
+            switch i.kind {
+            case .trip(let m):
+                if m != .flight { meters += i.distance }
+                if m == .foot || m == .run { walked += i.distance }
+                seconds += i.duration
+                count += 1
+            case .stay: stayed += i.duration
+            case .gap: break
             }
         }
+        return Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            GridRow {
+                FactCard(title: "Yol", value: Fmt.distance(meters), icon: "road.lanes", color: Design.accent)
+                FactCard(title: count > 0 ? "\(count) yolculuk" : "Yolda", value: Fmt.duration(seconds), icon: "clock.fill", color: Design.good)
+            }
+            GridRow {
+                FactCard(title: "Yürüme", value: Fmt.distance(walked), icon: "figure.walk", color: .green)
+                FactCard(title: "Duruşlarda", value: Fmt.duration(stayed), icon: "mappin.circle.fill", color: .orange)
+            }
+        }
+    }
+
+    // MARK: Harita
+
+    private func scene(_ items: [DayItem], _ track: [Segment]?) -> MapScene {
+        let look = items.map { "\(Int($0.from))\($0.kind)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(data.places.count)"
+        var s = MapScene(key: "gun-\(day)-\(look.hashValue)", fitKey: "gun-\(day)-\(track != nil)")
+        guard let track else { s.fit = .none; return s }
+        for i in items {
+            switch i.kind {
+            case .trip(let m):
+                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)", parts: lines(i, track).flat, color: UIColor(m.color), width: 6, dashed: false, arc: m == .flight))
+            case .gap:
+                s.lines.append(.init(id: "\(day)-\(i.from)-bos", parts: [ends(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
+            case .stay:
+                s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
+            }
+        }
+        s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }
+        s.pins += photos.map { .init(id: "foto-\($0.id)", lat: $0.lat, lon: $0.lon, mark: .photo($0)) }
+        s.onTap = { id in
+            if let n = notes.first(where: { "not-" + $0.id == id }) { note = n }
+            if let p = photos.first(where: { "foto-" + $0.id == id }) { photo = p }
+        }
+        return s
     }
 
     private func ends(_ i: DayItem) -> [CLLocationCoordinate2D] {
@@ -137,7 +178,7 @@ struct DayView: View {
     // MARK: Satırlar
 
     private func edit(_ from: Double, _ to: Double, _ at: (lat: Double, lon: Double)? = nil) {
-        withAnimation { data.add(TrackEdit(from: from, to: to, lat: at?.lat, lon: at?.lon, made: Date().timeIntervalSince1970)) }
+        data.add(TrackEdit(from: from, to: to, lat: at?.lat, lon: at?.lon, made: Date().timeIntervalSince1970))
     }
 
     /// Komşu duruş (arada tek yolculuk ya da boşluk varken).
@@ -162,9 +203,9 @@ struct DayView: View {
                 if let n = neighbor(i, 1, items) { Button("Sonraki duruşla birleştir", systemImage: "arrow.down.to.line") { join(i, n) } }
                 Button("Duruşu sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
             } label: {
-                line("mappin.circle.fill", .blue, data.name(at: i.start.lat, i.start.lon), times(i), Fmt.duration(i.duration))
+                stop(i, first: i.id == items.first?.id, last: i.id == items.last?.id)
             }
-            .tint(.primary)
+            .buttonStyle(.plain)
         case .trip(let m):
             Menu {
                 Picker("Ulaşım", selection: .init(get: { m }, set: { data.setMode($0, from: i.from, to: i.to, track: track) })) {
@@ -177,32 +218,64 @@ struct DayView: View {
                 }
                 Button("Yolculuğu sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
             } label: {
-                line(m.icon, m.color, i.airports.isEmpty ? m.title : i.airports.map(\.iata).joined(separator: " → "), times(i) + " · " + Fmt.duration(i.duration), Fmt.distance(i.distance))
+                leg(m.icon, m.color, i.airports.isEmpty ? m.title : i.airports.map { "\($0.city) (\($0.iata))" }.joined(separator: " → "), i)
             }
-            .tint(.primary)
+            .buttonStyle(.plain)
         case .gap(let g):
-            line("questionmark.circle", .gray, g.title, times(i) + " · " + Fmt.duration(i.duration), Fmt.distance(i.distance))
+            leg("questionmark", .gray, g.title, i)
         }
     }
 
     private func times(_ i: DayItem) -> String { "\(Fmt.clock(i.from)) – \(Fmt.clock(i.to))" }
 
-    private func line(_ icon: String, _ color: Color, _ title: String, _ sub: String, _ value: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(color).font(.title3).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(sub).font(.subheadline).foregroundStyle(.secondary)
+    /// Duruş: yerin adı, büyük yeşil varış ve ayrılış saatleri.
+    private func stop(_ i: DayItem, first: Bool, last: Bool) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            RoundIcon(name: "mappin", color: Design.accent, side: 30)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(data.name(at: i.start.lat, i.start.lon)).font(.title3.weight(.semibold)).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                }
+                HStack(spacing: 14) {
+                    // Günün başındaki ve sonundaki duruş gece yarısını aşar: o saat varış ya da çıkış değildir.
+                    if i.from > range.from + 60 { time("arrow.down.right", Fmt.clock(i.from)) }
+                    if i.to < range.to - 60, !(last && Calendar.current.isDateInToday(LogStore.date(day) ?? .distantPast)) { time("arrow.up.right", Fmt.clock(i.to)) }
+                    Spacer(minLength: 0)
+                    Text(Fmt.duration(i.duration)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                }
             }
-            Spacer()
-            Text(value).monospacedDigit().foregroundStyle(.secondary)
         }
+        .padding(.vertical, 9)
+        .contentShape(.rect)
+    }
+
+    private func time(_ icon: String, _ t: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 10, weight: .black)).foregroundStyle(.white).frame(width: 18, height: 18).background(Design.good, in: .circle)
+            Text(t).font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(Design.good)
+        }
+    }
+
+    /// İki duruş arası: solda türün renginde çizgi.
+    private func leg(_ icon: String, _ color: Color, _ title: String, _ i: DayItem) -> some View {
+        HStack(spacing: 14) {
+            Capsule().fill(color).frame(width: 4).frame(width: 30)
+            Image(systemName: icon).font(.subheadline.bold()).foregroundStyle(color).frame(width: 22)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(times(i)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 4)
+            Text("\(Fmt.duration(i.duration)) · \(Fmt.distance(i.distance))").font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+        }
+        .frame(minHeight: 52)
         .contentShape(.rect)
     }
 
     private func focus(_ i: DayItem, _ track: [Segment]) {
         let r = lines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
-        withAnimation { camera = .rect(r.insetBy(dx: -r.width * 0.2 - 200, dy: -r.height * 0.2 - 200)) }
+        MapStage.shared.focus(r)
     }
 
     // MARK: Paylaşma ve fotoğraf

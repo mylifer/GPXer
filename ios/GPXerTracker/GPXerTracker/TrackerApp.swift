@@ -16,23 +16,6 @@ struct TrackerApp: App {
     }
 }
 
-struct RootView: View {
-    @Environment(Recorder.self) private var recorder
-    /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
-    @State private var tab = UserDefaults.standard.integer(forKey: "sekme")
-
-    var body: some View {
-        TabView(selection: $tab) {
-            LiveView().tabItem { Label("Kayıt", systemImage: "location.fill") }.tag(0)
-            DaysView().tabItem { Label("Günler", systemImage: "calendar") }.tag(1)
-            ArchiveView().tabItem { Label("Arşiv", systemImage: "map") }.tag(2)
-            SettingsView().tabItem { Label("Ayarlar", systemImage: "gearshape") }.tag(3)
-        }
-        // Rota izleme başlayınca kayıt ekranına dönülür.
-        .onChange(of: recorder.guide?.id) { _, g in if g != nil { tab = 0 } }
-    }
-}
-
 /// Sistem uygulamayı konum için arka planda açtığında pencere oluşmayabilir;
 /// kayıt bu yüzden pencereye değil uygulamanın açılışına bağlıdır.
 final class AppDelegate: NSObject, UIApplicationDelegate {

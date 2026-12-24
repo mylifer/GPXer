@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var picking = false
     @State private var place: NamedPlace?
     @State private var backup: BackupSheet.Purpose?
+    @Environment(\.dismiss) private var dismiss
     private var transfer: Transfer { .shared }
     private var vault: Backup { .shared }
     private var archive: Archive { .shared }
@@ -64,11 +65,12 @@ struct SettingsView: View {
                         }
                         .tint(.primary)
                     }
-                    if AppData.shared.places.isEmpty { Text("Günler'de bir duruşa dokunup ad verin.").foregroundStyle(.secondary) }
+                    if AppData.shared.places.isEmpty { Text("Bir günde duruşa dokunup ad verin.").foregroundStyle(.secondary) }
                 } header: { Text("Yerler") }
                 Section { LabeledContent("Sürüm", value: version) }
             }
             .navigationTitle("Ayarlar")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }
             .onChange(of: live) { _, v in LiveTrip.enabled = v; if v { Recorder.shared.live(start: true) } else { LiveTrip.end() } }

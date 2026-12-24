@@ -16,7 +16,12 @@ final class Recorder: NSObject {
     private(set) var motion = MotionKind.unknown
     private(set) var lastFix: Fix?
     private(set) var today: [Segment] = []
-    private(set) var rawToday: [Fix] = []
+    /// Bugünün ham ölçümleri. İzlenmez: her saniye değişir, ekran `drawn` ile yenilenir.
+    @ObservationIgnored private(set) var rawToday: [Fix] = []
+    /// Ekrandaki iz değiştikçe artar.
+    private(set) var drawn = 0
+    /// Haritada ham ölçümler gösterilsin mi.
+    var showsRaw = false
     private(set) var warnings: [String] = []
     private(set) var battery: Double?
     /// İzlenen rota (yoksa nil).
@@ -241,7 +246,8 @@ final class Recorder: NSObject {
         if now - lastTick >= 55 {
             lastTick = now
             let level = Double(UIDevice.current.batteryLevel)
-            battery = level >= 0 ? level : nil
+            let b = level >= 0 ? level : nil
+            if b != battery { battery = b }
             send(.tick(t: now, battery: battery))
             engine.forget(before: now - 2 * 86_400)
             Alerts.alive()
@@ -283,9 +289,10 @@ final class Recorder: NSObject {
             schedule(every: want == .sleep ? 60 : 15)
         }
         updateFence()
-        mode = want
-        resting = engine.isResting
-        motion = engine.motion
+        // Aynı değer yeniden yazılmaz: her yazış, uygulama arkadayken de ekranı baştan kurdurur.
+        if mode != want { mode = want }
+        if resting != engine.isResting { resting = engine.isResting }
+        if motion != engine.motion { motion = engine.motion }
         publish()
         live()
     }
@@ -335,6 +342,7 @@ final class Recorder: NSObject {
         let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
         today = AppData.shared.edits(from: from, to: .infinity).apply(GPX.clip(engine.snapshot(), from: from, to: .infinity))
         rawToday.removeAll { $0.t < from }
+        drawn += 1
     }
 }
 

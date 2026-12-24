@@ -10,14 +10,20 @@ struct JourneysView: View {
     var body: some View {
         List {
             ForEach(list) { j in
-                NavigationLink(value: DaysRoute.journey(j.id)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(j.name).font(.headline)
-                        Text(j.dates).font(.subheadline).foregroundStyle(.secondary)
+                NavigationLink(value: Route.journey(j.id)) {
+                    HStack(spacing: 13) {
+                        RoundIcon(name: "suitcase.fill", color: .orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Overline(j.dates)
+                            Text(j.name).font(.body.weight(.semibold))
+                        }
                     }
                 }
+                .panelRow(9)
             }
         }
+        .panelList()
+        .stage(MapScene(key: "geziler", fit: .none, fitKey: "geziler"))
         .overlay {
             if list.isEmpty { ContentUnavailableView("Gezi yok", systemImage: "suitcase", description: Text("Birkaç günü bir gezide toplayın; haritası, fotoğrafları ve notlarıyla PDF ya da resim olarak paylaşın.")) }
         }
@@ -124,32 +130,49 @@ struct JourneyView: View {
 
     private func page(_ c: JourneyContent) -> some View {
         List {
-            LinesMap(lines: c.days.flatMap(\.lines)).id(c.journey.from + c.journey.to).frame(height: 260).listRowInsets(.init())
-            Section {
-                LabeledContent("Tarih", value: c.journey.dates)
-                LabeledContent("Yol", value: c.totals)
-                if c.photoCount > 0 { LabeledContent("Fotoğraf", value: "\(c.photoCount)") }
-                if DayPhotos.canAsk {
-                    Button("O günlerin fotoğraflarını ekle", systemImage: "photo") {
-                        Task {
-                            await DayPhotos.ask()
-                            content = await JourneyContent.load(c.journey)
-                        }
-                    }
-                }
-            } footer: { Text("Gizli yerlerin çevresi haritada ve paylaşımda gösterilmez.") }
-            ForEach(c.days) { d in
-                Section(d.title) {
-                    if let s = d.day { NavigationLink(value: DaysRoute.day(s)) { Text(d.line) } } else { Text(d.line) }
-                    if !d.photos.isEmpty {
-                        ScrollView(.horizontal) {
-                            HStack { ForEach(d.photos) { p in PhotoThumb(photo: p).frame(width: 90, height: 90).clipShape(.rect(cornerRadius: 8)) } }
-                        }
-                    }
-                    ForEach(d.notes) { n in Label(n.title, systemImage: "note.text") }
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Overline(c.journey.dates)
+                Text(c.journey.name).font(.title.bold()).lineLimit(2).minimumScaleFactor(0.7)
+                Text(c.totals + (c.photoCount > 0 ? " · \(c.photoCount) fotoğraf" : "")).foregroundStyle(.secondary)
             }
+            .panelRow(4)
+            if DayPhotos.canAsk {
+                Button("O günlerin fotoğraflarını ekle", systemImage: "photo") {
+                    Task {
+                        await DayPhotos.ask()
+                        content = await JourneyContent.load(c.journey)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .panelRow()
+            }
+            ForEach(c.days) { d in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(d.title).font(.headline)
+                    Text(d.line).foregroundStyle(.secondary)
+                    if !d.photos.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack { ForEach(d.photos) { p in PhotoThumb(photo: p).frame(width: 90, height: 90).clipShape(.rect(cornerRadius: 12)) } }
+                        }
+                    }
+                    ForEach(d.notes) { n in Label(n.title, systemImage: "note.text").font(.subheadline) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .outlined()
+                // Ok işareti kartın dışında kalmasın diye bağlantı arkadadır.
+                .background { if let s = d.day { NavigationLink(value: Route.day(s)) { EmptyView() }.opacity(0) } }
+                .panelRow(5)
+            }
+            Text("Gizli yerlerin çevresi haritada ve paylaşımda gösterilmez.").font(.footnote).foregroundStyle(.secondary).panelRow()
         }
+        .panelList()
+        .stage(scene(c))
+    }
+
+    private func scene(_ c: JourneyContent) -> MapScene {
+        let key = "gezi-\(c.journey.id)-\(c.journey.from)-\(c.journey.to)"
+        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines), color: UIColor(Design.accent))], fitKey: key)
     }
 
     private func make(pdf: Bool) {

@@ -14,31 +14,31 @@ struct CalendarView: View {
         let own = own, byDay = archive.byDay, records = byDay[day] ?? [], mine = own.contains(day)
         let lines = history.lines[day] ?? []
         List {
-            Section {
-                DayCalendar(own: own, archive: Set(byDay.keys), day: $day).frame(height: 420)
-            } footer: {
-                HStack(spacing: 14) { mark(.orange, "iPhone"); mark(.blue, "Arşiv") }
-            }
-            Section(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year().weekday(.wide)) ?? day) {
-                if mine { NavigationLink(value: DaysRoute.day(day)) { DayRow(day: day) } }
-                ForEach(records) { r in NavigationLink { RecordView(record: r) } label: { RecordRow(record: r) } }
-                if mine || !records.isEmpty {
-                    LinesMap(lines: records.flatMap(\.lines), phone: lines, key: "\(day)|\(records.count)|\(lines.count)")
-                        .frame(height: 260)
-                        .listRowInsets(EdgeInsets())
-                        // Harita, listenin kaydırılmasını engellemesin.
-                        .allowsHitTesting(false)
-                } else {
-                    Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary)
-                    let all = own.union(byDay.keys)
-                    if let d = all.filter({ $0 < day }).max() { jump("Önceki kayıtlı gün", d) }
-                    if let d = all.filter({ $0 > day }).min() { jump("Sonraki kayıtlı gün", d) }
-                }
+            DayCalendar(own: own, archive: Set(byDay.keys), day: $day).frame(height: 420).panelRow(0)
+            HStack(spacing: 14) { mark(.orange, "iPhone"); mark(.blue, "Arşiv") }.font(.footnote).foregroundStyle(.secondary).panelRow()
+            Text(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year().weekday(.wide)) ?? day).font(.title3.bold()).panelRow(8)
+            if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) }.panelRow(8) }
+            ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) }.panelRow(8) }
+            if !mine, records.isEmpty {
+                Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary).panelRow()
+                let all = own.union(byDay.keys)
+                if let d = all.filter({ $0 < day }).max() { jump("Önceki kayıtlı gün", d).panelRow(10) }
+                if let d = all.filter({ $0 > day }).min() { jump("Sonraki kayıtlı gün", d).panelRow(10) }
             }
         }
+        .panelList()
         .navigationTitle("O gün neredeydim?")
         .navigationBarTitleDisplayMode(.inline)
+        .stage(scene(records, lines))
         .task { archive.refreshIfOld() }
+    }
+
+    private func scene(_ records: [ArchiveRecord], _ lines: [[Double]]) -> MapScene {
+        let key = "takvim-\(day)-\(records.count)-\(lines.count)"
+        var s = MapScene(key: key, fitKey: key)
+        s.lines = [.init(id: key + "a", parts: records.flatMap(\.lines), color: UIColor(Design.accent)), .init(id: key + "t", parts: lines, color: .systemOrange)]
+        if records.isEmpty, lines.isEmpty { s.fit = .none }
+        return s
     }
 
     private func jump(_ title: String, _ d: String) -> some View {
