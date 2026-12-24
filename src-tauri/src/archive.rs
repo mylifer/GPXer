@@ -155,7 +155,7 @@ fn extract(src: &Path, dir: &Path) -> Result<Extracted, String> {
         zip::ZipArchive::new(file).map_err(|_| "Bu dosya bir zip arşivi değil".to_string())?;
     if zip.by_name("gpxer-yedek.json").is_ok() {
         return Err(
-            "Bu bir GPXer yedeği; Ayarlar → Yedekleme → “Yedekten geri yükle…” ile açın".into(),
+            "Bu bir GPXer yedeği; Ayarlar → Yedek → “Yedekten geri yükle…” ile açın".into(),
         );
     }
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

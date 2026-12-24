@@ -48,10 +48,16 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
       .slice(0, LIMIT)
       .map((x) => x.c);
   }, [q, commands]);
-  useEffect(() => setSel(0), [q]);
   useEffect(() => {
     list.current?.querySelector(".active")?.scrollIntoView({ block: "nearest" });
   }, [sel]);
+  // Liste duran farenin altında değişince tarayıcı yine fare olayı yollar; yalnızca gerçek hareket seçer.
+  const mouse = useRef<string | null>(null);
+  const hover = (i: number, x: number, y: number) => {
+    const at = `${x},${y}`;
+    if (mouse.current != null && mouse.current !== at) setSel(i);
+    mouse.current = at;
+  };
   const run = (c: Command | undefined) => {
     if (!c) return;
     onClose();
@@ -64,7 +70,11 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
           autoFocus
           value={q}
           placeholder="Ne yapmak istersiniz? İşlem, kayıt, yer adı yazın…"
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            // Birlikte: hemen basılan Enter önceki listenin satırını çalıştırmasın.
+            setQ(e.target.value);
+            setSel(0);
+          }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -84,7 +94,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
         />
         <ul ref={list}>
           {shown.map((c, i) => (
-            <li key={c.id} className={i === sel ? "active" : ""} onMouseEnter={() => setSel(i)} onClick={() => run(c)}>
+            <li key={c.id} className={i === sel ? "active" : ""} onMouseMove={(e) => hover(i, e.screenX, e.screenY)} onClick={() => run(c)}>
               <span className="palette-group">{c.group}</span>
               <span className="palette-label" data-no-i18n={c.group === "Kayıt" || c.group === "Yer" || undefined}>
                 {c.label}

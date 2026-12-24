@@ -24,7 +24,7 @@ ile yazılmıştır.
   hikâyesinde ve "Geçmiş yıllarda bugün"de görünür, eşitlenir ve yedeklenir.
 - *Burada ne zaman bulundum?* (haritada sağ tık): o noktadan geçtiğiniz bütün
   anlar, ilk/son ve yıllara göre dağılım.
-- *Arşiv* (Ayarlar): kayıtların içerik parmak izi saklanır, kaybolan ve bozulan
+- *Arşiv* (Ayarlar → Yedek): kayıtların içerik parmak izi saklanır, kaybolan ve bozulan
   dosyalar haftalık denetimde bildirilir; seçilen klasöre otomatik yedek (son 5
   yedek kalır); GPXer olmadan da okunabilen açık arşiv dışa aktarımı (orijinal
   dosyalar, CSV liste, JSON bilgiler, HTML dizin).
@@ -136,7 +136,7 @@ ile yazılmıştır.
   açılışta yüklenir; aynı kayıt (farklı adla kaydedilmiş olsa bile) ikinci kez
   eklenmez.
 - Özetler önbelleğe alınır: değişmemiş dosyalar yeniden okunmaz.
-- Başka izlenen klasörler (Ayarlar → Gelişmiş): Garmin gibi kaynakların klasörlerine
+- Başka izlenen klasörler (Ayarlar → Eşitleme): Garmin gibi kaynakların klasörlerine
   eklenen yeni GPX/FIT/TCX/KML dosyaları kendiliğinden kütüphaneye girer.
 - Liste aya, yıla ya da geziye göre gruplanır; grupların toplamları görünür.
   Geziler kendiliğinden bulunur: evden (günlerin çoğunun başladığı yer) 50 km'den
@@ -201,9 +201,9 @@ ile yazılmıştır.
   Strava/Garmin/Takeout zip içe aktarma, izlenen klasör bildirimi.
 - Gizlilik bölgeleri (adlandırılmış yer → *Gizli*): dışa aktarma, PNG, video ve
   kartlarda o çevredeki noktalar çıkarılır. Yedekler parolayla şifrelenebilir.
-- Komut paleti (Ctrl/⌘+K) ve İngilizce arayüz (Ayarlar → Dil).
+- Komut paleti (Ctrl/⌘+K) ve İngilizce arayüz (Ayarlar → Genel).
 - İki görünüm: **Modern** (varsayılan; simge çubuğu, kart yerleşimi, açık/koyu
-  tema) ve **Klasik** (ilk tasarım). Ayarlar → Görünüm ve dil → Arayüz.
+  tema) ve **Klasik** (ilk tasarım). Ayarlar → Genel → Arayüz.
 - Haritada yer arama (Ctrl/⌘+F): adlandırılmış yerler, yer imleri, çevrimdışı
   ~145 bin yerleşim ve çevrimiçi adres araması (OpenStreetMap: Photon, bulamazsa
   Nominatim). "cd", "sk", "blv", "mah" gibi kısaltmalar anlaşılır.
@@ -213,11 +213,11 @@ ile yazılmıştır.
   Bir ilin ya da görünen alanın bütün sokakları *Katmanlar → Sokakları
   çevrimdışı aramaya ekle* ile önceden indirilebilir. Aranan çıkmazsa arama
   panelindeki *Tanılama* her kaynağın ne döndürdüğünü gösterir.
-- Tek *GPXer klasörü* (Ayarlar → GPXer klasörü): Drive, iCloud, Dropbox ya da
+- Tek *GPXer klasörü* (Ayarlar → Eşitleme → GPXer klasörü): Drive, iCloud, Dropbox ya da
   OneDrive'daki bir klasör hem *iPhone ile* hem *diğer bilgisayarlarla* eşitleme
   için kullanılır; ikisi ayrı ayrı açılır. Bilgisayarların kendi alanı
   (`GPXer-esitleme/`) taranmaz, aynı kayıt iki kez alınmaz. Yedek ayrıdır
-  (Ayarlar → Yedek ve denetim): silme eşitlenir, yedekten dönülür.
+  (Ayarlar → Yedek): silme eşitlenir, yedekten dönülür.
 - Bilgisayarlar arasında eşitlenenler: kayıtlar, etiket/notlar, yerler,
   yer imleri ve etiket kuralları; açılışta ve 15 dakikada bir. Bir kayıt yalnızca öbür cihazda
   açıkça silindiyse silinir; aynı adla farklı içerik çakışma olarak bildirilir.

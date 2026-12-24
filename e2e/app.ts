@@ -62,6 +62,14 @@ const DEFAULTS: Record<string, Handler> = {
   list_trash: () => [],
 };
 
+/** Ayarları açar; `page` verilirse o bölümün sayfasına geçer. */
+export async function openSettings(app: Page, page?: string) {
+  await app.keyboard.press("Control+k");
+  await app.locator(".palette input").fill("Ayarlar");
+  await app.keyboard.press("Enter");
+  if (page) await app.getByRole("dialog", { name: "Ayarlar" }).getByRole("button", { name: `${page} ayarları` }).click();
+}
+
 /** Etiket kurallarını arka uç gibi saklar (testler `rules`ı okuyup değiştirebilir). */
 export function ruleStore(mock: Record<string, Handler>, rules: { id: string; tag: string; [k: string]: unknown }[] = []) {
   const store = { rules };

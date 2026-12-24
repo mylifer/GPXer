@@ -18,11 +18,19 @@ export function Modal({
   onClose,
   children,
   wide,
+  heading,
+  footer,
+  className,
 }: {
   title: string;
   onClose(): void;
   children: ReactNode;
   wide?: boolean;
+  /** Başlık yerine gösterilecek içerik (pencerenin adı yine `title`). */
+  heading?: ReactNode;
+  /** Kaydırılmayan alt çubuk. */
+  footer?: ReactNode;
+  className?: string;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -44,7 +52,8 @@ export function Modal({
     if (!el.contains(document.activeElement)) {
       // Kapat düğmesi yerine ilk içerik denetimini tercih et.
       const items = focusables(el);
-      const first = items.find((x) => !x.classList.contains("modal-close")) ?? items[0];
+      const first =
+        el.querySelector<HTMLElement>("[data-autofocus]") ?? items.find((x) => !x.classList.contains("modal-close")) ?? items[0];
       (first ?? el).focus();
     }
     const onKey = (e: KeyboardEvent) => {
@@ -68,7 +77,7 @@ export function Modal({
       if (!active || !el.contains(active)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
-      } else if (e.shiftKey && (active === first || active === el)) {
+      } else if (e.shiftKey && (active === first || active === el || active.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && active === last) {
@@ -90,19 +99,20 @@ export function Modal({
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={dialog}
-        className={`modal${wide ? " wide" : ""}`}
+        className={`modal${wide ? " wide" : ""}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
       >
         <header className="modal-head">
-          <h2>{title}</h2>
+          {heading ?? <h2>{title}</h2>}
           <button className="icon-btn modal-close" onClick={onClose} title="Kapat (Esc)" aria-label="Kapat">
             ×
           </button>
         </header>
         <div className="modal-body">{children}</div>
+        {footer}
       </div>
     </div>
   );

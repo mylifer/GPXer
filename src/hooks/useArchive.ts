@@ -74,8 +74,8 @@ export function useArchive({ settings, records, say, fail }: { settings: Setting
       if (days != null && days < REMIND_DAYS) return;
       say(
         days == null
-          ? "Arşivinizin hiç yedeği yok. Ayarlar → Arşiv'den otomatik yedek klasörü seçebilir ya da Yedek al… ile yedekleyebilirsiniz."
-          : t(`Son yedek ${fmtNumber(days)} gün önce alındı. Ayarlar → Arşiv'den otomatik yedeği açabilirsiniz.`),
+          ? "Arşivinizin hiç yedeği yok. Ayarlar → Yedek'ten otomatik yedek klasörü seçebilir ya da Yedek al… ile yedekleyebilirsiniz."
+          : t(`Son yedek ${fmtNumber(days)} gün önce alındı. Ayarlar → Yedek'ten otomatik yedeği açabilirsiniz.`),
       );
       try {
         localStorage.setItem(REMIND_KEY, today);

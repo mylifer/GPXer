@@ -1,13 +1,6 @@
-import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { expect, openSettings, test } from "./app";
 
 const STATS = { movingSpeedMs: 0.5, elevationThresholdM: 3, cleanSpikes: true, perType: false, collapseStays: true };
-
-async function openSettings(app: Page) {
-  await app.keyboard.press("Control+k");
-  await app.locator(".palette input").fill("Ayarlar");
-  await app.keyboard.press("Enter");
-}
 
 test("Ayarlar → GPXer klasörü: tek klasör telefon ve bilgisayarlar için kaydedilir", async ({ app, mock }) => {
   let saved: Record<string, unknown> | null = null;
@@ -16,7 +9,7 @@ test("Ayarlar → GPXer klasörü: tek klasör telefon ve bilgisayarlar için ka
     saved = a.settings as Record<string, unknown>;
     return [];
   };
-  await openSettings(app);
+  await openSettings(app, "iPhone");
   const box = app.getByTestId("main-folder");
   const phone = box.getByLabel("iPhone ile eşitle");
   const computers = box.getByLabel("Diğer bilgisayarlarla eşitle");
@@ -41,7 +34,7 @@ test("eski ayarlar yeni ekranda yerini bulur ve kaydedince değişmez", async ({
   };
   await app.reload();
   await app.locator(".file-row").first().waitFor({ state: "attached" });
-  await openSettings(app);
+  await openSettings(app, "iPhone");
   const box = app.getByTestId("main-folder");
   await expect(box).toContainText("/Drive/GPXer");
   await expect(box.getByLabel("iPhone ile eşitle")).not.toBeChecked();

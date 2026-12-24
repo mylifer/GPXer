@@ -219,7 +219,7 @@ export function MapToolbar({
           ...prefs.customLayers.map((l) => ({
             id: l.id,
             label: l.name,
-            title: `${l.url} (Ayarlar → Harita katmanları)`,
+            title: `${l.url} (Ayarlar → Harita)`,
             on: l.on,
             toggle: () => up({ customLayers: prefs.customLayers.map((x) => (x.id === l.id ? { ...x, on: !x.on } : x)) }),
           })),

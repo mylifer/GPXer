@@ -337,7 +337,7 @@ export function SummaryPanel({ files, from, to, routes, onPeriod, onOpen, notes,
           {carFuel && (
             <div
               className="tile"
-              title={`Araç kayıtlarında ${fmtDistance(carFuel.km)} · ${fmtFuel(carFuel.u)} · ${fmtCo2(carFuel.u.co2Kg)} (Ayarlar → Yakıt)`}
+              title={`Araç kayıtlarında ${fmtDistance(carFuel.km)} · ${fmtFuel(carFuel.u)} · ${fmtCo2(carFuel.u.co2Kg)} (Ayarlar → Hesaplama)`}
             >
               <span>Yakıt (araç, tahmini)</span>
               <strong>{fmtMoney(carFuel.u.cost)}</strong>

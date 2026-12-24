@@ -24,6 +24,7 @@ import type { MapHandle } from "./components/MapView";
 import { Sidebar as ClassicSidebar } from "./components/Sidebar";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { lastPhoneDay } from "./settingsStatus";
 import { SummaryPanel } from "./components/SummaryPanel";
 import { PromptModal } from "./components/Modal";
 import { RouteModal } from "./components/RouteModal";
@@ -1101,6 +1102,7 @@ export default function App() {
           }}
           places={places}
           libraryCount={files.length}
+          phoneDay={lastPhoneDay(files.map((f) => f.summary.fileName))}
           onClearLibrary={() => {
             setDialog(null);
             closeAll();
