@@ -54,4 +54,30 @@ import Testing
         #expect(p.best == .init(day: "2026-05-01", meters: 3000))
         #expect(Passport(days: [DaySummary](), records: [ArchiveRecord](), timeZone: utc).best == nil)
     }
+
+    /// Dosyalar sırayla okunurken günün yolu azalmamalı.
+    @Test func dayNeverShrinks() {
+        let h = 3600.0
+        func r(_ id: String, _ a: Double, _ b: Double, _ km: Double) -> ArchiveRecord {
+            .init(id: id, name: id, start: a * h, end: b * h, distance: km * 1000, lines: [], districts: [], days: ["1970-01-01": km * 1000])
+        }
+        let all = [r("sabah", 6, 13, 500), r("aksam", 14, 21, 349), r("butun", 6, 21, 810)]
+        for list in [all, [all[2], all[0], all[1]], [all[1], all[2], all[0]]] {
+            var last = 0.0
+            for n in 1...3 {
+                let m = Passport(days: [DaySummary](), records: list.prefix(n), timeZone: utc).best!.meters
+                #expect(m >= last)
+                last = m
+            }
+            #expect(last == 849_000)
+        }
+        // Dokununca açılan kayıtlar da karttaki toplamı verir.
+        #expect(Passport.sources(days: [DaySummary](), records: all, from: "1970-01-01", to: "1970-01-02", timeZone: utc)["1970-01-01"] == .records(["sabah", "aksam"]))
+        // Bütünü daha uzunsa bütünü geçerlidir, parçalar eklenmez.
+        #expect(Passport(days: [DaySummary](), records: [all[0], all[1], r("butun", 6, 21, 900)], timeZone: utc).best?.meters == 900_000)
+        // Üst üste çok kayıt olan gün de anında biter.
+        let many = (0..<60).map { r("k\($0)", Double($0) / 4, Double($0) / 4 + 2, 100 + Double($0 % 7)) }, t = Date()
+        #expect(Passport(days: [DaySummary](), records: many, timeZone: utc).best!.meters > 500_000)
+        #expect(Date().timeIntervalSince(t) < 1)
+    }
 }

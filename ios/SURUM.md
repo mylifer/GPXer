@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.8
+- Pasaport'ta günün yolu, bilgisayardaki dosyalar okundukça azalmaz. Aynı günü
+  anlatan birkaç kayıt varsa birlikte sayılabilenlerin en uzun toplamı alınır;
+  En Uzun Gün'e dokununca açılan sayı da aynıdır.
+
 0.10.7
 - Dynamic Island'ın küçük hâlinde soldaki çubuklar ve noktalar kenara yapışmaz;
   iki yanın boşluğu eşitlendi.

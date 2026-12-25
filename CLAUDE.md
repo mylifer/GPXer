@@ -93,6 +93,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.10.8** (derleme 22): kullanıcı "En Uzun Gün 849 km gösteriyor, data
+  inince 810'a düşüyor" dedi. `Passport.distinct` en uzun tek kaydı seçiyordu:
+  sabah + akşam (849) varken bütün günün dosyası (810) okununca toplam düşüyordu.
+  Artık en uzun toplam alınır (`dayNeverShrinks`). Nedenin onda da bu olduğu
+  uydurma veriyle bulundu, dosyaları görülmedi; sürerse ekran görüntüsü istenir.
 - iPhone **0.10.7** (derleme 21): Island'ın küçük hâlinde sol boşluk düzeltildi.
 - iPhone **0.10.6** (derleme 20): `CLBackgroundActivitySession`'ın konum işareti
   Island'ın ortasını kaplıyor, kart kenara düşüyordu (kullanıcının ekran
@@ -138,6 +143,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.10.8'de En Uzun Gün'ün kilometresi artık sabit mi?
 - 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
 - Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
