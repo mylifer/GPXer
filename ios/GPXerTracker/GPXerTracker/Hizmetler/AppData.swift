@@ -60,6 +60,8 @@ final class AppData {
     private(set) var journeys: [Journey] = []
     private(set) var cleared: [Cleared] = []
     private(set) var visited: Set<String> = []
+    /// Ekranlarda gezilmiş sayılan ilçeler: bilgisayarın kayıtları gizliyken yalnızca telefonunkiler.
+    var seen: Set<String> { Archive.shared.hidden ? History.shared.districts.union(Archive.shared.districts) : visited }
     private(set) var districts: Districts?
     let airports: Airports?
 

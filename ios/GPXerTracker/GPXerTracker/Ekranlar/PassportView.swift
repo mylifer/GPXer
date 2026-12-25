@@ -209,10 +209,10 @@ struct PassportView: View {
     }
 
     @ViewBuilder private func cards(_ s: Sums) -> some View {
-        passport(s) { if unit != .all { steps.tint(.white) } }
-        if !s.stamps.isEmpty { stamps(s) }
-        if let a = s.provinces { regions(s, a) }
-        if let b = s.now.best { best(b, s.best) }
+        passport(s) { if unit != .all { steps.tint(.white) } }.arrives()
+        if !s.stamps.isEmpty { stamps(s).arrives(1) }
+        if let a = s.provinces { regions(s, a).arrives(2) }
+        if let b = s.now.best { best(b, s.best).arrives(3) }
         if let h = s.heat, h.active > 0 { heat(h) }
         if s.bars.count > 1 { chart(s) }
         modes(s)
@@ -254,7 +254,7 @@ struct PassportView: View {
 
     private func stamps(_ s: Sums) -> some View {
         ArtCard(color: .paper, title: "Damgalar", subtitle: "İlk gidilen iller ve ülkeler") {
-            Text(s.stamps.count.formatted()).font(.title3.weight(.semibold)).monospacedDigit().opacity(0.6)
+            Rolling(s.stamps.count.formatted()).font(.title3.weight(.semibold)).opacity(0.6)
         } content: {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 14) {
                 ForEach(s.stamps.prefix(9)) { x in
@@ -289,8 +289,8 @@ struct PassportView: View {
         let route = mine ? Route.day(b.day) : r.map { Route.record($0.id) }
         let card = ArtCard(color: .sunset, title: "En Uzun Gün", subtitle: LogStore.date(b.day)?.formatted(.dateTime.day().month(.wide).year()) ?? b.day, trailing: { if route != nil { CardArrow() } }) {
             VStack(alignment: .leading, spacing: 0) {
-                if let art { RouteDrawing(art: art) }
-                Text(Fmt.distance(b.meters)).font(.largeTitle.bold()).monospacedDigit().padding(.horizontal, 20).padding(.top, art == nil ? 12 : 0).padding(.bottom, 20)
+                if let art { Drawn { RouteDrawing(art: art, progress: $0) } }
+                Rolling(Fmt.distance(b.meters)).font(.largeTitle.bold()).padding(.horizontal, 20).padding(.top, art == nil ? 12 : 0).padding(.bottom, 20)
             }
         }
         if let route { NavigationLink(value: route) { card }.buttonStyle(.plain) } else { card }
@@ -299,7 +299,7 @@ struct PassportView: View {
     private func heat(_ h: Heat) -> some View {
         NavigationLink(value: Route.calendar) {
             ArtCard(color: .ocean, title: unit == .all ? "Son Bir Yıl" : "Yılın Günleri", subtitle: "\(h.active) gün yola çıktınız", trailing: { CardArrow() }) {
-                HeatDrawing(heat: h).padding(20)
+                Drawn(delay: 0.3) { HeatDrawing(heat: h, progress: $0) }.padding(20)
             }
         }
         .buttonStyle(.plain)
@@ -333,14 +333,15 @@ struct PassportView: View {
         if !list.isEmpty {
             ArtCard(color: .slate, title: "Ulaşım", subtitle: s.phoneOnly ? nil : "iPhone ile kaydedilen günler", trailing: { EmptyView() }) {
                 VStack(spacing: 16) {
-                    GeometryReader { g in
+                    Drawn { p in GeometryReader { g in
                         HStack(spacing: 3) {
                             ForEach(list, id: \.self) { m in
                                 Capsule().fill(m.color).frame(width: max(6, (g.size.width - 3 * Double(list.count - 1)) * s.modes.modes[m]!.meters / total))
                             }
                         }
                         .frame(width: g.size.width, alignment: .leading).clipped()
-                    }
+                        .scaleEffect(x: p, anchor: .leading)
+                    } }
                     .frame(height: 12)
                     .accessibilityHidden(true)
                     ForEach(list, id: \.self) { m in
@@ -365,7 +366,7 @@ struct PassportView: View {
                         VStack(spacing: 6) {
                             HStack { Text(p.name).font(.headline).lineLimit(1); Spacer(minLength: 8); Text(Fmt.duration(p.seconds)).font(.subheadline).monospacedDigit().opacity(0.8) }
                             GeometryReader { g in
-                                Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.9)).frame(width: max(6, g.size.width * p.seconds / most)) }
+                                Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) { Drawn { x in Capsule().fill(.white.opacity(0.9)).frame(width: max(6, g.size.width * p.seconds / most * x)) } }
                             }
                             .frame(height: 6)
                         }
@@ -391,7 +392,7 @@ struct PassportView: View {
     /// Yer adı içermez; harita yalnızca sınırlar ve izlerdir.
     private func poster() -> Data? {
         guard let s = sums else { return nil }
-        let r = ImageRenderer(content: passport(s) { Text("GPXer").font(.headline).opacity(0.8) }.frame(width: 361).environment(\.dynamicTypeSize, .large))
+        let r = ImageRenderer(content: passport(s) { Text("GPXer").font(.headline).opacity(0.8) }.frame(width: 361).environment(\.dynamicTypeSize, .large).environment(\.still, true))
         r.scale = 3
         return r.uiImage?.pngData()
     }

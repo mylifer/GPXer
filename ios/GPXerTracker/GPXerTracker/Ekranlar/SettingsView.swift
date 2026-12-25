@@ -20,8 +20,11 @@ struct SettingsView: View {
                 Section {
                     Button { picking = true } label: { LabeledContent("Klasör", value: transfer.folderName ?? "Seç…") }.tint(.primary)
                     if transfer.folderName != nil {
-                        Toggle("Bilgisayardaki İzleri Göster", isOn: .init(get: { archive.usesMain }, set: { $0 ? archive.useMain() : archive.turnOff() }))
-                        if !archive.usesMain, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
+                        Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.folderName != nil && !archive.hidden }, set: {
+                            archive.hidden = !$0
+                            if $0, archive.folderName == nil { archive.useMain() }
+                        }))
+                        if !archive.usesMain, !archive.hidden, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
                         Button("GPXer Klasörünü Bırak", role: .destructive) { transfer.turnOff() }
                     }
                     if let e = transfer.error { Text(e).font(.footnote).foregroundStyle(.orange) }

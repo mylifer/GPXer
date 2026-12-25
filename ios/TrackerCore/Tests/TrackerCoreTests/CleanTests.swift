@@ -78,6 +78,38 @@ struct CleanTests {
         #expect(Passport(days: [DaySummary](), records: [r], from: "2020-06-10", to: "2020-06-12", timeZone: utc).days == 2)
     }
 
+    private func files(_ p: [[(t: Double?, x: Double, y: Double)]]) -> GPXReader {
+        let seg = p.map { s in "<trkseg>" + s.map { "<trkpt lat=\"\(40 + $0.y / 111_195)\" lon=\"\(30 + $0.x / 85_180)\"><time>\(Date(timeIntervalSince1970: base + $0.t!).formatted(.iso8601))</time></trkpt>" }.joined() + "</trkseg>" }
+        return GPXReader(data: Data("<gpx><trk>\(seg.joined())</trk></gpx>".utf8))!
+    }
+
+    /// Telefon bir süre okyanusun ötesinde görünür: noktalar ayrı parçadadır.
+    @Test func farDotBetweenSegmentsIsDropped() {
+        let far = [(t: Double?(12_000), x: -7_000_000.0, y: 0.0), (t: Double?(15_000), x: -7_000_100.0, y: 0.0)]
+        let r = files([drive(200), far, drive(200, from: 40_000)]).record(id: "a", districts: nil, timeZone: utc)
+        #expect(r.lines.count == 2)
+        // Bir günde uçakla gidip gelinen şehir kalır.
+        let city = drive(300, from: 9000).map { (t: $0.t, x: $0.x + 400_000, y: $0.y) }
+        #expect(files([drive(200), city, drive(200, from: 40_000)]).record(id: "a", districts: nil, timeZone: utc).lines.count == 3)
+    }
+
+    @Test func farFileIsDropped() {
+        func r(_ id: String, _ a: Double, _ b: Double, _ lat: Double, _ lon: Double, _ m: Double) -> ArchiveRecord {
+            ArchiveRecord(id: id, name: id, start: base + a, end: base + b, distance: m, lines: [[lat, lon, lat, lon + 0.01]], districts: [])
+        }
+        let home = [r("a", 0, 3600, 41, 29, 9000), r("c", 50_000, 53_000, 41, 29, 9000)]
+        #expect(ArchiveRecord.sane(home + [r("b", 20_000, 20_100, 40, -170, 100)]).map(\.id) == ["a", "c"])
+        // Haftalar süren gerçek yolculuk.
+        #expect(ArchiveRecord.sane([home[0], r("b", 500_000, 900_000, 42, -71, 100), r("c", 2_000_000, 2_003_000, 41, 29, 9000)]).count == 3)
+    }
+
+    @Test func scatteredOldRecordIsReadOnce() {
+        var r = ArchiveRecord(id: "a", name: "a", start: base, end: base + 3600, distance: 5000, lines: [[41, 29, 41, 29.1], [40, -170, 40, -170]], districts: [], days: ["2020-06-01": 5000])
+        #expect(r.suspect)
+        r.rule = ArchiveRecord.rule
+        #expect(!r.suspect)
+    }
+
     @Test func minuteResolutionIsNotAJump() {
         let p = (0..<600).map { (t: Double?((Double($0) * 10 / 60).rounded(.down) * 60), x: Double($0) * 350, y: 0.0) }
         #expect(abs(record(p).distance - 599 * 350) < 500)

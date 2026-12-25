@@ -33,6 +33,16 @@ final class Archive {
     private(set) var usesMain = false
     /// Bilgisayarın izleri gelmiyorsa ortak klasörde eksik olan adım.
     private(set) var missing: SharedFolderStep?
+    /// Bilgisayardan gelen kayıtlar bütün ekranlardan gizlenir; telefondaki
+    /// kopya durur, yeniden açınca hemen döner. Gizliyken klasöre de bakılmaz.
+    var hidden = UserDefaults.standard.bool(forKey: "arsivGizli") {
+        didSet {
+            UserDefaults.standard.set(hidden, forKey: "arsivGizli")
+            Task { await publish(); if !hidden { refreshIfOld() } }
+        }
+    }
+    /// Görünen kayıtların ilçeleri.
+    private(set) var districts: Set<String> = []
     /// Yerel gün → o gün süren kayıtlar.
     private(set) var byDay: [String: [ArchiveRecord]] = [:]
     /// Kayıtlar değiştikçe artar: ekranlar neyi yeniden hesaplayacağını bundan bilir.
@@ -68,15 +78,17 @@ final class Archive {
     }
 
     private func publish() async {
-        let all = Array(index.records.values), started = generation, shown = records
-        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]])? in
-            let list = ArchiveRecord.unique(all, own: Set(LogStore.localDays())).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+        let all = Array(index.records.values), started = generation, shown = records, hide = hidden
+        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]], districts: Set<String>)? in
+            // Eski telefonun günleri de telefonundur, gizlenmez.
+            let mine = hide ? all.filter { ArchiveRecord.phoneDay($0.id) != nil } : all
+            let list = ArchiveRecord.sane(ArchiveRecord.unique(mine, own: Set(LogStore.localDays()))).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
             // Değişen bir şey yoksa ekranlar boşuna yenilenmez.
             if list == shown { return nil }
             let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } })
+            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } }, Set(list.flatMap(\.districts)))
         }.value
-        if let r, started == generation { records = r.list; byDay = r.days; edition += 1 }
+        if let r, started == generation, hide == hidden { records = r.list; byDay = r.days; districts = r.districts; edition += 1 }
     }
 
     /// Yalnızca arşiv için ayrı klasör.
@@ -92,14 +104,6 @@ final class Archive {
         Self.own.clear()
         Self.main = true
         changed(from: old, to: Transfer.folder.url)
-    }
-
-    /// Telefondaki kopya silinir; klasördeki dosyalara dokunulmaz.
-    func turnOff() {
-        let old = Self.folder?.url
-        Self.own.clear()
-        Self.main = false
-        changed(from: old, to: nil)
     }
 
     /// GPXer klasörü seçildi, değişti ya da bırakıldı. İlk seçimde arşiv de açılır.
@@ -121,6 +125,7 @@ final class Archive {
             index = Index()
             records = []
             byDay = [:]
+            districts = []
             edition += 1
             missing = nil
             skipped = 0
@@ -142,7 +147,7 @@ final class Archive {
     }
 
     func refresh() {
-        guard progress == nil, let folder = Self.folder else { return }
+        guard progress == nil, !hidden, let folder = Self.folder else { return }
         progress = (0, 0)
         error = nil
         let started = generation
@@ -158,8 +163,8 @@ final class Archive {
             progress = nil
             guard started == generation else { return refresh() }
             switch r {
-            case .success(let (new, bad)):
-                let same = new.stamps == index.stamps && new.records.count == index.records.count && !index.records.values.contains(where: \.suspect)
+            case .success(let (new, bad, again)):
+                let same = new.stamps == index.stamps && new.records.count == index.records.count && again == 0
                 index = new
                 skipped = bad
                 last = Date()
@@ -202,7 +207,7 @@ final class Archive {
         if let e { error = e }
     }
 
-    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, open: @escaping @Sendable () async -> Bool, _ report: @escaping @Sendable (Int, Int, Index?) async -> Void) async -> Result<(Index, Int), Error> {
+    private nonisolated static func scan(_ folder: PickedFolder, _ old: Index, _ districts: Districts?, open: @escaping @Sendable () async -> Bool, _ report: @escaping @Sendable (Int, Int, Index?) async -> Void) async -> Result<(Index, Int, Int), Error> {
         guard let root = folder.url else { return .failure(FolderError.missing) }
         let ok = root.startAccessingSecurityScopedResource()
         defer { if ok { root.stopAccessingSecurityScopedResource() } }
@@ -218,11 +223,11 @@ final class Archive {
             files.append((String(url.path.dropFirst(base.count + 1)), url))
         }
         // Klasör bir an için boş görünürse (iCloud) eldeki arşiv silinmez.
-        if files.isEmpty { return old.records.isEmpty ? .success((Index(), 0)) : .failure(FolderError.missing) }
+        if files.isEmpty { return old.records.isEmpty ? .success((Index(), 0, 0)) : .failure(FolderError.missing) }
         // Telefonun kendi yazdığı günler okunmaz; günlükleri burada zaten var.
         let days = Set(LogStore.localDays())
         files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
-        var new = Index(), bad = 0, read = 0
+        var new = Index(), bad = 0, read = 0, again = 0
         for (i, f) in files.enumerated() {
             let paused = i % 10 == 0 ? await !open() : false
             if i % 10 == 0 { await report(i, files.count, nil) }
@@ -240,6 +245,7 @@ final class Archive {
             // İzi olmayan ya da bozuk dosya değişmedikçe yeniden okunmaz.
             if v?.fileSize != nil, old.stamps[f.path] == Self.broken + stamp { new.stamps[f.path] = Self.broken + stamp; new.records[f.path] = old.records[f.path]; bad += 1; continue }
             read += 1
+            if old.records[f.path]?.suspect == true { again += 1 }
             autoreleasepool {
                 let data = try? Coordinated.read(f.url)
                 if let d = data, let g = GPXReader(data: d) {
@@ -254,6 +260,6 @@ final class Archive {
                 }
             }
         }
-        return .success((new, bad))
+        return .success((new, bad, again))
     }
 }

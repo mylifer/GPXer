@@ -75,15 +75,18 @@ struct HistoryView: View {
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     private var filtered: Bool { year != 0 || source != .all }
+    /// Hem telefonun hem bilgisayarın kaydı var.
+    private var mixed: Bool { source != .all || items.contains { !$0.phone } }
 
     var body: some View {
         let shown = items.filter { (year == 0 || $0.year == year) && (source == .all || $0.phone == (source == .phone)) }
         NavigationStack(path: $nav.history) {
             List {
                 if searching { SearchResults(query: query) } else {
+                    if mixed { Section { Segments(title: "Kaynak", selection: $nav.source, options: Nav.Source.allCases.map { ($0, $0.rawValue) }).bareRow() } }
                     Section { NavigationLink(value: Route.journeys) { ItemRow(icon: "suitcase.fill", color: .orange, title: "Geziler", value: AppData.shared.journeys.isEmpty ? nil : "\(AppData.shared.journeys.count)") } } footer: { status }
                     // Bağlanmış ama iz gelmiyorsa üstte; hiç bağlanmamışsa öneri olarak sonda.
-                    if source != .phone, archive.folderName != nil { computer }
+                    if source != .phone, !archive.hidden, archive.folderName != nil { computer }
                     ForEach(grouped(shown), id: \.id) { m in
                         Section {
                             ForEach(m.items) { i in
@@ -95,7 +98,9 @@ struct HistoryView: View {
                     if shown.isEmpty, edition > 0, archive.progress == nil, !history.loading {
                         ContentUnavailableView(filtered ? "Bu seçimde kayıt yok" : "Henüz kayıt yok", systemImage: "clock", description: Text(filtered ? "Süzgeci değiştirin." : "Bugün sekmesinden konum kaydını açın.")).bareRow()
                     }
-                    if source != .phone, archive.folderName == nil { computer }
+                    if archive.hidden {
+                        Section { Button("Bilgisayardaki Kayıtları Göster") { archive.hidden = false } } footer: { Text("Bilgisayardan gelen kayıtlar bütün ekranlarda gizli.") }
+                    } else if source != .phone, archive.folderName == nil { computer }
                 }
             }
             .screenList()
@@ -121,8 +126,7 @@ struct HistoryView: View {
     }
 
     private var filter: some View {
-        Menu("Süz", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
-            Picker("Kaynak", selection: $nav.source) { ForEach(Nav.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        Menu("Süz", systemImage: year != 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
             Picker("Yıl", selection: $nav.year) {
                 Text("Bütün Yıllar").tag(0)
                 ForEach(Set(items.compactMap(\.year)).sorted(by: >), id: \.self) { Text(String($0)).tag($0) }
@@ -130,7 +134,8 @@ struct HistoryView: View {
             .pickerStyle(.menu)
             if archive.folderName != nil {
                 Section("Bilgisayardaki Kayıtlar") {
-                    Button("Yenile", systemImage: "arrow.clockwise") { archive.refresh() }
+                    Toggle("Göster", systemImage: "desktopcomputer", isOn: .init(get: { !archive.hidden }, set: { archive.hidden = !$0; if !$0 { nav.source = .all } }))
+                    if !archive.hidden { Button("Yenile", systemImage: "arrow.clockwise") { archive.refresh() } }
                     if !archive.usesMain, transfer.folderName != nil { Button("GPXer Klasörünü Kullan", systemImage: "folder") { archive.useMain() } }
                     Button("Başka Klasör Seç…", systemImage: "folder.badge.gearshape") { pick(main: false) }
                 }
@@ -141,7 +146,10 @@ struct HistoryView: View {
     private func scene(_ shown: [Item]) -> MapScene {
         let key = "gecmis-\(source.rawValue)-\(year)-\(shown.count)"
         var s = MapScene(key: "\(key)-\(edition)", fitKey: key)
-        s.lines = [.tracks(s.key, shown.flatMap(\.lines))]
+        // Satırlardaki gibi: telefonun izi mavi, bilgisayarınki mor.
+        let other = shown.filter { !$0.phone }.flatMap(\.lines), own = shown.filter(\.phone).flatMap(\.lines), thin = other.count + own.count > 60
+        if !other.isEmpty { s.lines.append(.tracks(s.key + "-b", other, color: .systemIndigo, thin: thin)) }
+        if !own.isEmpty { s.lines.append(.tracks(s.key + "-t", own, thin: thin)) }
         if shown.isEmpty { s.fit = .none }
         return s
     }
@@ -187,8 +195,9 @@ struct RecordRow: View {
 
     var body: some View {
         let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
-        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: date ?? record.name,
-                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(record.total), thumb: thumb, slot: slot)
+        let phone = ArchiveRecord.phoneDay(record.id) != nil
+        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: phone ? .blue : .indigo, title: date ?? record.name,
+                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
     }
 }
 
@@ -261,9 +270,10 @@ struct DistrictsView: View {
             groups[il, default: []].append(d.key)
         }
         var out: [Province] = []
+        let seen = data.seen
         for (il, keys) in groups {
             let sorted = keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            out.append(Province(name: il, seen: sorted.filter { data.visited.contains($0) }, missing: sorted.filter { !data.visited.contains($0) }))
+            out.append(Province(name: il, seen: sorted.filter { seen.contains($0) }, missing: sorted.filter { !seen.contains($0) }))
         }
         return out.sorted { a, b in
             if a.seen.count != b.seen.count { return a.seen.count > b.seen.count }

@@ -174,6 +174,8 @@ struct DayView: View {
     private func focus(_ i: DayItem, _ track: [Segment]) {
         let r = lines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
         MapStage.shared.focus(r)
+        // Tam boydaki kart haritayı örter.
+        Nav.shared.show()
     }
 
     // MARK: Paylaşma ve fotoğraf

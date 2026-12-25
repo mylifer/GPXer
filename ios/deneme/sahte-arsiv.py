@@ -35,4 +35,11 @@ for i in range(210):
 ad = "GPXer-esitleme/kayitlar/bozuk.gpx"
 kayitlar[ad] = dict(id=ad, name="Bozuk", start=1.4985e9, end=1.4985e9 + 80000, distance=3.3e7, lines=[[39.9, 32.8, 40.1, 33.0]], districts=[])
 damga[ad] = "1|1"
+# Gerçek uzak yolculuk ve bir günün ortasında okyanusta görünen tek nokta.
+for ad, bas, sure, yol, iz in [("uzak", 1.57e9, 4e5, 9e4, [40.70, -74.02, 40.75, -73.98, 40.80, -73.90, 41.00, -73.70]),
+                               ("okyanus-a", 1.571e9, 3600, 9e3, [41.01, 28.98, 41.05, 29.02]), ("okyanus-b", 1.57102e9, 60, 0, [39.5, -174.0, 39.5, -174.0]),
+                               ("okyanus-c", 1.57104e9, 3600, 9e3, [41.01, 28.98, 41.05, 29.02])]:
+    ad = f"GPXer-esitleme/kayitlar/{ad}.gpx"
+    kayitlar[ad] = dict(id=ad, name=ad.split("/")[-1][:-4], start=bas, end=bas + sure, distance=yol, lines=[iz], districts=[])
+    damga[ad] = "1|1"
 json.dump(dict(records=kayitlar, stamps=damga), open(sys.argv[1], "w"))

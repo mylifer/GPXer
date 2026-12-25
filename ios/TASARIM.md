@@ -28,6 +28,8 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
 - Geçmiş'te satırın simgesi, günün izinin küçük resmidir (`RouteThumb`).
+  Bilgisayardan gelen kayıt satırda ve haritada mordur, alt yazısı bilgisayar
+  simgesiyle başlar; telefonunki telefon simgesiyle.
 - Yan yana en çok dört ölçü durur (`CardFacts`).
 - Seçenekler sistemin parçalı düğmesi (`Segments`) ya da menüsüdür.
 - Çubukta en çok iki düğme olur; gerisi menüye girer.
@@ -49,14 +51,15 @@ Arkadaki harita bu sekmede uydu görüntüsüdür.
 ## Hız
 
 - Çizimler ve toplamlar ana iş parçacığında hazırlanmaz: `Task.detached` hesaplar,
-  ekran yalnızca hazır yolu boyar. Süren animasyon ve zamanlayıcı yoktur.
+  ekran yalnızca hazır yolu boyar. Canlandırma bir kez, açılışta çalışır
+  (`Rolling`, `Drawn`, `arrives`); süren animasyon ve zamanlayıcı yoktur.
 - Ekranlar arşivin `edition` sayısı değişmedikçe yeniden hesaplamaz.
 - Arkadayken arşiv okunmaz, harita durur.
 
 ## Davranış
 
-- Kart üç boyda durur; aşağı çekilince bütünüyle kapanır, yalnızca harita ve
-  gezinme çubuğu kalır. Sekmeye dokununca kart o sekmeyle açılır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
+- Kart yarım ya da tam boyda durur; hangi boydan olursa olsun kısa bir çekiş
+  kapatmaya yeter, yalnızca harita ve gezinme çubuğu kalır. Sekmeye dokununca kart o sekmeyle açılır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
 
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
 - Kayıt sürekli açık kalan bir ayardır: düğme değil, Bugün'ün ilk bölümündeki

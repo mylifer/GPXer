@@ -173,7 +173,7 @@ struct DayRow: View {
     var body: some View {
         let main = summary?.trips.max { $0.to - $0.from < $1.to - $1.from }?.mode
         ItemRow(icon: main?.icon ?? "mappin", color: main?.color ?? .gray, title: LogStore.date(day).map(Fmt.day) ?? day, subtitle: route, value: summary.map { Fmt.distance(PeriodStats([$0]).ground) },
-                thumb: main == nil ? nil : thumb, slot: slot)
+                thumb: main == nil ? nil : thumb, slot: slot, mark: slot ? "iphone" : nil)
     }
 
     /// "Ev → İş → Ev"

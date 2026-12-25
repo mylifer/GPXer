@@ -61,6 +61,8 @@ struct ItemRow: View {
     var thumb: Path?
     /// Listede küçük resim de varsa simge de o genişlikte durur: başlıklar hizalı kalsın.
     var slot = false
+    /// Alt yazının başındaki küçük simge: kaydı yapan cihaz.
+    var mark: String?
     @ScaledMetric(relativeTo: .headline) private var wide = 44
 
     var body: some View {
@@ -68,7 +70,7 @@ struct ItemRow: View {
             if let thumb { RouteThumb(path: thumb, color: color, side: wide) } else if let icon { RowIcon(name: icon, color: color).frame(minWidth: slot ? wide : 0) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline).lineLimit(1)
-                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                if let subtitle { (mark.map { Text(Image(systemName: $0)) + Text(" ") + Text(subtitle) } ?? Text(subtitle)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             if let value { Text(value).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).layoutPriority(1) }
@@ -77,6 +79,71 @@ struct ItemRow: View {
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + (icon == nil ? 0 : slot ? wide + 12 : 48) }
         .accessibilityElement(children: .combine)
     }
+}
+
+extension EnvironmentValues {
+    /// Paylaşılan resim çizilirken: canlandırma beklenmez.
+    @Entry var still = false
+}
+
+/// Rakamları açılışta sıfırdan, sonra eskisinden yenisine dönerek gelen yazı.
+struct Rolling: View {
+    let text: String
+    @State private var on = false
+    @Environment(\.still) private var still
+    @Environment(\.accessibilityReduceMotion) private var calm
+    init(_ t: String) { text = t }
+
+    var body: some View {
+        Text(on || still || calm ? text : String(text.map { $0.isNumber ? "0" : $0 }))
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .animation(calm ? nil : .smooth(duration: 0.8), value: on)
+            .animation(calm ? nil : .smooth(duration: 0.5), value: text)
+            .task {
+                try? await Task.sleep(for: .milliseconds(150))
+                on = true
+            }
+            .accessibilityLabel(text)
+    }
+}
+
+/// Çizimi bir kez 0'dan 1'e ilerletir; bitince hiçbir şey çalışmaz.
+struct Drawn<Content: View>: View {
+    var delay = 0.15
+    @ViewBuilder let content: (Double) -> Content
+    @State private var on = false
+    @Environment(\.still) private var still
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    private struct Step: View, Animatable {
+        var animatableData: Double
+        let content: (Double) -> Content
+        var body: some View { content(animatableData) }
+    }
+
+    var body: some View {
+        Step(animatableData: on || still || calm ? 1 : 0, content: content)
+            .onAppear { withAnimation(.easeInOut(duration: 0.9).delay(delay)) { on = true } }
+    }
+}
+
+/// Kart açılırken aşağıdan hafifçe yerine oturur.
+private struct Arrive: ViewModifier {
+    let order: Int
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on || calm ? 1 : 0)
+            .offset(y: on || calm ? 0 : 24)
+            .onAppear { withAnimation(.smooth(duration: 0.5).delay(Double(min(order, 4)) * 0.07)) { on = true } }
+    }
+}
+
+extension View {
+    func arrives(_ order: Int = 0) -> some View { modifier(Arrive(order: order)) }
 }
 
 /// Bölüm başlığı; sağında ayrıntı ya da "Tümünü Gör".

@@ -50,31 +50,64 @@ enum Clean {
                 out[out.count - 1].points.append(p[k + 1])
             }
         }
-        return strays(out)
+        return out
     }
 
-    /// Bir iki parça boyunca bambaşka yerde görünüp geri dönülmüşse (telefonun
-    /// bir süre başka şehirde sanılması) o parçalar atılır.
-    private static func strays(_ list: [Piece]) -> [Piece] {
+    /// Bütün dosya: parça parça temizlenir, sonra yanlış yerde kalan parçalar atılır.
+    static func pieces(_ segments: [[Point]]) -> [Piece] {
+        let all = segments.flatMap(pieces), bad = strays(all.map { Span($0.points) })
+        return bad.isEmpty ? all : all.indices.filter { !bad.contains($0) }.map { all[$0] }
+    }
+
+    /// Bir parçanın ya da kaydın iki ucu.
+    struct Span {
+        var first: Point, last: Point
+        /// Yerinde duruyor (1 km'den az yayılmış).
+        var still: Bool
+
+        init(first: Point, last: Point, still: Bool) { self.first = first; self.last = last; self.still = still }
+        init(_ p: [Point]) {
+            first = p[0]
+            last = p[p.count - 1]
+            still = p.allSatisfy { meters($0.lat, $0.lon, p[0].lat, p[0].lon) < 1000 }
+        }
+        var seconds: Double { max(0, (last.t ?? 0) - (first.t ?? 0)) }
+    }
+
+    /// Bambaşka yerde görünüp geri dönülen parçaların sırası (telefonun bir süre
+    /// başka ülkede ya da okyanusta sanılması). Zamana göre sıralı verilir.
+    static func strays(_ list: [Span]) -> Set<Int> {
         func jump(_ a: Point, _ b: Point) -> Double? {
-            guard let x = a.t, let y = b.t else { return nil }
+            guard let x = a.t, let y = b.t, y >= x else { return nil }
             let d = meters(a.lat, a.lon, b.lat, b.lon)
-            return d > 2000 && d / max(1, abs(y - x)) > ground ? d : nil
+            // Uçakla gidilmiş olabilir: uzakta yalnızca uçağın da yetişemeyeceği hız hatadır.
+            return d > 2000 && d / max(1, y - x) > (d > 50_000 ? 278 : ground) ? d : nil
         }
-        var out: [Piece] = [], i = 0
+        var bad = Set<Int>(), prev: Int?, i = 0
         while i < list.count {
-            if let a = out.last?.points.last, let d = jump(a, list[i].points[0]),
-               let n = (i + 1..<min(i + 6, max(i + 1, list.count))).first(where: { k in
-                   let b = list[k].points[0]
-                   return jump(list[k - 1].points.last!, b) != nil && meters(a.lat, a.lon, b.lat, b.lon) < 0.2 * d
-               }) {
-                i = n
-                continue
+            defer { i += 1 }
+            guard let k = prev else { prev = i; continue }
+            let a = list[k].last, f = list[i].first, d = meters(a.lat, a.lon, f.lat, f.lon)
+            guard d > 2000 else { prev = i; continue }
+            let hit = (i + 1..<max(i + 1, min(i + 7, list.count))).first { n in
+                let z = list[n - 1].last, b = list[n].first
+                guard meters(a.lat, a.lon, b.lat, b.lon) < 0.2 * d, let ta = a.t, let tf = f.t, let tz = z.t, let tb = b.t, tf >= ta, tb >= tz else { return false }
+                if tz - tf < 86_400, jump(a, f) != nil, jump(z, b) != nil { return true }
+                // Binlerce km uzakta tek nokta: gidip gelmeye bütün süre yetmez.
+                return d > 1_500_000 && list[i..<n].allSatisfy(\.still) && tb - ta < 2 * d / 230 + 14_400
             }
-            out.append(list[i])
-            i += 1
+            if let n = hit { bad.formUnion(i..<n); i = n - 1 } else { prev = i }
         }
-        return out
+        // Başta ya da sonda, izin geri kalanından kopuk kısa parça.
+        let good = list.indices.filter { !bad.contains($0) }
+        if good.count > 1 {
+            let total = good.reduce(0) { $0 + list[$1].seconds }
+            func short(_ k: Int) -> Bool { list[k].seconds < (total - list[k].seconds) / 3 }
+            if jump(list[good[0]].last, list[good[1]].first) != nil, short(good[0]) { bad.insert(good[0]) }
+            let n = good.count
+            if n > 2, jump(list[good[n - 2]].last, list[good[n - 1]].first) != nil, short(good[n - 1]) { bad.insert(good[n - 1]) }
+        }
+        return bad
     }
 
     /// İzden birkaç noktalığına uzağa çıkıp aynı yere dönen noktalar atılır.

@@ -23,8 +23,8 @@ struct RegionsView: View {
     private var seen: Set<String> {
         switch level {
         case .country: return seenCountries
-        case .province: return Set(data.visited.compactMap { $0.components(separatedBy: ", ").last })
-        case .district: return data.visited
+        case .province: return Set(data.seen.compactMap { $0.components(separatedBy: ", ").last })
+        case .district: return data.seen
         }
     }
 
@@ -78,7 +78,7 @@ struct RegionsView: View {
     private func load() async {
         Regions.shared.load()
         guard let c = countries else { return }
-        let lines = Archive.shared.records.flatMap(\.lines), stays = History.shared.days.flatMap(\.stays), turkey = !data.visited.isEmpty
+        let lines = Archive.shared.records.flatMap(\.lines), stays = History.shared.days.flatMap(\.stays), turkey = !data.seen.isEmpty
         seenCountries = await Task.detached { Regions.visited(c, lines: lines, stays: stays, turkey: turkey) }.value
     }
 }

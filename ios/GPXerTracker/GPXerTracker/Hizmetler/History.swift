@@ -13,6 +13,7 @@ final class History {
     /// Gün → haritada çizilecek sade çizgiler.
     private(set) var lines: [String: [[Double]]] = [:]
     private(set) var loading = true
+    private(set) var districts: Set<String> = []
     @ObservationIgnored private var edition = 0
     @ObservationIgnored private var collected: (edition: Int, named: [NamedPlace], list: [PlaceVisits])?
     @ObservationIgnored private var cache: [String: Entry]?
@@ -69,7 +70,7 @@ final class History {
         }.value
         cache = r.cache
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
-        if list != days { days = list; edition += 1 }
+        if list != days { days = list; districts = Set(list.flatMap(\.districts)); edition += 1 }
         let drawn = r.cache.mapValues(\.lines)
         if drawn != lines { lines = drawn }
         data.learn(r.found)

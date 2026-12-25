@@ -56,8 +56,8 @@ enum Route: Hashable {
     }
 }
 
-/// Arkada tek harita, önünde kart. Kart üç boyda durur; aşağı çekilince bütünüyle
-/// kapanır; harita ve gezinme çubuğu kalır.
+/// Arkada tek harita, önünde kart. Kart yarım ya da tam boyda durur; aşağı
+/// çekilince kapanır; harita ve gezinme çubuğu kalır.
 struct RootView: View {
     @Environment(Recorder.self) private var recorder
     @Environment(\.scenePhase) private var phase
@@ -67,8 +67,6 @@ struct RootView: View {
     @State private var asleep = false
 
     private let started = ProcessInfo.processInfo.systemUptime
-    private static let lowHeight = 160.0
-    private static let low = PresentationDetent.height(lowHeight)
 
     var body: some View {
         GeometryReader { g in
@@ -89,11 +87,18 @@ struct RootView: View {
         .sheet(isPresented: $nav.open) {
             panel
                 .onAppear { Logger(subsystem: "gpxer", category: "ekran").notice("kart açıldı: \(ProcessInfo.processInfo.systemUptime - started) sn") }
-                .presentationDetents([Self.low, Nav.half, .large], selection: $nav.detent)
+                .presentationDetents([Nav.edge, Nav.half, .large], selection: $nav.detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Nav.half))
                 .presentationContentInteraction(.scrolls)
                 .presentationBackground(Color(.systemGroupedBackground))
                 .presentationDragIndicator(.visible)
+                .onChange(of: nav.detent) { nav.resized(from: $0, to: $1) }
+        }
+        // Benzetici denemesi: `-cek YES` kartı parmakla kısa çekilmiş gibi bırakır.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "cek") else { return }
+            try? await Task.sleep(for: .seconds(6))
+            nav.detent = Nav.edge
         }
         // Rota izleme başlayınca bugüne dönülür.
         .onChange(of: recorder.guide?.id) { _, g in if g != nil { nav.tab = .today; nav.show() } }
@@ -106,7 +111,7 @@ struct RootView: View {
     }
 
     /// Kartın örttüğü yükseklik; tam boyda harita zaten görünmez, yeri değişmesin.
-    private func covered(_ room: CGFloat) -> CGFloat { !nav.open ? 96 : nav.detent == Self.low ? Self.lowHeight : room * 0.5 }
+    private func covered(_ room: CGFloat) -> CGFloat { nav.open ? room * 0.5 : 96 }
 
     private var panel: some View {
         TabView(selection: $nav.tab) {

@@ -11,7 +11,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
 | Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
-| Görünüm | Arkada tek harita, önünde üç boyda duran ve aşağı çekilince bütünüyle kapanan kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
+| Görünüm | Arkada tek harita, önünde yarım ya da tam boyda duran ve aşağı çekilince kapanan kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
 | Pasaport | Haftanın, ayın, yılın ve bütün zamanların renkli kartları: izlerin haritası, illerin ve ülkelerin damgaları, gezilen iller, en uzun gün, ulaşım, yerler. Resimler kullanıcının verisinden çizilir. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Resim olarak paylaşılır. |
 | Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |

@@ -36,7 +36,7 @@ struct PlacesView: View {
     @Bindable private var nav = Nav.shared
     @State private var turkey: MapArt?
     private var month: Bool { nav.placesThisMonth }
-    private var visited: Set<String> { AppData.shared.visited }
+    private var visited: Set<String> { AppData.shared.seen }
     private var provinces: Set<String> { Set(visited.compactMap { $0.components(separatedBy: ", ").last }) }
 
     var body: some View {

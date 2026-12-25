@@ -64,7 +64,7 @@ struct CardFacts: View {
             ForEach(items, id: \.label) { i in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(i.label).font(.subheadline).opacity(0.8)
-                    Text(i.value).font(.title3.weight(.semibold)).monospacedDigit()
+                    Rolling(i.value).font(.title3.weight(.semibold))
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -115,15 +115,24 @@ struct MapArt: Sendable {
             for a in d.all where keep(a.key) {
                 for ring in a.polys.joined() {
                     var pts: [CGPoint] = [], box = CGRect.null
-                    for (lo, la) in ring {
-                        let q = at(la, lo)
+                    // 180° boylamını aşan sınır (Rusya, Fiji) haritayı boydan boya
+                    // geçen çizgi olmasın: boylam kesintisiz sürdürülür.
+                    var turn = 0.0, before: Double?, wide = (180.0, -180.0)
+                    for (raw, la) in ring {
+                        if let b = before { if raw - b > 180 { turn -= 360 } else if raw - b < -180 { turn += 360 } }
+                        before = raw
+                        let lo = raw + turn, q = at(la, lo)
+                        wide = (min(wide.0, lo), max(wide.1, lo))
                         if let l = pts.last, abs(l.x - q.x) + abs(l.y - q.y) < 0.6 { continue }
                         pts.append(q)
                         box = box.union(CGRect(origin: q, size: .zero))
                     }
-                    guard pts.count > 2, box.intersects(view) else { continue }
-                    p.addLines(pts)
-                    p.closeSubpath()
+                    // Dünya'yı dolanan sınır (Antarktika) kapanmaz.
+                    guard pts.count > 2, wide.1 - wide.0 < 300 else { continue }
+                    for by in [0, wide.1 > 180 ? -360 : wide.0 < -180 ? 360 : 0] as Set<Double> where box.offsetBy(dx: by * k, dy: 0).intersects(view) {
+                        p.addLines(by == 0 ? pts : pts.map { CGPoint(x: $0.x + by * k, y: $0.y) })
+                        p.closeSubpath()
+                    }
                 }
             }
             return p
@@ -256,14 +265,19 @@ struct ProvinceDrawing: View {
 
 struct RouteDrawing: View {
     let art: MapArt
+    /// Yolun çizilen kısmı (0–1).
+    var progress = 1.0
+
     var body: some View {
-        Drawing(art: art) { c, a in
-            c.stroke(a.flights, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
+        Drawing(art: art) { c, full in
+            var a = full
+            if progress < 1 { a.tracks = full.tracks.trimmedPath(from: 0, to: progress) }
+            c.stroke(a.flights, with: .color(.white.opacity(0.7 * progress)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
             c.stroke(a.tracks, with: .color(.white.opacity(0.25)), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
             c.stroke(a.tracks, with: .color(.white), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
             func dot(_ p: CGPoint, _ r: CGFloat, _ x: Color) { c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(x)) }
             if let p = a.ends.first { dot(p, 6, .white) }
-            if let p = a.ends.last { dot(p, 8, .white); dot(p, 4, Color(red: 0.84, green: 0.26, blue: 0.17)) }
+            if progress == 1, let p = a.ends.last { dot(p, 8, .white); dot(p, 4, Color(red: 0.84, green: 0.26, blue: 0.17)) }
         }
     }
 }
@@ -305,13 +319,14 @@ struct DayStrip: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Canvas { c, size in
+            Drawn { p in Canvas { c, size in
                 c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.28)))
+                if p < 1 { c.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * p, height: size.height))) }
                 // Yolculuklar üstte: kısa olan da en az 3 punto görünür.
                 for s in spans.filter({ !$0.trip }) + spans.filter(\.trip) {
                     c.fill(Path(CGRect(x: s.from * size.width, y: 0, width: max(s.trip ? 3 : 0, (s.to - s.from) * size.width - 1), height: size.height)), with: .color(s.color))
                 }
-            }
+            } }
             .frame(height: 20)
             .clipShape(.capsule)
             HStack {
@@ -339,7 +354,7 @@ struct DayCard: View {
     var body: some View {
         ArtCard(color: .navy, title: title, trailing: { EmptyView() }) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(distance).font(.largeTitle.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Rolling(distance).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
                 strip
                 if !facts.isEmpty { CardFacts(items: facts) }
             }
@@ -397,6 +412,8 @@ struct Heat: Sendable {
 
 struct HeatDrawing: View {
     let heat: Heat
+    /// Yılın parlayan kısmı (0–1).
+    var progress = 1.0
 
     var body: some View {
         let half = (heat.columns + 1) / 2
@@ -406,7 +423,7 @@ struct HeatDrawing: View {
             func origin(_ col: Int) -> CGPoint { CGPoint(x: Double(col % half) * p, y: Double(col / half) * block) }
             for x in heat.cells {
                 let o = origin(x.col), r = CGRect(x: o.x + 1, y: o.y + 18 + Double(x.row) * p + 1, width: p - 2, height: p - 2)
-                c.fill(Path(roundedRect: r, cornerRadius: 2.5), with: .color(x.level == 0 ? .white.opacity(0.12) : Color(red: 0.72, green: 1, blue: 0.92).opacity(x.level)))
+                c.fill(Path(roundedRect: r, cornerRadius: 2.5), with: .color(x.level == 0 || Double(x.col) >= progress * Double(heat.columns) ? .white.opacity(0.12) : Color(red: 0.72, green: 1, blue: 0.92).opacity(x.level)))
             }
             for (i, m) in heat.months.enumerated() {
                 // Haftanın ortasında başlayan ayın adı öncekinin üstüne binmesin.
@@ -437,7 +454,7 @@ struct PassportCard<Trailing: View>: View {
                 WorldDrawing(art: art)
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(distance).font(.largeTitle.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        Rolling(distance).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
                         Text(note).font(.subheadline).opacity(0.8)
                     }
                     CardFacts(items: facts)

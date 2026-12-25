@@ -8,6 +8,9 @@ import TrackerCore
 final class Nav {
     static let shared = Nav()
     static let half = PresentationDetent.fraction(0.5)
+    /// Yarım boyun hemen altındaki eşik: kart burada durmaz, kapanır. Böylece
+    /// sistemin istediği uzun çekme yerine kısa bir çekme yeter.
+    static let edge = PresentationDetent.fraction(0.42)
 
     enum Source: String, CaseIterable { case all = "Tümü", phone = "iPhone", desktop = "Bilgisayar" }
 
@@ -46,5 +49,19 @@ final class Nav {
 
     private init() {}
 
-    func show() { detent = Self.half; open = true }
+    /// Kartı yarım boyda açar.
+    func show() {
+        asked = open && detent != Self.half
+        detent = Self.half
+        open = true
+    }
+
+    /// Boyu parmak değil uygulama değiştirdi.
+    @ObservationIgnored private var asked = false
+
+    /// Kart aşağı çekildi: hangi boydan olursa olsun kapanır.
+    func resized(from old: PresentationDetent, to new: PresentationDetent) {
+        defer { asked = false }
+        if new == Self.edge || old == .large && new == Self.half && !asked { open = false }
+    }
 }

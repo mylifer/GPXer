@@ -18,6 +18,10 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     /// dosyanın yolu tek güne yazılmasın. nil: eski sürümün okuduğu kayıt.
     public var days: [String: Double]?
     public var air: Double?
+    /// Kaydı okuyan sürümün temizlik kuralı.
+    public var rule: Int?
+
+    static let rule = 2
 
     /// Uçuşuyla birlikte bütün yol.
     public var total: Double { distance + (air ?? 0) }
@@ -25,8 +29,12 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     /// Eski sürümün okuduğu ve yolu şüpheli kayıt: yeniden okunmalı. Ötekiler
     /// okunmaz; binlerce dosyayı baştan okumak telefonu boşuna yorardı.
     public var suspect: Bool {
-        guard days == nil, let a = start, let b = end else { return false }
-        return b - a > 72_000 || distance > 1_500_000 || distance > 50_000 && distance > 36 * max(1, b - a)
+        guard rule != Self.rule, let a = start, let b = end else { return false }
+        if days == nil, b - a > 72_000 || distance > 1_500_000 || distance > 50_000 && distance > 36 * max(1, b - a) { return true }
+        // Parçaları birbirinden çok uzak: arada başka ülkede görünmüş olabilir.
+        return zip(lines, lines.dropFirst()).contains { x, y in
+            x.count >= 2 && y.count >= 2 && meters(x[x.count - 2], x[x.count - 1], y[0], y[1]) > 100_000
+        }
     }
 
     /// Kaydın değdiği günlerin yolu; `name`: başladığı gün.
@@ -57,6 +65,17 @@ extension ArchiveRecord {
             let when = r.start.map { "\(Int($0))|\(Int(r.end ?? $0))" } ?? r.name
             return seen.insert("\(when)|\(Int(r.distance))").inserted
         }
+    }
+
+    /// Bütünüyle yanlış yerde kaydedilmiş dosyalar ayıklanır; `list` zamana göre sıralı değildir.
+    public static func sane(_ list: [ArchiveRecord]) -> [ArchiveRecord] {
+        let timed = list.indices.filter { list[$0].start != nil && list[$0].end != nil && (list[$0].lines.first?.count ?? 0) >= 2 }.sorted { (list[$0].start!, list[$0].id) < (list[$1].start!, list[$1].id) }
+        let spans = timed.map { i -> Clean.Span in
+            let r = list[i], a = r.lines[0], z = r.lines.last { $0.count >= 2 } ?? a
+            return Clean.Span(first: .init(lat: a[0], lon: a[1], t: r.start), last: .init(lat: z[z.count - 2], lon: z[z.count - 1], t: r.end), still: r.total < 1000)
+        }
+        let bad = Set(Clean.strays(spans).map { timed[$0] })
+        return bad.isEmpty ? list : list.indices.filter { !bad.contains($0) }.map { list[$0] }
     }
 }
 
@@ -157,7 +176,7 @@ public final class GPXReader: NSObject, XMLParserDelegate {
             }
             days[day.name, default: 0] += d
         }
-        for piece in segments.flatMap(Clean.pieces) {
+        for piece in Clean.pieces(segments) {
             let s = piece.points
             for p in s { if let t = p.t { times = (min(times?.0 ?? t, t), max(times?.1 ?? t, t)) } }
             // Durulan yerdeki titreme yolu şişirmesin: 15 m'den kısa adım sayılmaz.
@@ -177,7 +196,7 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         if let t = times?.0 { count(0, t) }
         let file = (id as NSString).lastPathComponent
         return ArchiveRecord(id: id, name: name.flatMap { $0.isEmpty ? nil : $0 } ?? (file as NSString).deletingPathExtension,
-                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted(), days: days, air: air > 0 ? air : nil)
+                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted(), days: days, air: air > 0 ? air : nil, rule: ArchiveRecord.rule)
     }
 }
 

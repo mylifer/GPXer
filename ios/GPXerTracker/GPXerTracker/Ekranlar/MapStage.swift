@@ -20,8 +20,8 @@ struct MapScene {
         var edge = true
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
-        static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue) -> Line {
-            parts.count > 60 ? Line(id: id, parts: parts, color: color, width: 2.5, alpha: 0.7, edge: false) : Line(id: id, parts: parts, color: color)
+        static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue, thin: Bool? = nil) -> Line {
+            thin ?? (parts.count > 60) ? Line(id: id, parts: parts, color: color, width: 2.5, alpha: 0.7, edge: false) : Line(id: id, parts: parts, color: color)
         }
     }
 
