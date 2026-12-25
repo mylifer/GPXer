@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.6.0
+- Arayüz baştan kuruldu: tek yazı ölçeği, sistemin kendi listeleri, sade
+  renkler. Renk geçişli kartlar ve büyük harfli başlıklar kalktı.
+- Dört sekme: Bugün, Geçmiş, Yerler, Özet. Arama Geçmiş'in içinde.
+- Kayıt artık bir anahtar: Bugün'deki "Konum Kaydı". Kapatırken onay ister.
+- Geçmiş: telefonun günleri ve bilgisayardan gelen kayıtlar tek listede, ay
+  ay; yıla ve kaynağa göre süzülür. Takvim sağ üstte.
+- Özet: hafta, ay, yıl ve tüm zamanlar; resim olarak paylaşılır.
+
 0.5.0
 - Telefonu yavaşlatan iş bulundu: bilgisayardan gelen izler uygulama arkadayken
   de okunuyor, yarıda kalınca baştan başlıyordu. Artık yalnızca uygulama
