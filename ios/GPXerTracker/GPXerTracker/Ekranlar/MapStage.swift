@@ -152,6 +152,8 @@ struct StageMap: UIViewRepresentable {
         m.delegate = context.coordinator
         m.showsCompass = false
         m.isPitchEnabled = false
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held))
+        m.addGestureRecognizer(hold)
         if let r = MapStage.shared.last { m.setVisibleMapRect(r, animated: false); context.coordinator.restored = true }
         return m
     }
@@ -260,6 +262,17 @@ struct StageMap: UIViewRepresentable {
                 return put(s, on: m, waiting: Set(missing.map(\.id)))
             }
             put(s, on: m)
+        }
+
+        /// Basılı tutulan yer: "buraya ne zaman geldim?" Uzaktan bakarken parmağın
+        /// altı geniştir, çevre de ona göre başlar.
+        @objc func held(_ g: UILongPressGestureRecognizer) {
+            guard g.state == .began, let m = g.view as? MKMapView else { return }
+            let p = g.location(in: m), c = m.convert(p, toCoordinateFrom: m), side = m.convert(CGPoint(x: p.x + 22, y: p.y), toCoordinateFrom: m)
+            guard CLLocationCoordinate2DIsValid(c) else { return }
+            let finger = meters(c.latitude, c.longitude, side.latitude, side.longitude)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Nav.shared.open(Spot(lat: c.latitude, lon: c.longitude, radius: Spot.sizes.first { $0 >= finger } ?? Spot.sizes.last!))
         }
 
         /// - Parameter waiting: dizini henüz hazır olmayan çizgiler

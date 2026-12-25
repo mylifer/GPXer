@@ -206,6 +206,14 @@ final class Archive {
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, day: day, stamp: stamp, from: folder) }.value
     }
 
+    /// Çok günlük kayıtta o yere gelinen günler; dosyaya ulaşılamazsa nil.
+    func days(_ id: String, at spot: Spot) async -> [String]? {
+        let folder = Self.folder
+        return await Task.detached(priority: .utility) {
+            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }?.days(at: spot) }
+        }.value
+    }
+
     /// Tarama sürerken: ilerleme yazılır, okunanlar saklanır. Uygulama yarıda
     /// kapanırsa kalan yerden sürer, her şey baştan okunmaz.
     private func step(_ done: Int, _ total: Int, _ part: Index?, _ started: Int) async {

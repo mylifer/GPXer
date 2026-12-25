@@ -93,6 +93,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.11.0** (derleme 25): kullanıcı geçmiş özelliklerinden üçünü seçti:
+  "Buraya ne zaman geldim?" (`Spot`, `SpotView`; haritada basılı tutunca), "İlkler"
+  (`First`, `FirstsView`) ve sırada fotoğraflardan geçmiş. Yol tarifi türü
+  özellikler (arabam nerede, kaçta varırım) istenmiyor.
 - iPhone **0.10.10** (derleme 24): 0.10.6'dan beri uykuda gelen ağ konumları
   (`hidesMark`) GPS'i sık uyandırıyor ve evde dururken zikzak çizdiriyordu
   (kullanıcının ekran görüntüsü; benzetimde yinelendi). `Engine.asleep`: uykudaki
@@ -163,6 +167,6 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
 
-- "Arabam nerede?", akşam özeti bildirimi, varınca hatırlat, kaçta varırım,
-  yurt dışı/Schengen gün sayacı.
+- Yıl özeti, kendiliğinden geziler, hayatım haritada (önerildi, seçilmedi).
+  Yol tarifi türü özellikler istenmiyor.
 - Nisan 2027'den önce Xcode 27 / iOS 27 SDK'ya geçiş (Apple zorunlu tutuyor).

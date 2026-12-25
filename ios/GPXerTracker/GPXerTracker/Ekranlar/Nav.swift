@@ -67,6 +67,22 @@ final class Nav {
         detent = Self.half
     }
 
+    /// Haritada basılı tutulan yerin ekranını açık sekmede açar; üst üste
+    /// basınca yığılmaz, yerini alır.
+    func open(_ s: Spot) {
+        func put(_ p: inout [Route]) {
+            if case .spot = p.last { p.removeLast() }
+            p.append(.spot(s))
+        }
+        switch tab {
+        case .today: put(&today)
+        case .history: put(&history)
+        case .places: put(&places)
+        case .passport: put(&passport)
+        }
+        show()
+    }
+
     /// Boyu parmak değil uygulama değiştirdi.
     @ObservationIgnored private var asked = false
 

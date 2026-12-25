@@ -51,6 +51,27 @@ final class Parmak: XCTestCase {
         check("ayarlardan dönüş", low: false)
     }
 
+    /// Haritada basılı tutunca o yerin günleri açılır; başka yere basınca yerini alır.
+    @MainActor func testBasiliTut() {
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+        app.launchArguments = ["-sekme", "2", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        let segment = app.buttons["500 m"], home = app.navigationBars["Yerler"]
+        XCTAssert(home.waitForExistence(timeout: 60))
+        sleep(8)
+        for (i, y) in [0.25, 0.35].enumerated() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: y)).press(forDuration: 1)
+            XCTAssert(segment.waitForExistence(timeout: 15), "basılı tutunca ekran açılmadı")
+            sleep(4)
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 360, height: 360 * s.size.height / s.size.width)
+            let small = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).jpegData(withCompressionQuality: 0.5) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }
+            print("EKRAN basili-\(i + 1) \(small.base64EncodedString())")
+        }
+        // İkinci basış üst üste ekran açmadı: tek geri dönüş Yerler'dir.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(home.waitForExistence(timeout: 10), "geri dönünce Yerler açılmadı")
+    }
+
     /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
     /// Yalnızca resim çeker; bakmak insana kalır.
     @MainActor func testAda() {

@@ -29,6 +29,9 @@ enum Route: Hashable {
     case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), month(String)
     /// Bilgisayar kayıtlarının tek günü: çok günlük dosyanın tamamı açılmaz.
     case part([String], String)
+    /// Haritada basılı tutulan yer.
+    case spot(Spot)
+    case firsts
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -42,6 +45,9 @@ enum Route: Hashable {
         case .record(let id): RecordView(id: id)
         case .part(let ids, let day): RecordDayView(ids: ids, day: day)
         case .month(let m): MonthView(month: m)
+        // Haritada başka yere basılınca ekran o yer için baştan kurulur.
+        case .spot(let s): SpotView(spot: s).id(s)
+        case .firsts: FirstsView()
         }
     }
 
@@ -63,6 +69,11 @@ enum Route: Hashable {
 
     static func piece(_ r: ArchiveRecord, on day: String) -> Route { (r.days?.count ?? 1) > 1 ? .part([r.id], day) : .record(r.id) }
 
+    /// Kaydın o günkü ekranı; kayıt artık yoksa kendi ekranı bunu söyler.
+    @MainActor static func on(_ day: String, record id: String) -> Route {
+        (Archive.shared.byDay[day] ?? []).first { $0.id == id }.map { piece($0, on: day) } ?? .record(id)
+    }
+
     /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` açılan sekmede doğrudan açar.
     static func launch(_ tab: AppTab) -> [Route] {
         let d = UserDefaults.standard
@@ -73,6 +84,8 @@ enum Route: Hashable {
         case "gezi": return [.journeys, .journey("deneme")]
         case "geziler": return [.journeys]
         case "bolge": return [.regions]
+        case "burasi": return [.spot(Spot(lat: 41.037, lon: 28.985))]
+        case "ilkler": return [.firsts]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
         case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]

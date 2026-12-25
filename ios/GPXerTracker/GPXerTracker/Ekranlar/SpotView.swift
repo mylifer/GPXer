@@ -1,0 +1,172 @@
+import MapKit
+import SwiftUI
+import TrackerCore
+
+/// "Buraya ne zaman geldim?": haritada basılı tutulan yerden geçilen günler.
+struct SpotView: View {
+    @State private var spot: Spot
+    @State private var sums: Sums?
+    /// Çok günlük kayıt → dosyasından bulunan günler.
+    @State private var exact: [String: [String]] = [:]
+    @State private var reading = false
+    private var history: History { .shared }
+    private var archive: Archive { .shared }
+
+    init(spot: Spot) { _spot = State(initialValue: spot) }
+
+    private struct Year: Identifiable, Sendable { let id: String; var visits: [SpotVisit] }
+
+    private struct Sums: Sendable {
+        var spot: Spot
+        var name = ""
+        var years: [Year] = []
+        var first: SpotVisit?
+        var last: SpotVisit?
+        var count = 0
+        var seconds = 0.0
+        var names: [String: String] = [:]
+        var lines: [[Double]] = []
+    }
+
+    /// Bir açılışta en çok bu kadar uzun dosya okunur.
+    private static let files = 12
+
+    var body: some View {
+        List {
+            Section { Segments(title: "Çevresi", selection: $spot.radius, options: Spot.sizes.map { ($0, Self.size($0)) }).bareRow() }
+            if let s = sums {
+                if s.count == 0 {
+                    ContentUnavailableView(archive.progress != nil || history.loading ? "Okunuyor…" : "Buradan geçmemişsiniz", systemImage: "mappin.slash",
+                                           description: spot.radius < Spot.sizes.last! ? Text("Çevresini genişletip yeniden bakabilirsiniz.") : nil).bareRow()
+                } else { page(s) }
+            } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
+        }
+        .screenList()
+        .navigationTitle(sums?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .stage(scene)
+        .task(id: "\(spot.radius)|\(archive.edition)|\(history.days.count)|\(AppData.shared.districts != nil)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)") { await load() }
+        .task { archive.refreshIfOld() }
+    }
+
+    @ViewBuilder private func page(_ s: Sums) -> some View {
+        Section {
+            FactGrid(facts: facts(s))
+        } header: { Text("Buraya Ne Zaman Geldim?") } footer: {
+            if reading { Text("Uzun kayıtların günlerine bakılıyor…") }
+        }
+        ForEach(s.years) { y in
+            Section {
+                ForEach(y.visits) { v in row(v, s.names) }
+            } header: { SectionHead(title: y.id, detail: "\(y.visits.count) gün") }
+        }
+    }
+
+    private func facts(_ s: Sums) -> [Fact] {
+        var f: [Fact] = []
+        if let a = s.first { f.append(Fact(label: "İlk Geliş", value: Self.date(a.day))) }
+        if let b = s.last { f.append(Fact(label: "Son Geliş", value: Self.date(b.until ?? b.day))) }
+        f.append(Fact(label: "Gelinen Gün", value: s.count.formatted()))
+        // Yalnızca telefon durulan süreyi bilir.
+        if s.seconds >= 60 { f.append(Fact(label: "Geçirilen Süre", value: Fmt.duration(s.seconds))) }
+        return f
+    }
+
+    @ViewBuilder private func row(_ v: SpotVisit, _ names: [String: String]) -> some View {
+        switch v.origin {
+        case .record(let id):
+            let r = ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: Self.span(v.day, v.until), subtitle: names[id] ?? "Kayıt", mark: "desktopcomputer")
+            NavigationLink(value: v.until == nil ? Route.on(v.day, record: id) : .record(id)) { r }
+        default:
+            NavigationLink(value: Route.day(v.day)) {
+                ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: v.seconds > 0 ? "Burada durdunuz" : "Yakınından geçtiniz", value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
+            }
+        }
+    }
+
+    static func size(_ r: Double) -> String { r < 1000 ? "\(Int(r)) m" : "\(Int(r / 1000)) km" }
+    static func date(_ day: String) -> String { LogStore.date(day)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? day }
+
+    /// "12 Mayıs 2019" ya da "4 Haz 2019 – 2 Eyl 2019 arası"
+    static func span(_ day: String, _ until: String?) -> String {
+        until.map { "\(date(day)) – \(date($0))" } ?? LogStore.date(day).map(Fmt.day) ?? day
+    }
+
+    // MARK: Harita
+
+    private var scene: MapScene {
+        let id = "burasi-\(spot.lat)-\(spot.lon)-\(Int(spot.radius))", ready = sums.map { $0.spot == spot } ?? false, lines = ready ? sums?.lines ?? [] : []
+        var s = MapScene(key: "\(id)-\(lines.count)-\(archive.edition)", fitKey: id)
+        if !lines.isEmpty { s.lines.append(.tracks("\(id)-\(lines.count)-\(archive.edition)", lines)) }
+        s.lines.append(.init(id: id, parts: [Self.circle(spot)], color: .systemOrange, width: 3, dashed: true))
+        s.pins = [.init(id: id, lat: spot.lat, lon: spot.lon)]
+        let c = MKMapPoint(.init(latitude: spot.lat, longitude: spot.lon)), half = spot.radius * 1.8 * MKMapPointsPerMeterAtLatitude(spot.lat)
+        s.fit = .box(MKMapRect(x: c.x - half, y: c.y - half, width: 2 * half, height: 2 * half))
+        return s
+    }
+
+    private static func circle(_ s: Spot) -> [Double] {
+        let k = 111_195.0, c = max(0.05, cos(s.lat * .pi / 180))
+        return (0...72).flatMap { i -> [Double] in
+            let a = Double(i) * .pi / 36
+            return [s.lat + s.radius * sin(a) / k, s.lon + s.radius * cos(a) / k / c]
+        }
+    }
+
+    // MARK: Hesap
+
+    private func load() async {
+        let spot = spot, days = history.days, lines = history.lines, records = archive.records
+        let name = await title()
+        func work(_ exact: [String: [String]]) async -> Sums {
+            await Task.detached(priority: .userInitiated) {
+                let list = SpotVisit.list(spot, days: days, lines: lines, records: records, exact: exact)
+                var s = Sums(spot: spot, name: name)
+                for v in list {
+                    let y = String(v.day.prefix(4))
+                    if s.years.last?.id == y { s.years[s.years.count - 1].visits.append(v) } else { s.years.append(Year(id: y, visits: [v])) }
+                }
+                s.count = list.count
+                s.first = list.last
+                s.last = list.first
+                s.seconds = list.reduce(0) { $0 + $1.seconds }
+                var used = Set<String>()
+                for v in list {
+                    switch v.origin {
+                    case .record(let id): used.insert(id)
+                    default: s.lines += lines[v.day] ?? []
+                    }
+                }
+                for r in records where used.contains(r.id) { s.names[r.id] = r.name; s.lines += r.lines }
+                return s
+            }.value
+        }
+        let first = await work(exact)
+        guard !Task.isCancelled else { return }
+        sums = first
+        // Aylar süren kayıtta hangi gün gelindiği yalnızca dosyasında yazar.
+        let long = first.years.flatMap(\.visits).compactMap { v -> String? in if v.until != nil, case .record(let id) = v.origin { id } else { nil } }.prefix(Self.files)
+        guard !long.isEmpty else { return }
+        reading = true
+        defer { reading = false }
+        var found: [String: [String]] = [:]
+        for id in long {
+            if let d = await archive.days(id, at: spot), !d.isEmpty { found[id] = d }
+            guard !Task.isCancelled else { return }
+        }
+        guard !found.isEmpty else { return }
+        let all = await work(found)
+        guard !Task.isCancelled else { return }
+        sums = all
+    }
+
+    /// Verilen ad, ilçe, yurt dışında ülke. Çevrimdışıdır.
+    private func title() async -> String {
+        let data = AppData.shared, spot = spot
+        if let p = data.place(at: spot.lat, spot.lon) { return p.name }
+        if let n = data.districts?.nearestName(lat: spot.lat, lon: spot.lon) { return n }
+        Regions.shared.load()
+        guard let c = Regions.shared.countries else { return "Seçilen Yer" }
+        return await Task.detached { c.name(lat: spot.lat, lon: spot.lon).map(Regions.country) }.value ?? "Seçilen Yer"
+    }
+}

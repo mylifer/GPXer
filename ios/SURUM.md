@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.11.0
+- Buraya ne zaman geldim: haritada herhangi bir yere basılı tutun; oradan
+  geçtiğiniz bütün günler, ilk ve son gelişiniz çıkar. Bilgisayardaki eski
+  kayıtlar da dahildir. Yerler sekmesinden de açılır.
+- İlkler: bir ülkeye, ile ya da ilçeye ilk gittiğiniz günler, yıl yıl. Yerler
+  sekmesinde ve Pasaport'taki Damgalar kartında.
+
 0.10.10
 - Bir yerde dururken iz çevredeki binalara zikzak çizmez; bugünün hatalı çizgisi
   de uygulama açılınca düzelir. Dururken GPS daha az uyanır, pil daha az gider.

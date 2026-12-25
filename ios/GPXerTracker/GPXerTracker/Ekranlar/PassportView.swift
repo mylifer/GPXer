@@ -256,7 +256,14 @@ struct PassportView: View {
 
     private func stamps(_ s: Sums) -> some View {
         ArtCard(color: .paper, title: "Damgalar", subtitle: "İlk gidilen iller ve ülkeler") {
-            Rolling(s.stamps.count.formatted()).font(.title3.weight(.semibold)).opacity(0.6)
+            NavigationLink(value: Route.firsts) {
+                HStack(spacing: 6) {
+                    Rolling(s.stamps.count.formatted()).font(.title3.weight(.semibold)).opacity(0.6)
+                    CardArrow()
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("İlkler")
         } content: {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 14) {
                 ForEach(s.stamps.prefix(9)) { x in

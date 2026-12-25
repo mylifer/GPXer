@@ -46,6 +46,10 @@ struct PlacesView: View {
         List {
             Section { Segments(title: "Dönem", selection: $nav.placesThisMonth, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
             Section { RegionsCard(subtitle: "\(provinces.count) il, \(visited.count) ilçe", art: turkey).opens(.regions).bareRow() }
+            Section {
+                if let h = Recorder.shared.here { NavigationLink(value: Route.spot(Spot(lat: h.lat, lon: h.lon))) { ItemRow(icon: "clock.arrow.circlepath", color: .orange, title: "Buraya Ne Zaman Geldim?", subtitle: "Şu an bulunduğunuz yer") } }
+                NavigationLink(value: Route.firsts) { ItemRow(icon: "flag.fill", color: .green, title: "İlkler", subtitle: "İlk kez gittiğiniz yerler") }
+            } footer: { Text("Haritada herhangi bir yere basılı tutunca oradan geçtiğiniz günler çıkar.") }
             if list.isEmpty {
                 Group {
                     if History.shared.loading { ProgressView().frame(maxWidth: .infinity) } else { ContentUnavailableView("Henüz yer yok", systemImage: "mappin.slash", description: Text("Durduğunuz yerler burada toplanır.")) }
@@ -101,6 +105,7 @@ struct PlaceDetail: View {
                 total("Bu Yıl", p, year)
                 total("Toplam", p, -.infinity)
             }
+            Section { NavigationLink("Buraya Ne Zaman Geldim?", value: Route.spot(Spot(lat: p.lat, lon: p.lon))) } footer: { Text("Bilgisayardaki kayıtlarla birlikte bütün gelişler.") }
             Section("Ziyaretler") {
                 ForEach(Array(p.visits.suffix(100).reversed().enumerated()), id: \.offset) { _, v in
                     NavigationLink(value: Route.day(LogStore.dayName(Date(timeIntervalSince1970: v.from)))) {

@@ -1,0 +1,79 @@
+import Foundation
+import Testing
+@testable import TrackerCore
+
+@Suite struct SpotTests {
+    private let utc = TimeZone(identifier: "UTC")!
+    private let k = 111_195.0 * cos(41 * Double.pi / 180)
+    /// Uydurma yer: 41° enlemi boyunca doğuya `x` metre.
+    private func lon(_ x: Double) -> Double { 29 + x / k }
+    private func line(_ xs: Double..., y: Double = 0) -> [Double] { xs.flatMap { [41 + y / 111_195, lon($0)] } }
+    private func t(_ s: String) -> Double { ISO8601DateFormatter().date(from: s)!.timeIntervalSince1970 }
+
+    private func record(_ id: String, _ from: String, _ to: String, _ lines: [[Double]], _ districts: [String] = []) -> ArchiveRecord {
+        ArchiveRecord(id: id, name: id, start: t(from), end: t(to), distance: 1000, lines: lines, districts: districts, days: nil)
+    }
+
+    @Test func lineTouches() {
+        let s = Spot(lat: 41, lon: lon(500), radius: 100)
+        // Noktaları uzakta olsa da çizgi üstünden geçiyor.
+        #expect(s.touches(line(0, 1000)))
+        #expect(s.touches(line(0, 1000, y: 90)) && !s.touches(line(0, 1000, y: 130)))
+        #expect(!s.touches(line(0, 380)) && s.touches(line(0, 420)))
+        // Uçuşun altındaki yere gelinmedi.
+        #expect(!s.touches(line(-20_000, 30_000)))
+        #expect(!s.touches([]) && s.touches(line(480)))
+    }
+
+    @Test func visitsAreDaysOnce() {
+        let s = Spot(lat: 41, lon: lon(0), radius: 100), here = [line(-300, 300)], far = [line(5000, 6000)]
+        var d = DaySummary(day: "2026-05-02", items: [], track: [], districts: nil)
+        d.stays = [.init(from: 0, to: 1800, lat: 41, lon: lon(20)), .init(from: 0, to: 9000, lat: 41, lon: lon(4000))]
+        let r = [record("ayni-gun", "2026-05-02T08:00:00Z", "2026-05-02T09:00:00Z", here), record("eski", "2019-05-02T08:00:00Z", "2019-05-02T09:00:00Z", here),
+                 record("uzak", "2018-05-02T08:00:00Z", "2018-05-02T09:00:00Z", far), record("gezi", "2020-06-01T08:00:00Z", "2020-06-20T09:00:00Z", here)]
+        let v = SpotVisit.list(s, days: [d], lines: [:], records: r, timeZone: utc)
+        #expect(v.map(\.day) == ["2026-05-02", "2020-06-01", "2019-05-02"])
+        #expect(v[0].origin == .phone && v[0].seconds == 1800 && v[1].until == "2020-06-20" && v[2].origin == .record("eski"))
+        // Dosya okununca gezinin günleri tek tek gelir.
+        let e = SpotVisit.list(s, days: [d], lines: [:], records: r, exact: ["gezi": ["2020-06-03", "2020-06-07"]], timeZone: utc)
+        #expect(e.map(\.day) == ["2026-05-02", "2020-06-07", "2020-06-03", "2019-05-02"] && e.allSatisfy { $0.until == nil })
+    }
+
+    @Test func daysInsideLongFile() {
+        // Üç gün: ilk ve son gün buradan geçiliyor.
+        var pts = ""
+        let base = t("2020-06-01T08:00:00Z"), f = ISO8601DateFormatter()
+        for (day, from) in [(0, -500.0), (1, 3000.0), (2, -500.0)] {
+            for i in 0..<100 {
+                let when = f.string(from: Date(timeIntervalSince1970: base + Double(day * 86_400 + i))), x = lon(from + Double(i) * 10)
+                pts += "<trkpt lat=\"41\" lon=\"\(x)\"><time>\(when)</time></trkpt>"
+            }
+        }
+        let g = GPXReader(data: Data("<gpx><trk><trkseg>\(pts)</trkseg></trk></gpx>".utf8))!
+        #expect(g.days(at: Spot(lat: 41, lon: lon(0)), timeZone: utc) == ["2020-06-01", "2020-06-03"])
+        #expect(g.days(at: Spot(lat: 41, lon: lon(-9000)), timeZone: utc).isEmpty)
+    }
+
+    @Test func firstsAreEarliest() {
+        var d = DaySummary(day: "2026-05-02", items: [], track: [], districts: nil)
+        d.districts = ["Kadıköy, İstanbul", "Çankaya, Ankara"]
+        let r = [record("a", "2019-06-01T08:00:00Z", "2019-06-20T08:00:00Z", [], ["Kadıköy, İstanbul", "Muratpaşa, Antalya"]),
+                 record("b", "2019-06-01T10:00:00Z", "2019-06-01T11:00:00Z", [], ["Kadıköy, İstanbul"]),
+                 record("c", "2021-06-01T10:00:00Z", "2021-06-01T11:00:00Z", [], ["Şişli, İstanbul", "Muratpaşa, Antalya"])]
+        let f = First.districts(days: [d], records: r, timeZone: utc)
+        #expect(f.map(\.name) == ["Çankaya, Ankara", "Şişli, İstanbul", "Kadıköy, İstanbul", "Muratpaşa, Antalya"])
+        // Aynı gün başlayan iki kayıttan günü kesin olan.
+        #expect(f[2].origin == .record("b") && f[2].until == nil && f[3].until == "2019-06-20")
+        #expect(First.provinces(f).map(\.name) == ["Ankara", "Antalya", "İstanbul"] || First.provinces(f).map(\.name) == ["Ankara", "İstanbul", "Antalya"])
+        #expect(First.provinces(f).first { $0.name == "İstanbul" }?.day == "2019-06-01")
+    }
+
+    @Test func manyTracksAreQuick() {
+        // 2.500 kayıt, 1,5 milyon nokta.
+        var one: [Double] = []
+        for i in 0..<600 { one.append(41.2 + Double(i % 7) / 1e4); one.append(29 + Double(i) / 1e3) }
+        let r: [ArchiveRecord] = (0..<2500).map { record("k\($0)", "2020-01-01T08:00:00Z", "2020-01-01T09:00:00Z", [one]) }, t0 = Date()
+        #expect(SpotVisit.list(Spot(lat: 41, lon: 29), days: [], lines: [:], records: r, timeZone: utc).isEmpty)
+        print("1,5 milyon nokta: \(Date().timeIntervalSince(t0)) sn")
+    }
+}
