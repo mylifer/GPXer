@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.7
+- Dynamic Island'ın küçük hâlinde soldaki çubuklar ve noktalar kenara yapışmaz;
+  iki yanın boşluğu eşitlendi.
+
 0.10.6
 - iPhone'un mavi konum işareti Dynamic Island'ın ortasını kaplamaz; ortada bugünün
   kilometresi durur, basılı tutunca iki grafik açılır. Konum izni "Her Zaman"

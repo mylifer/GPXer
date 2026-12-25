@@ -159,7 +159,10 @@ struct MiniBars: View {
                 Capsule().fill(bars[i]?.mode.live ?? .white.opacity(0.35)).frame(width: 4, height: max(4, 18 * Double(bars[i]?.meters ?? 0) / top))
             }
         }
-        .frame(height: 18, alignment: .bottom)
+        // Yalnız noktalar varken de ortada durur; altta kalsa yuvarlak köşeye değerdi.
+        .frame(height: 18)
+        // Sağdaki yazının kenara uzaklığıyla eşit görünsün.
+        .padding(.leading, 5)
         .accessibilityHidden(true)
     }
 }

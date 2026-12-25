@@ -93,12 +93,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
-- iPhone **0.10.6** (derleme 20): 0.10.5'te Ayarlar "Çalışıyor" dedi ama Island
-  gerçek telefonda yine büyümedi. Neden (başka geliştiricilerin aynı sorunu, bizde
-  doğrulanmadı): `CLBackgroundActivitySession`'ın konum işareti Island'ın ortasını
-  kaplıyor. "Her Zaman" izninde oturum kaldırıldı (`Recorder.hidesMark`), uykuda
-  100 m ve süzgeçsiz çalışır. **İzlenecek:** arka planda kayıt kesiliyor mu, pil?
-  Kesilirse Ayarlar'da "Konum İşaretini Gizle" kapatılır.
+- iPhone **0.10.7** (derleme 21): Island'ın küçük hâlinde sol boşluk düzeltildi.
+- iPhone **0.10.6** (derleme 20): `CLBackgroundActivitySession`'ın konum işareti
+  Island'ın ortasını kaplıyor, kart kenara düşüyordu (kullanıcının ekran
+  görüntüsüyle doğrulandı; benzetici bunu göstermez). "Her Zaman" izninde oturum
+  kaldırıldı (`Recorder.hidesMark`), uykuda 100 m ve süzgeçsiz çalışır. Kullanıcı
+  telefonu yeniden başlatınca düzeldiğini söyledi. **İzlenecek:** arka planda kayıt
+  kesiliyor mu, pil? Kesilirse Ayarlar'da "Konum İşaretini Gizle" kapatılır.
 - iPhone **0.10.5** (derleme 19): kart uygulama açılır açılmaz başlar, bir saat
   durunca kalkmaz; durumu Ayarlar'da yazar (`LiveTrip.status`).
 - iPhone **0.10.4** (derleme 18): Pasaport'ta En Uzun Gün, çok günlük dosyanın
@@ -137,10 +138,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
-- Island'ın ortasında kilometre var mı, basılı tutunca büyüyor mu; kayıt arka
-  planda kesintisiz mi?
+- 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
-- Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, basılı tutunca büyüyor mu, ortalama ona doğru geliyor mu?
+- Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
   uygulama açılır açılmaz da tutuyor mu?
 - 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
