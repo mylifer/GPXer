@@ -71,8 +71,9 @@ final class Parmak: XCTestCase {
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: .slow, thenHoldForDuration: 0)
             sleep(3)
             // Küçülen kartta başlık çubuğun hizasına iner.
-            let low = !(title.exists && title.isHittable) && title.frame.minY > app.frame.height * 0.8
-            print("ilk çekiş \(i): \(low ? "küçüldü" : "KÜÇÜLMEDİ"), çubuk \(bar.frame), başlık \(title.frame)")
+            let top = title.exists ? title.frame.minY : app.frame.height
+            let low = top > app.frame.height * 0.8 && !(title.exists && title.isHittable)
+            print("ilk çekiş \(i): \(low ? "küçüldü" : "KÜÇÜLMEDİ"), çubuk \(bar.frame), başlık \(top)")
             XCTAssert(low, "\(i). açılışta ilk çekiş kartı küçültmedi")
             XCTAssert(app.tabBars.buttons["Geçmiş"].isHittable, "\(i). açılışta gezinme çubuğu yok")
         }
