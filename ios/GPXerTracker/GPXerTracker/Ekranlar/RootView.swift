@@ -100,7 +100,12 @@ struct RootView: View {
         }
         // Rota izleme başlayınca bugüne dönülür.
         .onChange(of: recorder.guide?.id) { _, g in if g != nil { nav.tab = .today; nav.show() } }
-        .onAppear { Theme.current.apply() }
+        .onAppear {
+            Theme.current.apply()
+            #if targetEnvironment(simulator)
+            FrameMeter.shared.run()
+            #endif
+        }
         .task(id: phase) {
             guard phase == .background else { asleep = false; return }
             // Sistem uygulama değiştirici için ekranın resmini çeksin diye beklenir.

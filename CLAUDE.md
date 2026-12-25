@@ -93,6 +93,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.10.1** (derleme 15): bilgisayardaki bütün kayıtlar açıkken harita ve
+  liste kasıyordu. İzler artık `TrackIndex` ile kare kare çizilir, Geçmiş listesi
+  arka planda hazırlanır. `testHarita` 2.500 uydurma kayıtla haritada gezinir,
+  yeni ve eski çizimi (`-eskiCizim YES`) karşılaştırır (`FrameMeter`).
 - iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
   13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
   yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak
@@ -115,6 +119,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
 - Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
   uygulama açılır açılmaz da tutuyor mu?

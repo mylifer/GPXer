@@ -1,4 +1,5 @@
 import MapKit
+import OSLog
 import SwiftUI
 import TrackerCore
 
@@ -18,6 +19,15 @@ struct MapScene {
         var alpha: CGFloat = 1
         /// Açık renk kenar: uydu görüntüsünde de okunur.
         var edge = true
+
+        /// Çok iz ya da çok nokta: hepsini her karede çizdirmek haritayı kasar,
+        /// `TrackIndex` ile kare kare çizilir.
+        var heavy: Bool {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
+            #endif
+            return !dashed && !arc && (parts.count > 60 || parts.reduce(0) { $0 + $1.count } > 20_000)
+        }
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
         static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue, thin: Bool? = nil) -> Line {
@@ -175,6 +185,11 @@ struct StageMap: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, MKMapViewDelegate {
+        /// Hazırlanan dizinler: sekmeler arasında gidip gelince yeniden kurulmaz.
+        private static var ready: [(id: String, index: TrackIndex)] = []
+        private var building: Task<Void, Never>?
+        /// Dizin hazırlanırken istenen ortalama.
+        private var fitLater: MapScene?
         private struct Style { var color: UIColor; var width: CGFloat; var dash: [NSNumber]?; var fill: UIColor? }
 
         var restored = false
@@ -190,7 +205,7 @@ struct StageMap: UIViewRepresentable {
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
 
-        func stop() { styles = [:]; drawn = [:]; tap = nil }
+        func stop() { building?.cancel(); Self.ready = []; styles = [:]; drawn = [:]; tap = nil }
 
         func show(_ v: StageMap, on m: MKMapView) {
             if satellite != v.satellite {
@@ -222,17 +237,39 @@ struct StageMap: UIViewRepresentable {
                 let first = fitKey == nil
                 fitKey = s.fitKey
                 // Arkadan dönüşte kullanıcının bıraktığı yer korunur.
-                if first, restored { follow = false; moved = true } else { fit(s, on: m, animated: !first) }
-            } else if resized, !moved { fit(s, on: m, animated: true) }
+                if first, restored { follow = false; moved = true } else { place(s, on: m, animated: !first) }
+            } else if resized, !moved { place(s, on: m, animated: true) }
             if locate != v.locate { locate = v.locate; follow = true; moved = true; center(m, animated: true) }
         }
 
         private func draw(_ s: MapScene, on m: MKMapView) {
+            building?.cancel()
+            building = nil
+            fitLater = nil
+            let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy && !Self.ready.contains { $0.id == l.id } }
+            guard missing.isEmpty else {
+                // Binlerce iz arka planda hazırlanır; o arada ekrandaki çizgiler durur.
+                building = Task { [weak self, weak m] in
+                    let new = await Task.detached(priority: .userInitiated) { missing.map { ($0.id, TrackIndex($0.parts)) } }.value
+                    guard let self, let m, !Task.isCancelled else { return }
+                    Self.ready = Array((Self.ready + new.map { (id: $0.0, index: $0.1) }).suffix(4))
+                    building = nil
+                    put(s, on: m)
+                    if let f = fitLater { fitLater = nil; fit(f, on: m, animated: true) }
+                }
+                return put(s, on: m, waiting: Set(missing.map(\.id)))
+            }
+            put(s, on: m)
+        }
+
+        /// - Parameter waiting: dizini henüz hazır olmayan çizgiler
+        private func put(_ s: MapScene, on m: MKMapView, waiting: Set<String> = []) {
             var keep: [String: [MKOverlay]] = [:]
             if let r = s.regions {
                 keep["bolge-" + r.id] = drawn["bolge-" + r.id] ?? paint(r)
             }
-            for l in s.lines { keep[l.id] = drawn[l.id] ?? build(l) }
+            for l in s.lines where !waiting.contains(l.id) { keep[l.id] = drawn[l.id] ?? build(l, dark: m.traitCollection) }
+            if !waiting.isEmpty { for (id, o) in drawn where o.contains(where: { $0 is TracksOverlay }) { keep[id] = o } }
             for (id, o) in drawn where keep[id] == nil {
                 m.removeOverlays(o)
                 for x in o { styles[ObjectIdentifier(x)] = nil }
@@ -250,7 +287,11 @@ struct StageMap: UIViewRepresentable {
             }
         }
 
-        private func build(_ l: MapScene.Line) -> [MKOverlay] {
+        private func build(_ l: MapScene.Line, dark: UITraitCollection) -> [MKOverlay] {
+            if l.heavy, let i = Self.ready.last(where: { $0.id == l.id })?.index {
+                // Çizim başka iş parçacığındadır: renk burada kesinleşir.
+                return i.isEmpty ? [] : [TracksOverlay(i, color: l.color.resolvedColor(with: dark).cgColor, width: l.width, alpha: l.alpha, edge: l.edge)]
+            }
             let lines = l.parts.filter { $0.count >= 4 }.map { a -> MKPolyline in
                 var c: [CLLocationCoordinate2D] = []
                 c.reserveCapacity(a.count / 2)
@@ -289,6 +330,11 @@ struct StageMap: UIViewRepresentable {
         }
 
         // MARK: Görünüm
+
+        /// Çizgileri hazırlanan sahne, hazır olunca ortalanır.
+        private func place(_ s: MapScene, on m: MKMapView, animated: Bool) {
+            if building != nil, s.fit == .content { fitLater = s } else { fitLater = nil; fit(s, on: m, animated: animated) }
+        }
 
         private func fit(_ s: MapScene, on m: MKMapView, animated: Bool) {
             follow = false
@@ -342,6 +388,7 @@ struct StageMap: UIViewRepresentable {
         // MARK: Çizim
 
         func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
+            if let t = o as? TracksOverlay { return TracksRenderer(t) }
             guard let s = styles[ObjectIdentifier(o)] else { return MKOverlayRenderer(overlay: o) }
             let r: MKOverlayPathRenderer
             switch o {
@@ -372,6 +419,86 @@ struct StageMap: UIViewRepresentable {
             m.deselectAnnotation(a, animated: false)
             tap?(p.pin.id)
         }
+    }
+}
+
+#if targetEnvironment(simulator)
+/// Benzetici denemesi (`-kareOlc YES`): iki saniyede bir en uzun kare arası ve
+/// işlemci süresi. Haritanın kasıp kasmadığı tahmin edilmez, ölçülür.
+@MainActor final class FrameMeter: NSObject {
+    static let shared = FrameMeter()
+    private var last = 0.0, start = 0.0, worst = 0.0, count = 0, cpu = 0.0
+
+    func run() {
+        guard UserDefaults.standard.bool(forKey: "kareOlc"), start == 0 else { return }
+        CADisplayLink(target: self, selector: #selector(tick)).add(to: .main, forMode: .common)
+    }
+
+    private static func used() -> Double {
+        var r = rusage()
+        getrusage(RUSAGE_SELF, &r)
+        return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
+    }
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime()
+        if start == 0 { start = now; last = now; cpu = Self.used() }
+        worst = max(worst, now - last)
+        last = now
+        count += 1
+        guard now - start > 2 else { return }
+        let c = Self.used()
+        Logger(subsystem: "gpxer", category: "kare").notice("en uzun \(Int(self.worst * 1000)) ms, \(Int(Double(self.count) / (now - self.start))) kare/sn, işlemci \(Int((c - self.cpu) / (now - self.start) * 100))%")
+        start = now; worst = 0; count = 0; cpu = c
+    }
+}
+#endif
+
+/// Binlerce izin tek katmanı. Değişmez: harita onu kendi iş parçacıklarında okur.
+private final class TracksOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    let index: TrackIndex, color: CGColor, width: CGFloat, alpha: CGFloat, edge: Bool
+    let boundingMapRect: MKMapRect
+    let coordinate: CLLocationCoordinate2D
+
+    init(_ i: TrackIndex, color c: CGColor, width w: CGFloat, alpha a: CGFloat, edge e: Bool) {
+        index = i; color = c; width = w; alpha = a; edge = e
+        boundingMapRect = MKMapRect(x: Double(i.low.x), y: Double(i.low.y), width: Double(max(1, i.high.x - i.low.x)), height: Double(max(1, i.high.y - i.low.y)))
+        coordinate = MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate
+    }
+}
+
+/// Haritanın istediği kareyi bir kez çizer; kaydırırken hazır kareler kayar,
+/// izler yeniden çizilmez.
+private final class TracksRenderer: MKOverlayRenderer {
+    private let tracks: TracksOverlay
+
+    init(_ t: TracksOverlay) {
+        tracks = t
+        super.init(overlay: t)
+        // Saydamlık katmanın bütününedir: üst üste gelen izler lekelenmez.
+        alpha = t.alpha
+    }
+
+    override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
+        let wide = tracks.width + (tracks.edge ? 3 : 0), scale = Double(z)
+        let lines = tracks.index.strokes(x: r.minX, y: r.minY, width: r.width, height: r.height, scale: scale, margin: Double(wide))
+        guard !lines.isEmpty else { return }
+        // Kare içindeki yer: büyük sayılarla çizince çizgi titrer.
+        let from = point(for: r.origin)
+        c.translateBy(x: from.x, y: from.y)
+        c.setLineCap(.round)
+        c.setLineJoin(.round)
+        func stroke(_ color: CGColor, _ width: CGFloat) {
+            c.setStrokeColor(color)
+            c.setLineWidth(width / z)
+            for l in lines {
+                c.beginPath()
+                c.addLines(between: l.map { CGPoint(x: Double($0.x) - r.minX, y: Double($0.y) - r.minY) })
+                c.strokePath()
+            }
+        }
+        if tracks.edge { stroke(CGColor(gray: 1, alpha: 0.85), wide) }
+        stroke(tracks.color, tracks.width)
     }
 }
 

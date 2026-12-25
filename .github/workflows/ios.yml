@@ -318,7 +318,11 @@ jobs:
       # Kart gerçek dokunuşla çekilir; gezinme çubuğu bir an bile kaybolmamalı.
       - name: Parmakla dene
         run: |
-          python3 ios/deneme/sahte-gun.py "$(xcrun simctl get_app_container "$UDID" $ID data)/Documents"
+          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
+          python3 ios/deneme/sahte-gun.py "$DATA/Documents"
+          # Binlerce bilgisayar kaydıyla: kart ve harita bu yükte de akmalı.
+          mkdir -p "$DATA/Library/Application Support"
+          python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 2500
           # Yeni açılmış benzetici harita ve yazı tiplerini yüklerken dokunuşları kaçırıyor: uygulama bir kez açılıp ısıtılır.
           perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch "$UDID" $ID -sekme 1 -AppleLanguages "(tr)" -AppleLocale tr_TR || true
           sleep 30; perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl terminate "$UDID" $ID || true
@@ -326,9 +330,9 @@ jobs:
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
           xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov & V=$!; T0=$(python3 -c "import time; print(time.time())")
           S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build > test.log 2>&1 || S=$?
-          grep -E "^EKRAN|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
+          grep -E "^EKRAN|^HARITA|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
           sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          sinirli 60 xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-160 || true
+          sinirli 60 xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true
           kill -INT $V; for i in $(seq 1 30); do kill -0 $V 2>/dev/null || break; sleep 1; done
           sinirli 240 swift kareler.swift kayit.mov kareler.jpg 0.1 74 30 $(grep "^AN " test.log | awk -v t="$T0" '{print $2 - t}') || true
           [ -f kareler.jpg ] && echo "EKRAN parmak $(base64 -i kareler.jpg | tr -d '\n')"

@@ -235,13 +235,16 @@ final class Archive {
         // Telefonun kendi yazdığı günler okunmaz; günlükleri burada zaten var.
         let days = Set(LogStore.localDays())
         files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
-        var new = Index(), bad = 0, read = 0, again = 0
+        var new = Index(), bad = 0, read = 0, again = 0, told = Date.distantPast, kept = Date()
         for (i, f) in files.enumerated() {
             let paused = i % 10 == 0 ? await !open() : false
-            if i % 10 == 0 { await report(i, files.count, nil) }
-            // Arkaya geçince de saklanır: iOS uygulamayı orada kapatabilir.
-            if read >= 150 || paused && read > 0 {
+            // Her adım ekranı yeniletir: saniyede ikiden sık yazılmaz.
+            if i % 10 == 0, Date().timeIntervalSince(told) > 0.5 { told = Date(); await report(i, files.count, nil) }
+            // Arkaya geçince de saklanır: iOS uygulamayı orada kapatabilir. Her
+            // saklama bütün arşivi yazar, listeyi ve haritayı yeniler: seyrek yapılır.
+            if read >= 150 && Date().timeIntervalSince(kept) > 20 || paused && read > 0 {
                 read = 0
+                kept = Date()
                 // Henüz bakılmayanların eski hali korunur.
                 await report(i, files.count, Index(records: old.records.merging(new.records) { $1 }, stamps: old.stamps.merging(new.stamps) { $1 }))
             }

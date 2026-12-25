@@ -83,6 +83,32 @@ final class Parmak: XCTestCase {
         XCUIDevice.shared.press(.home)
     }
 
+    /// Binlerce bilgisayar kaydı açıkken haritada gezinir; süreleri uygulama
+    /// günlüğe yazar (`FrameMeter`). Önce yeni çizim, sonra karşılaştırmak için eskisi.
+    @MainActor func testHarita() {
+        for old in [false, true] {
+            let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+            app.launchArguments = ["-sekme", "1", "-kapali", "YES", "-kareOlc", "YES", "-eskiCizim", old ? "YES" : "NO", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+            app.launch()
+            XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 90))
+            sleep(20)
+            func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+            print("HARITA \(old ? "eski" : "yeni") başladı \(Date())")
+            for _ in 1...3 {
+                at(0.7, 0.5).press(forDuration: 0.05, thenDragTo: at(0.3, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+                at(0.3, 0.3).press(forDuration: 0.05, thenDragTo: at(0.7, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
+                at(0.5, 0.4).doubleTap()
+                sleep(1)
+            }
+            print("HARITA \(old ? "eski" : "yeni") bitti \(Date())")
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            print("EKRAN harita-\(old ? "eski" : "yeni") \(UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }.base64EncodedString())")
+            app.terminate()
+        }
+    }
+
     /// Uygulama açılır açılmaz çekilince de küçülmeli: üç ayrı açılışta denenir.
     @MainActor func testIlkCekis() {
         continueAfterFailure = true
