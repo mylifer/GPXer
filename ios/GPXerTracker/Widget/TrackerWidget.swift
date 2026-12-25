@@ -129,10 +129,12 @@ struct TripWidget: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label(title(c), systemImage: icon(c)).font(.headline).foregroundStyle(tint(c)).lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.leading, 8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Group { if c.state.moving { Text(c.state.since, style: .timer) } else { Text(c.state.since, style: .time) } }
                         .font(.headline).monospacedDigit().foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(1)
+                        .padding(.trailing, 8)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
@@ -144,6 +146,8 @@ struct TripWidget: Widget {
                         if let chart = c.state.chart { DayCharts(chart: chart, height: 36).opacity(c.isStale ? 0.5 : 1) }
                     }
                     .dynamicTypeSize(...DynamicTypeSize.large)
+                    // Island'ın yuvarlak köşesi kenardaki yazıları kesmesin.
+                    .padding(.horizontal, 8).padding(.bottom, 4)
                 }
             } compactLeading: {
                 if !c.isStale, let chart = c.state.chart { MiniBars(chart) } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
