@@ -75,13 +75,6 @@ final class Nav {
         defer { asked = false }
         let to: PresentationDetent? = new == Self.edge ? (old == Self.peek ? Self.half : Self.peek) : old == .large && new == Self.half && !asked ? Self.peek : nil
         Self.log.notice("kart boyu: \(Self.name(old)) → \(Self.name(new)), sonra \(to.map(Self.name) ?? "-")")
-        guard let to else { return }
-        // Benzetici denemesi: `-hemen YES` beklemeden.
-        if UserDefaults.standard.bool(forKey: "hemen") { detent = to; return }
-        // Sistem kendi seçtiği boyu yazmayı bitirsin: aynı anda verilen boyu geri alıyor.
-        Task {
-            try? await Task.sleep(for: .milliseconds(30))
-            if detent == new { detent = to }
-        }
+        if let to { detent = to }
     }
 }

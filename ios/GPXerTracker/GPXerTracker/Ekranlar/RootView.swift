@@ -121,13 +121,17 @@ struct RootView: View {
             Tab(AppTab.passport.title, systemImage: AppTab.passport.icon, value: AppTab.passport) { page(PassportView()) }
         }
         // Çekerken her karede değil, yalnızca eşik geçilince çalışır.
-        .onGeometryChange(for: Bool.self) { $0.size.height < 190 } action: { nav.low = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.height < 150 } action: { nav.low = $0 }
         .sheet(isPresented: $nav.settings) { SettingsView() }
     }
 
     /// Kart çubuğa dek küçülünce ekranın başlığı çubuğun arkasında görünmesin.
+    /// Açılırken beklemeden görünür; arkadaki renk kartınkidir, beyaz yanıp sönmez.
     private func page(_ screen: some View) -> some View {
-        screen.opacity(nav.low ? 0 : 1).animation(.easeOut(duration: 0.15), value: nav.low).accessibilityHidden(nav.low)
+        ZStack {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            screen.opacity(nav.low ? 0 : 1).animation(nav.low ? .easeOut(duration: 0.15) : nil, value: nav.low).accessibilityHidden(nav.low)
+        }
     }
 
     private var settings: some View {

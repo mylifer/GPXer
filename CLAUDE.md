@@ -38,6 +38,9 @@ Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dal
   (hepsi) artırılır. Sıra: kodu SURUM.md'siz gönder → `iPhone` işinin
   derlemesini ve ekranlarını gör → SURUM.md'yi gönder.
 - `ios/**` altına her gönderme süren `iPhone` işini iptal eder: toplu gönder.
+- Ara turda yalnızca değişen ekranlar: gönderi notuna ayrı satırda
+  `denemeler: gun kapali` (ekran adları temasız) yazılır; "Kayıt ve veri" işi de
+  atlanır. Yayından önceki son tur bu satır olmadan, tam çalışır.
 - Yayımlanmış sürümler (Releases) silinip değiştirilmez.
 
 ## Denetimler
@@ -56,7 +59,9 @@ SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/aracl
 
 - `swift-indir.py`: Linux'a Swift kurar.
 - `servis-stub.swift`: `Hizmetler/` dosyalarını Linux'ta tür denetiminden geçirir:
-  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore}.swift`
+  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache}.swift`
+- `hazirla.sh`: GitHub işlerinde benzeticiyi derlemeyle aynı anda açar, uygulamayı kurar.
+- `../parmak/`: kartı gerçek dokunuşla çeken deneme (XCUITest) ve kaydını kare kare dizen araç.
 - `derle.sh`: son gönderinin derlemesini bekler, hataları yazar (`gh` ister).
 - `ekranlar.sh`, `sayfa.py`: benzetici ekranlarını iş günlüğünden çıkarıp yan yana dizer.
 

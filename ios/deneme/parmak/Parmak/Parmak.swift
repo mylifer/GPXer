@@ -3,13 +3,10 @@ import XCTest
 /// Kurulu uygulamayı parmakla dener: kart kısa bir çekişle küçülür, gezinme
 /// çubuğu hiç kaybolmaz, ayarlar haritadan açılır. Kaydı da `kareler.swift` dizer.
 final class Parmak: XCTestCase {
-    @MainActor func testKart() { kart([]) }
-    @MainActor func testKartHemen() { kart(["-hemen", "YES"]) }
-
-    @MainActor private func kart(_ more: [String]) {
+    @MainActor func testKart() {
         continueAfterFailure = true
         let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
-        app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + more
+        app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launch()
         let bar = app.tabBars.firstMatch, title = app.navigationBars["Geçmiş"], tall = app.frame.height
         XCTAssert(bar.waitForExistence(timeout: 60))
@@ -28,7 +25,7 @@ final class Parmak: XCTestCase {
             sleep(2)
             let b = app.tabBars.buttons["Geçmiş"], s = XCUIScreen.main.screenshot().image, size = CGSize(width: 300, height: 300 * s.size.height / s.size.width)
             let small = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).jpegData(withCompressionQuality: 0.5) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }
-            print("EKRAN parmak-\(self.name.contains("Hemen") ? "hemen" : "sonra")-\(name.replacingOccurrences(of: " ", with: "-")) \(small.base64EncodedString())")
+            print("EKRAN parmak-\(name.replacingOccurrences(of: " ", with: "-")) \(small.base64EncodedString())")
             print("\(name): çubuk \(bar.frame), düğme \(b.frame), başlık \(title.exists ? title.frame : .zero), ekran \(tall)")
             XCTAssert(b.isHittable, "\(name): gezinme çubuğu yok")
             XCTAssertGreaterThan(b.frame.midY, tall - 90, "\(name): çubuk yerinde değil")
@@ -52,5 +49,24 @@ final class Parmak: XCTestCase {
         sleep(2)
         app.buttons["Bitti"].tap()
         check("ayarlardan dönüş", low: false)
+    }
+
+    /// Uygulama açılır açılmaz çekilince de küçülmeli: üç ayrı açılışta denenir.
+    @MainActor func testIlkCekis() {
+        continueAfterFailure = true
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+        app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        for i in 1...3 {
+            app.launch()
+            let title = app.navigationBars["Geçmiş"]
+            XCTAssert(title.waitForExistence(timeout: 60))
+            let y = title.frame.minY + 2, from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: y))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: .slow, thenHoldForDuration: 0)
+            sleep(3)
+            let low = !(title.exists && title.isHittable)
+            print("ilk çekiş \(i): \(low ? "küçüldü" : "KÜÇÜLMEDİ"), çubuk \(app.tabBars.firstMatch.frame)")
+            XCTAssert(low, "\(i). açılışta ilk çekiş kartı küçültmedi")
+            XCTAssert(app.tabBars.buttons["Geçmiş"].isHittable, "\(i). açılışta gezinme çubuğu yok")
+        }
     }
 }
