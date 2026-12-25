@@ -221,7 +221,7 @@ private struct OnThisDay: View {
         if !list.isEmpty {
             Section("Geçen Yıllarda Bugün") {
                 ForEach(list) { f in
-                    NavigationLink(value: f.route) { ItemRow(icon: "mappin", title: String(f.year), subtitle: f.title, value: Fmt.distance(f.meters), thumb: f.thumb, slot: true) }
+                    NavigationLink(value: f.route) { ItemRow(icon: "mappin", color: .indigo, title: String(f.year), subtitle: f.title, value: Fmt.distance(f.meters), thumb: f.thumb, slot: true) }
                 }
             }
         }

@@ -1,5 +1,15 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.8.0
+- 33.000 km'lik gün düzeldi: bilgisayardan gelen dosyalardaki GPS sıçramaları
+  yola sayılmaz, uçuş ayrı tutulur, günler süren dosyanın yolu günlerine
+  dağıtılır. Aynı yolun iki kaydı iki kez sayılmaz.
+- Kart kapanınca gezinme çubuğu yerinde kalır; sekmeye dokununca kart açılır.
+- Günün kartı: yol, süre ve 24 saatin renkli şeridi. Geçmiş'te her günün izi
+  küçük resim. Yerler'de gezilen iller, Geziler'de gezinin izi.
+- Pasaport'ta yılın günleri: her kare bir gün.
+- Geçmiş listesi arka planda hazırlanır; değişmeyen arşiv ekranı yenilemez.
+
 0.7.0
 - Pasaport geri geldi: renkli kartların resmi kendi izlerinizden çizilir.
   İzlerinizin haritası, il ve ülke damgaları, gezilen iller, en uzun gün,

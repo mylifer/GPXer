@@ -130,11 +130,12 @@ struct MapArt: Sendable {
         }
 
         /// `step`: bundan yakın noktalar atlanır (pt).
-        func path(_ lines: [[Double]], step: Double = 0.5) -> Path {
+        /// `join`: parçalar birbirine bağlanır.
+        func path(_ lines: [[Double]], step: Double = 0.5, join: Bool = false) -> Path {
             var p = Path()
             for l in lines where l.count >= 4 {
                 var last = at(l[0], l[1])
-                p.move(to: last)
+                if join, !p.isEmpty { p.addLine(to: last) } else { p.move(to: last) }
                 for i in stride(from: 2, to: l.count - 1, by: 2) {
                     let q = at(l[i], l[i + 1])
                     if i + 3 < l.count, abs(last.x - q.x) + abs(last.y - q.y) < step { continue }
@@ -179,7 +180,13 @@ struct MapArt: Sendable {
     static func route(_ lines: [[Double]], size: CGSize) -> MapArt {
         guard let b = box(lines, []), let a = lines.first, let z = lines.last, a.count >= 2, z.count >= 2 else { return MapArt(size: size) }
         let f = Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: size, pad: 24, least: 0.005)
-        return MapArt(size: size, tracks: f.path(lines), ends: [f.at(a[0], a[1]), f.at(z[z.count - 2], z[z.count - 1])])
+        // Parçaların arası (uçuş, boşluk) noktalı çizilir.
+        var gaps = Path()
+        for (x, y) in zip(lines, lines.dropFirst()) where x.count >= 2 && y.count >= 2 {
+            gaps.move(to: f.at(x[x.count - 2], x[x.count - 1]))
+            gaps.addLine(to: f.at(y[0], y[1]))
+        }
+        return MapArt(size: size, tracks: f.path(lines), flights: gaps, ends: [f.at(a[0], a[1]), f.at(z[z.count - 2], z[z.count - 1])])
     }
 
     static let thumbSide = 44.0
@@ -187,7 +194,7 @@ struct MapArt: Sendable {
     /// Listedeki küçük resim; bir yere gidilmediyse nil.
     static func thumb(_ lines: [[Double]]) -> Path? {
         guard let b = box(lines, []), b.n - b.s > 0.002 || b.e - b.w > 0.002 else { return nil }
-        return Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: CGSize(width: thumbSide, height: thumbSide), pad: 9).path(lines, step: 1.5)
+        return Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: CGSize(width: thumbSide, height: thumbSide), pad: 9).path(lines, step: 1.5, join: true)
     }
 
     private static func box(_ lines: [[Double]], _ more: [(lat: Double, lon: Double)]) -> (s: Double, w: Double, n: Double, e: Double)? {
@@ -251,6 +258,7 @@ struct RouteDrawing: View {
     let art: MapArt
     var body: some View {
         Drawing(art: art) { c, a in
+            c.stroke(a.flights, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6]))
             c.stroke(a.tracks, with: .color(.white.opacity(0.25)), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
             c.stroke(a.tracks, with: .color(.white), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
             func dot(_ p: CGPoint, _ r: CGFloat, _ x: Color) { c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(x)) }

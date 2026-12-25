@@ -129,7 +129,7 @@ struct RootView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .foregroundStyle(t == nav.tab ? Color.blue : .primary)
-                    .background { if t == nav.tab { Capsule().fill(.primary.opacity(0.1)) } }
+                    .background { if t == nav.tab { Capsule().fill(.primary.opacity(0.16)) } }
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)

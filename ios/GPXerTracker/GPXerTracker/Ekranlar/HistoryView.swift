@@ -187,7 +187,7 @@ struct RecordRow: View {
 
     var body: some View {
         let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
-        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .gray, title: date ?? record.name,
+        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: date ?? record.name,
                 subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(record.total), thumb: thumb, slot: slot)
     }
 }
