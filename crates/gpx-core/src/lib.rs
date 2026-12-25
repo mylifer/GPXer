@@ -293,6 +293,7 @@ pub fn summarize_with(
         stops: analysis::detect_stops(segments.iter().copied()),
         removed_points: 0,
         collapsed_points: 0,
+        open: false,
     })
 }
 

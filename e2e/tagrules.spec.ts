@@ -1,4 +1,4 @@
-import { expect, ruleStore, test } from "./app";
+import { emit, expect, ruleStore, test } from "./app";
 
 test("etiket kuralı: uyan kayıtlar sayılır ve etiket eklenir", async ({ app, mock }) => {
   const added: { paths: string[]; tag: string }[] = [];
@@ -121,6 +121,34 @@ test("açılış: eski kayıtlara kural uygulanmaz, izlenen klasöre yeni düşe
   };
   await app.reload();
   await expect.poll(() => tagged).toEqual(["/kutuphane/yeni.gpx"]);
+});
+
+test("telefonun süren gününe kural gün bitince uygulanır", async ({ app, mock }) => {
+  ruleStore(mock, [RULE]);
+  const tagged: string[] = [];
+  mock.add_tag = (a) => (tagged.push(...(a.paths as string[])), {});
+  const library = mock.library_files({}) as string[];
+  const load = mock.load_files;
+  const [first] = (await load({ paths: library })) as { file: object }[];
+  const day = "/kutuphane/GPXer-2026-01-02.gpx";
+  let open = true;
+  // Açılışta kütüphanede yarım duran gün; sonra telefon yeniden yazar.
+  mock.library_files = () => [...library, day];
+  mock.load_files = async (a) => {
+    const paths = a.paths as string[];
+    const old = (await load({ paths: paths.filter((p) => !p.includes("GPXer-2026")) })) as unknown[];
+    const file = { ...first.file, path: day, fileName: "GPXer-2026-01-02.gpx", name: open ? "Yarım gün" : "Biten gün", startPlace: "Ankara", open };
+    return [...old, ...paths.filter((p) => p.includes("GPXer-2026")).map(() => ({ status: "ok", file }))];
+  };
+  await app.reload();
+  await expect(app.getByText("Yarım gün").first()).toBeVisible();
+  await emit(app, "watched-paths", ["/izlenen/GPXer-2026-01-02.gpx"]);
+  await app.waitForTimeout(500);
+  expect(tagged).toEqual([]);
+  open = false;
+  await emit(app, "watched-paths", ["/izlenen/GPXer-2026-01-02.gpx"]);
+  await expect.poll(() => tagged).toEqual([day]);
+  await expect(app.getByText("Biten gün").first()).toBeVisible();
 });
 
 test("kaydın yanıtı yazarken gelirse yazılan değer geri dönmez", async ({ app, mock }) => {

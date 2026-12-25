@@ -77,32 +77,35 @@ jobs:
           xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740
           xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR
           sleep 100
+          # simctl yanıtsız kalabiliyor: süre sınırı, sonra bir kez daha.
+          sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          sim() { sinirli 120 xcrun simctl "$@" || { echo "yanıtsız: $1" >&2; sleep 15; sinirli 180 xcrun simctl "$@"; }; }
           mkdir -p out
-          xcrun simctl io "$UDID" screenshot out/kayit.png
+          sim io "$UDID" screenshot out/kayit.png
           # Widget durumu paylaşılan kapta olmalı (konum içermez).
           G=$(xcrun simctl get_app_container "$UDID" $ID groups | awk '{print $2}')
           plutil -p "$G"/Library/Preferences/group.*.plist
           # Arka planda da sürmeli.
-          xcrun simctl launch "$UDID" com.apple.Preferences
+          sim launch "$UDID" com.apple.Preferences
           sleep 60
           # Uygulama arkadayken yolculuk Dynamic Island'da görünmeli.
-          xcrun simctl io "$UDID" screenshot out/ada.png
+          sim io "$UDID" screenshot out/ada.png
           cp -R "$DATA/Documents" out/belgeler
           tail -n 5 out/belgeler/ham/*.jsonl
           test "$(cat out/belgeler/ham/ham-"$(date -u +%F)".jsonl | grep -c '"k":"f"')" -gt 30
           # Öteki ekranlar uydurma günle açılır.
           ekran() {
             AD=$1; shift
-            xcrun simctl terminate "$UDID" $ID || true
-            PID=$(xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
+            sinirli 60 xcrun simctl terminate "$UDID" $ID || true
+            PID=$(sim launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
             sleep 20
-            xcrun simctl io "$UDID" screenshot "out/$AD.png"
+            sim io "$UDID" screenshot "out/$AD.png"
             # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
             if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
               ps -o pid,%cpu,time -p "$PID" || true
               perl -e 'alarm shift; exec @ARGV' 60 sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
               sleep 25
-              xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
+              sim io "$UDID" screenshot "out/$AD-2.png"
             fi
           }
           ekran bugun -sekme 0 -deneme YES -buyuk YES
@@ -120,7 +123,7 @@ jobs:
           ls "$D/yedek/GPXer-yedek"
           ! grep -rl 'Kahve' "$D/yedek"
           # Yeni telefon: günlükler ve notlar silinir, yedekten aynen döner.
-          xcrun simctl terminate "$UDID" $ID || true
+          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
           cp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
           # Yavaş makinede süre değişir: dönene dek beklenir, süresi yazılır.
           don() {
@@ -134,14 +137,14 @@ jobs:
             return 1
           }
           rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
-          xcrun simctl launch "$UDID" $ID -geriyukle YES
+          sim launch "$UDID" $ID -geriyukle YES
           don
           grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
           # Silinip kurulan uygulamada yedekleme geri yüklemeden açılırsa klasördeki
           # yedek ezilmez, önce telefona eklenir.
-          xcrun simctl terminate "$UDID" $ID || true
+          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
           rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
-          xcrun simctl launch "$UDID" $ID -deneme YES -yedekKasa baska
+          sim launch "$UDID" $ID -deneme YES -yedekKasa baska
           don
           grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
           python3 - "$DATA/Documents" "$GUN" <<'PY'
@@ -159,6 +162,16 @@ jobs:
           r = json.load(open(sys.argv[1]))["records"]
           assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
           PY
+          # Süren günü de alan masaüstü: bugün, bitmediği işaretlenerek yazılır.
+          python3 - "$D/GPXer-telefon" <<'PY'
+          import json, sys
+          json.dump({"version": 1, "places": {}, "notes": {}, "modes": {}, "replaces": True, "live": True}, open(sys.argv[1] + "/masaustu-canli.veri", "w"))
+          PY
+          ekran canli -sekme 0 -deneme YES
+          for i in $(seq 1 60); do [ -e "$D/GPXer-$(date +%F).gpx" ] && break; sleep 3; done
+          head -c 400 "$D/GPXer-$(date +%F).gpx" | grep -q 'gpxer:open="1"'
+          grep -c '<trkpt' "$D/GPXer-$(date +%F).gpx"
+          test "$(grep -c 'gpxer:open' "$D/GPXer-$GUN.gpx")" = 0
           ekran gezi -sekme 0 -ac gezi -pdf YES
           sleep 15
           sips -s format png "$D/gezi.pdf" --out out/gezi-pdf.png > /dev/null

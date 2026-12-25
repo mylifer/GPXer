@@ -27,8 +27,8 @@ struct SettingsView: View {
                     if let e = transfer.error { Text(e).font(.footnote).foregroundStyle(.orange) }
                 } header: { Text("GPXer Klasörü") } footer: {
                     Text(transfer.folderName == nil
-                        ? "iCloud Drive'da tek bir klasör seçin; bilgisayardaki GPXer'da da Ayarlar → GPXer klasörü'nde aynısını seçin. Biten her gün gece oraya yazılır; yerler, notlar ve ulaşım türleri iki yönlü eşitlenir."
-                        : "\(transfer.sent.count) gün aktarıldı. Süren gün, bitince yazılır. " + sync)
+                        ? "iCloud Drive'da tek bir klasör seçin; bilgisayardaki GPXer'da da Ayarlar → GPXer klasörü'nde aynısını seçin. Günleriniz oraya yazılır; yerler, notlar ve ulaşım türleri iki yönlü eşitlenir."
+                        : "\(transfer.sent.count) gün aktarıldı. \(today) " + sync)
                 }
                 Section {
                     if vault.isOn {
@@ -82,6 +82,11 @@ struct SettingsView: View {
             .sheet(item: $place) { PlaceSheet(place: $0) }
             .sheet(item: $backup) { BackupSheet(purpose: $0) }
         }
+    }
+
+    private var today: String {
+        if let d = transfer.todaySent { return "Bugünün son gönderimi: \(d.formatted(date: .omitted, time: .shortened))." }
+        return PhoneSync.shared.desktopLive ? "Süren gün yolda birkaç dakikada bir gönderilir." : "Süren günün de gitmesi için bilgisayardaki GPXer'ı güncelleyin."
     }
 
     private var sync: String {

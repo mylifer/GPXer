@@ -1134,7 +1134,7 @@ export const EN: Record<string, string> = {
   "Özet'in başında bu yılki ilerlemeniz görünür. 0: hedef yok.": "Your progress this year is shown at the top of the Summary. 0: no goal.",
   "iPhone'daki GPXer'da ve öbür bilgisayarlarınızda da aynı klasörü seçin.": "Choose the same folder in GPXer on your iPhone and on your other computers.",
   "iCloud Drive, Google Drive, Dropbox ya da OneDrive'da tek bir klasör yeter. Aynı kayıt birden çok yoldan gelse de kütüphaneye bir kez eklenir.": "A single folder in iCloud Drive, Google Drive, Dropbox or OneDrive is enough. A recording that arrives by more than one route is added to the library only once.",
-  "Telefonda biten günler gelir; yer adları, notlar ve ulaşım türleri iki yönlü eşitlenir.": "Days finished on the phone arrive; place names, notes and transport modes sync both ways.",
+  "Telefonun günleri gün sürerken de gelir; yer adları, notlar ve ulaşım türleri iki yönlü eşitlenir.": "The phone's days arrive, even while the day is under way; place names, notes and transport modes sync both ways.",
   "Bütün kütüphane bu klasöre kopyalanır; açılışta ve 15 dakikada bir eşitlenir.": "The whole library is copied to this folder and synced at startup and every 15 minutes.",
   "Kayıtlar, etiket ve notlar, adlandırılmış yerler, yer imleri ve etiket kuralları eşitlenir. Bir bilgisayarda silinen kayıt öbürlerinde çöp kutusuna taşınır; bu yüzden eşitleme yedek yerine geçmez.": "Recordings, tags and notes, named places, bookmarks and tag rules are synced. A recording deleted on one computer moves to the trash on the others, so sync is not a substitute for a backup.",
   "Son eşitleme": "Last sync",

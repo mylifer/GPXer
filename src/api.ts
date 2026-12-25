@@ -94,6 +94,8 @@ export interface FileSummary {
   removedPoints: number;
   /** Uzun duraklamalarda tek noktaya indirildiği için çıkarılan nokta sayısı. */
   collapsedPoints: number;
+  /** Telefonun daha bitmemiş günü: gün boyunca uzar. */
+  open?: boolean;
   /** Saatlik döküm: [saat başı (Unix ms, UTC), mesafe m, hareket ms]; yalnızca
    * verisi olan saatler, boşluklar hariç, sıralı. Eski önbellekte olmayabilir. */
   hours?: [number, number, number][];

@@ -16,6 +16,8 @@ final class PhoneSync {
     private(set) var error: String?
     /// Bu klasörü izleyen masaüstü eşitlemeyi biliyor.
     private(set) var desktopReplaces = UserDefaults.standard.bool(forKey: "masaustuEslesti")
+    /// Masaüstü süren günü de alıyor (0.9.54 ve sonrası).
+    private(set) var desktopLive = UserDefaults.standard.bool(forKey: "masaustuCanli")
     @ObservationIgnored private var store = JSONStore<SharedDoc>("esitleme")
     @ObservationIgnored private var doc = SharedDoc()
     /// Saklanan damgalar yok (yeni telefon, silinip kurulan uygulama).
@@ -160,6 +162,10 @@ final class PhoneSync {
         for a in data.notes.compactMap(\.audio) where !kept.contains(a) { try? FileManager.default.removeItem(at: AppData.audioFolder.appending(path: a)) }
         data.replace(places: newPlaces, notes: newNotes == data.notes.sorted { ($0.t, $0.id) < ($1.t, $1.id) } ? nil : newNotes, fixes: newFixes == current ? nil : newFixes)
 
+        if !desktopLive, others.contains(where: { $0.live == true }) {
+            desktopLive = true
+            UserDefaults.standard.set(true, forKey: "masaustuCanli")
+        }
         if !desktopReplaces, others.contains(where: { $0.replaces == true }) {
             // Notlar artık buradan gidiyor: dosyasında not olan günler notsuz yeniden yazılır.
             desktopReplaces = true

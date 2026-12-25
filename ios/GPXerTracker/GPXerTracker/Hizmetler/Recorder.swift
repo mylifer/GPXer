@@ -121,6 +121,7 @@ final class Recorder: NSObject {
             AppData.shared.reload()
             AppData.shared.retrySeed()
             housekeeping(force: true)
+            sendToday()
             Archive.shared.refreshIfOld(after: 900)
             if recording { live(start: true) }
         } else {
@@ -162,6 +163,7 @@ final class Recorder: NSObject {
         LiveTrip.end()
         refresh(force: true)
         publish(force: true)
+        sendToday()
     }
 
     /// Kaydı (yeniden) kurar: motorun durumu ham günlükten geri gelir.
@@ -261,6 +263,7 @@ final class Recorder: NSObject {
         } else {
             apply()
         }
+        sendToday()
         guideTick()
         refresh()
     }
@@ -476,6 +479,16 @@ extension Recorder {
         PhoneSync.shared.run()
         History.shared.refresh()
         Backup.shared.auto()
+    }
+
+    /// Süren günü bilgisayara: yolda 5 dakikada bir (şarjdayken 2, düşük güçte
+    /// 30), varınca hemen. Dururken iz değişmediği için yazılmaz.
+    private func sendToday() {
+        let state = UIDevice.current.batteryState, charging = state == .charging || state == .full
+        let every: Double = resting || !recording ? 60 : ProcessInfo.processInfo.isLowPowerModeEnabled ? 1800 : charging ? 120 : 300
+        Transfer.shared.sendToday(moving: recording && !resting, every: every) { from, to in
+            GPX.clip(AppData.shared.edits(from: from, to: to).apply(engine.snapshot()), from: from, to: to)
+        }
     }
 
     /// Bekleyen olayları diske yazar.

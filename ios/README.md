@@ -6,7 +6,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Özellik | Nasıl |
 | --- | --- |
 | GPXer klasörü | iCloud Drive'da tek bir klasör seçilir; bilgisayarda da (Ayarlar → GPXer klasörü) aynısı. Aktarma, iki yönlü eşitleme ve arşiv bunu kullanır; şifreli yedek ayrıdır. |
-| Masaüstüne aktarma | Biten günün GPX'i gece yarısından sonra GPXer klasörüne yazılır. Süren gün yazılmaz, çünkü masaüstü büyüyen dosyayı yeni kayıt sayar. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
+| Masaüstüne aktarma | Günün GPX'i GPXer klasörüne yazılır. Süren gün yolda 5 dakikada bir (şarjdayken 2, düşük güçte 30) ve bir yere varınca yeniden yazılır; dosyadaki `gpxer:open` işareti gün bitince kalkar. Süren günü yalnızca 0.9.54 ve sonrası masaüstü alır (`live`), eskisine biten günler gider. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
 | İki yönlü eşitleme | Yer adları, notlar ve ulaşım türleri aynı klasördeki `GPXer-telefon/` üzerinden masaüstüyle (0.9.48 ve sonrası) eşitlenir. Her cihaz yalnızca kendi dosyasını yazar; her öğede en son değişiklik geçerlidir. |
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |

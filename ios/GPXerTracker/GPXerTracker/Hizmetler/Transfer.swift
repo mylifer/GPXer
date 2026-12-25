@@ -2,9 +2,10 @@ import Foundation
 import Observation
 import TrackerCore
 
-/// GPXer klasörü: bilgisayarda da seçilen tek ortak klasör. Biten günler buraya
+/// GPXer klasörü: bilgisayarda da seçilen tek ortak klasör. Günler buraya
 /// yazılır; eşitleme (`PhoneSync`) ve arşiv (`Archive`) de bunu kullanır.
-/// Süren gün yazılmaz: masaüstü büyüyen dosyayı her seferinde yeni kayıt sayar.
+/// Süren gün hareket ettikçe birkaç dakikada bir, bitmediği işaretlenerek
+/// yazılır; bunu bilmeyen eski masaüstüne yalnızca biten günler gider.
 @MainActor @Observable
 final class Transfer {
     static let shared = Transfer()
@@ -21,6 +22,10 @@ final class Transfer {
     /// Gönderim sürerken değişen aralıklar.
     @ObservationIgnored private var dirty: [(from: Double, to: Double)] = []
     @ObservationIgnored private var store = JSONStore<SentDays>("aktarilan")
+    /// Süren gün son yazılıştan beri değişti.
+    @ObservationIgnored private var todayChanged = true
+    @ObservationIgnored private var lastToday = 0.0
+    private(set) var todaySent: Date?
 
     private init() { load() }
 
@@ -82,6 +87,7 @@ final class Transfer {
     /// Aktarılmış bir günün izi değişti. Masaüstü değişen günü eskisinin yerine
     /// koyabiliyorsa kendiliğinden yeniden yazılır; yoksa ikinci kopya olurdu.
     func changed(from: Double, to: Double) {
+        if to >= Calendar.current.startOfDay(for: .now).timeIntervalSince1970 { todayChanged = true }
         guard PhoneSync.shared.desktopReplaces else { return }
         if busy { dirty.append((from, to)) }
         guard log.touch(from: from, to: to) else { return }
@@ -90,6 +96,41 @@ final class Transfer {
             try? await Task.sleep(for: .seconds(3))
             sendFinishedDays()
         }
+    }
+
+    /// Süren günü yazar. `every`: iki yazış arasında en az geçecek süre (sn).
+    /// `track` yalnızca yazılacaksa istenir; günlük yeniden okunmaz.
+    func sendToday(moving: Bool, every: Double, track: (Double, Double) -> [Segment]) {
+        if moving { todayChanged = true }
+        let now = Date().timeIntervalSince1970
+        guard todayChanged, now - lastToday >= every, PhoneSync.shared.desktopLive, Self.folder.isSet, !busy, !hold else { return }
+        load()
+        let name = LogStore.dayName(.now), r = LogStore.dayRange(.now)
+        // Saat dilimi değişince bugünün adı daha önce bitmiş olabilir.
+        guard store.loaded, log.days[name] == nil else { return }
+        let s = log.span(name, from: r.from, to: r.to), day = track(s.from, s.to)
+        lastToday = now
+        todayChanged = moving
+        guard !day.isEmpty else { return }
+        busy = true
+        dirty = []
+        let started = generation, fixes = AppData.shared.fixes, airports = AppData.shared.airports
+        Task {
+            let ok = await Task.detached(priority: .utility) { () -> Bool in
+                let xml = GPX.write(day, name: "GPXer \(name)", desc: Self.flights(day, fixes, airports), open: true)
+                return (try? Self.folder.use { try Coordinated.write(Data(xml.utf8), to: $0.appending(path: "GPXer-\(name).gpx")) }) != nil
+            }.value
+            busy = false
+            // Yazılamadıysa bir sonraki sırada yeniden denenir; bildirim biten günlerin işidir.
+            if ok { todaySent = .now } else { todayChanged = true }
+            if started != generation || !dirty.isEmpty { sendFinishedDays() }
+        }
+    }
+
+    private nonisolated static func flights(_ track: [Segment], _ fixes: [ModeFix], _ airports: Airports?) -> String? {
+        let l = DayFlow.items(track, fixes: fixes, airports: airports).filter { !$0.airports.isEmpty }
+            .map { "✈ " + $0.airports.map { "\($0.city) (\($0.iata))" }.joined(separator: " → ") }
+        return l.isEmpty ? nil : l.joined(separator: ", ")
     }
 
     /// `t` anının masaüstünde bulunduğu günün adı.
@@ -116,9 +157,7 @@ final class Transfer {
                             let track = LogStore.track(day: name, from: from, to: to, edits: edits)
                             let mine = notes.filter { $0.t >= from && $0.t < to }
                             if !track.isEmpty || !mine.isEmpty {
-                                let flights = DayFlow.items(track, fixes: fixes, airports: airports).filter { !$0.airports.isEmpty }
-                                    .map { "✈ " + $0.airports.map { "\($0.city) (\($0.iata))" }.joined(separator: " → ") }
-                                let xml = GPX.write(track, name: "GPXer \(name)", notes: withNotes ? mine : [], desc: flights.isEmpty ? nil : flights.joined(separator: ", "))
+                                let xml = GPX.write(track, name: "GPXer \(name)", notes: withNotes ? mine : [], desc: Self.flights(track, fixes, airports))
                                 try Coordinated.write(Data(xml.utf8), to: folder.appending(path: "GPXer-\(name).gpx"))
                                 for a in mine.compactMap(\.audio) {
                                     guard let sound = try? Data(contentsOf: AppData.audioFolder.appending(path: a)) else { continue }

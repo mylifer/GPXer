@@ -5,14 +5,14 @@ import Foundation
 public enum GPX {
     static let namespace = "https://github.com/mylifer/GPXer/tracker/1"
 
-    public static func write(_ segments: [Segment], name: String, notes: [UserNote] = [], desc: String? = nil) -> String {
+    public static func write(_ segments: [Segment], name: String, notes: [UserNote] = [], desc: String? = nil, open: Bool = false) -> String {
         let time = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         func num(_ v: Double, _ digits: Int) -> String {
             String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), v)
         }
         var o = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="GPXer Tracker" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxer="\(namespace)" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+        <gpx version="1.1" creator="GPXer Tracker"\(open ? " gpxer:open=\"1\"" : "") xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxer="\(namespace)" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
 
         """
         for n in notes {

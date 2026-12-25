@@ -220,7 +220,8 @@ ile yazılmıştır.
   panelindeki *Tanılama* her kaynağın ne döndürdüğünü gösterir.
 - Tek *GPXer klasörü* (Ayarlar → Eşitleme → GPXer klasörü): Drive, iCloud, Dropbox ya da
   OneDrive'daki bir klasör hem iPhone hem diğer bilgisayarlar için kullanılır.
-  *iPhone ile eşitle* telefonda biten günleri getirir; *İzlerimi telefonda ve
+  *iPhone ile eşitle* telefonun günlerini getirir (süren gün de yolda birkaç
+  dakikada bir güncellenir); *İzlerimi telefonda ve
   diğer bilgisayarlarda göster* bu bilgisayardaki izleri klasöre kopyalar. Bilgisayarların kendi alanı
   (`GPXer-esitleme/`) taranmaz, aynı kayıt iki kez alınmaz. Yedek ayrıdır
   (Ayarlar → Yedek): silme eşitlenir, yedekten dönülür.

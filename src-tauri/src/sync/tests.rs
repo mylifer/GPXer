@@ -93,6 +93,33 @@ fn place(id: &str, name: &str) -> NamedPlace {
     }
 }
 
+/// Telefonun süren günü gönderilmez; iki bilgisayarda farklı uzunlukta olması
+/// çakışma sayılmaz. Bitince bir kez gönderilir.
+#[test]
+fn open_phone_day_waits_until_finished() {
+    let (root, cloud, mut a, mut b) = setup("suren");
+    let name = "GPXer-2026-01-02.gpx";
+    let open = |n: &str| format!("<gpx creator=\"GPXer Tracker\" gpxer:open=\"1\">{n}</gpx>");
+    a.write(name, &open("uzun"));
+    b.write(name, &open("kısa"));
+    for now in 1..4 {
+        assert_eq!(a.sync(&cloud, now), SyncCounts::default());
+        assert_eq!(b.sync(&cloud, now), SyncCounts::default());
+    }
+    // A'ya biten gün geldi, B daha eski halde: B'ninki silinmez, ezilmez.
+    let done = "<gpx creator=\"GPXer Tracker\">son</gpx>";
+    a.write(name, done);
+    assert_eq!(a.sync(&cloud, 5).pushed, 1);
+    b.sync(&cloud, 6);
+    b.write(name, done);
+    let c = b.sync(&cloud, 7);
+    assert!(c.conflicts.is_empty() && c.pushed == 0, "{c:?}");
+    assert_eq!(a.sync(&cloud, 8), SyncCounts::default());
+    assert_eq!(b.names(), vec![name]);
+    assert_eq!(b.read(name).as_deref(), Some(done));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn records_and_data_flow_between_devices() {
     let (root, cloud, mut a, mut b) = setup("flow");

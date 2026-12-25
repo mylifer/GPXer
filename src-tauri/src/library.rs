@@ -722,6 +722,7 @@ impl Library {
         let mut summary = gpx_core::summarize_with(&prepared.gpx, path, size, cfg, chosen)?;
         summary.removed_points = prepared.removed;
         summary.collapsed_points = prepared.collapsed;
+        summary.open = crate::phone::is_open(Path::new(path));
         summary.time_zone = summary.start.and_then(|[lon, lat]| time_zone_at(lon, lat));
         summary.start_place = summary.start.and_then(|[lon, lat]| place_at(lon, lat));
         summary.end_place = summary.end.and_then(|[lon, lat]| place_at(lon, lat));
@@ -1095,7 +1096,10 @@ impl Library {
         let src = src.to_str().filter(|s| is_phone_file(s))?;
         let target = self.phone_target(src)?;
         let bytes = std::fs::read(src).ok()?;
-        self.keep_previous(&target).ok()?;
+        // Süren günün eski hali yenisinin başıdır: çöpte biriktirilmez.
+        if !crate::phone::is_open(Path::new(&target)) {
+            self.keep_previous(&target).ok()?;
+        }
         crate::store::write_atomic(Path::new(&target), &bytes).ok()?;
         Some(PathBuf::from(target))
     }

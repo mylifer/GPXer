@@ -742,6 +742,49 @@ fn phone_day_is_replaced_not_duplicated() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Telefonun süren günü gün boyunca uzar: tek kayıt kalır, ara halleri çöpte
+/// birikmez; bitince işareti kalkar.
+#[test]
+fn open_phone_day_grows_in_place() {
+    let root = temp_root("suren-gun");
+    let src = root.join("src").join("GPXer-2026-01-02.gpx");
+    std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+    let write = |lat: &str, open: bool| {
+        let head = if open {
+            "<gpx version=\"1.1\" creator=\"GPXer Tracker\" gpxer:open=\"1\" xmlns:gpxer=\"https://example.org/g\">"
+        } else {
+            "<gpx creator=\"GPXer Tracker\">"
+        };
+        std::fs::write(&src, track(lat).replace("<gpx>", head)).unwrap();
+    };
+    let lib = Library::open(&root).unwrap();
+    let load = |lib: &Library| match lib.load(
+        src.to_string_lossy().into_owned(),
+        &StatsConfig::default(),
+        None,
+    ) {
+        LoadResult::Ok { file } => (file.path.clone(), file.open),
+        _ => panic!(),
+    };
+    write("41.0", true);
+    let (first, open) = load(&lib);
+    assert!(open && crate::phone::is_open(Path::new(&first)));
+    for lat in ["41.001", "41.002", "41.003"] {
+        write(lat, true);
+        assert_eq!(load(&lib), (first.clone(), true));
+    }
+    assert!(lib.trash_list().is_empty());
+    write("41.004", false);
+    assert_eq!(load(&lib), (first.clone(), false));
+    assert!(lib.trash_list().is_empty());
+    assert_eq!(lib.files().len(), 1);
+    // Biten günün sonraki düzeltmesinde önceki hali yine saklanır.
+    write("41.005", false);
+    assert_eq!(load(&lib), (first, false));
+    assert_eq!(lib.trash_list().len(), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Telefon ve öbür bilgisayarlar aynı GPXer klasörünü kullanırken: eşitleme
 /// alanındaki kopya taranmaz, telefonun düzelttiği gün tek kayıt kalır.
 #[test]

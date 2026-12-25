@@ -472,7 +472,12 @@ fn sync_core(
     let mut c = SyncCounts::default();
 
     // ---------- Kayıtlar ----------
-    let files = local.list();
+    let mut files = local.list();
+    // Telefonun süren günü bitene dek gönderilmez: öbür bilgisayar onu telefondan
+    // başka bir uzunlukta almış olabilir, iki hali çakışırdı.
+    files.retain(|n, (p, ..)| {
+        base.records.get(n).is_some_and(|b| b.present) || !crate::phone::is_open(p)
+    });
     // Kütüphane klasörü uygulama dışında boşaltılmış ya da taşınmış olabilir.
     let expected = base.records.values().filter(|b| b.present).count();
     let lost = base

@@ -1,7 +1,8 @@
 //! Telefondaki GPXer ile ortak bilgiler: yer adları, harita notları ve ulaşım
 //! türü düzeltmeleri iki yönlü eşitlenir.
 //!
-//! Telefon biten günleri izlenen klasöre yazar; aynı klasördeki
+//! Telefon günleri izlenen klasöre yazar; süren gün büyüdükçe yeniden yazılır
+//! ve bitene dek işaretlidir ([`is_open`]). Aynı klasördeki
 //! `GPXer-telefon/` içinde her cihazın kendi dosyası durur (`telefon.veri`,
 //! `masaustu-<kimlik>.veri`). Herkes yalnızca kendi dosyasını yazar ve
 //! ötekilerinkini okur: bulut klasöründe iki cihaz aynı dosyada çakışmaz. Her
@@ -80,6 +81,8 @@ pub struct Doc {
     modes: Section<SharedMode>,
     /// Bu masaüstü, telefonun yeniden yazdığı günü eskisinin yerine koyar.
     replaces: Option<bool>,
+    /// Süren günün büyüyen dosyasını da alır.
+    live: Option<bool>,
 }
 
 /// Yereldeki değişiklikleri damgalar.
@@ -223,13 +226,26 @@ pub fn day_of(path: &Path) -> Option<&str> {
     ok.then_some(day)
 }
 
-/// Dosyayı telefondaki GPXer mi yazdı.
-pub fn by_phone(path: &Path) -> bool {
+fn head_has(path: &Path, text: &str) -> bool {
     let mut head = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| f.take(400).read_to_end(&mut head))
         .is_ok()
-        && String::from_utf8_lossy(&head).contains("creator=\"GPXer Tracker\"")
+        && String::from_utf8_lossy(&head).contains(text)
+}
+
+/// Dosyayı telefondaki GPXer mi yazdı.
+pub fn by_phone(path: &Path) -> bool {
+    head_has(path, "creator=\"GPXer Tracker\"")
+}
+
+/// Telefonun daha bitmemiş günü (ya da kütüphanedeki kopyası): birkaç
+/// dakikada bir uzayan haliyle yeniden gelir.
+pub fn is_open(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("GPXer-"))
+        && head_has(path, "gpxer:open=\"1\"")
 }
 
 /// Telefonun dosyasının durduğu klasörler: izlenen klasörde ya da onun bir
@@ -278,6 +294,7 @@ fn exchange(dir: &Path, device: &str, doc: &mut Doc) -> Result<(), String> {
     }
     doc.version = VERSION;
     doc.replaces = Some(true);
+    doc.live = Some(true);
     let current = std::fs::read(&own)
         .ok()
         .and_then(|b| serde_json::from_slice::<Doc>(&b).ok());

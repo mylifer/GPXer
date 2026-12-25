@@ -55,6 +55,8 @@ public struct SharedDoc: Codable, Equatable, Sendable {
     public var modes: [String: Stamped<SharedMode>] = [:]
     /// Yazan masaüstü, değişen gün dosyasını eskisinin yerine koyabiliyor.
     public var replaces: Bool?
+    /// Yazan masaüstü, süren günün büyüyen dosyasını da alıyor.
+    public var live: Bool?
 
     public init() {}
 

@@ -263,7 +263,7 @@ export function SettingsDialog({
               </button>
             )}
           </Row>
-          <Row title="iPhone ile eşitle" help="Telefonda biten günler gelir; yer adları, notlar ve ulaşım türleri iki yönlü eşitlenir.">
+          <Row title="iPhone ile eşitle" help="Telefonun günleri gün sürerken de gelir; yer adları, notlar ve ulaşım türleri iki yönlü eşitlenir.">
             <Switch label="iPhone ile eşitle" checked={plan.phone} disabled={!plan.main} onChange={(phone) => setPlan({ ...plan, phone })} />
           </Row>
           <Row

@@ -70,8 +70,11 @@ export function useTagRules({
   }, [rules, files, apply]);
 
   useEffect(() => {
-    if (!seen.current || loading) return;
-    const fresh = files.filter((f) => !seen.current!.has(f.summary.path));
+    if (!seen.current) return;
+    // Telefonun süren günü yarımdır: kurallar gün bitince, bütününe uygulanır.
+    for (const f of files) if (f.summary.open) seen.current.delete(f.summary.path);
+    if (loading) return;
+    const fresh = files.filter((f) => !f.summary.open && !seen.current!.has(f.summary.path));
     if (fresh.length === 0) return;
     for (const f of fresh) {
       seen.current.add(f.summary.path);

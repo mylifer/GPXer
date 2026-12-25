@@ -131,6 +131,11 @@ final class DayTests: XCTestCase {
         s.motion(.stationary); s.go(1200); s.motion(.automotive); s.go(600, vx: 10); s.motion(.stationary); s.go(1200)
         let note = UserNote(t: s.t, lat: 41, lon: 29, text: "\"Güzel\" <yer> & mola", audio: "a.m4a")
         let xml = GPX.write(s.track, name: "Gün & gece", notes: [note], desc: "SAW → ADB")
+        // Süren gün işaretlidir (masaüstü ilk 400 baytta arar) ve yine okunur.
+        XCTAssertFalse(xml.contains("gpxer:open"))
+        let half = GPX.write(s.track, name: "x", open: true)
+        XCTAssertTrue(String(decoding: half.utf8.prefix(400), as: UTF8.self).contains(#"creator="GPXer Tracker" gpxer:open="1""#))
+        XCTAssertEqual(GPXReader(data: Data(half.utf8))?.segments, GPXReader(data: Data(xml.utf8))?.segments)
         if let out = ProcessInfo.processInfo.environment["GPX_OUT2"] { try xml.write(toFile: out, atomically: true, encoding: .utf8) }
         let r = try XCTUnwrap(GPXReader(data: Data(xml.utf8)))
         XCTAssertEqual(r.name, "Gün & gece")

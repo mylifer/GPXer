@@ -80,6 +80,9 @@ pub struct FileSummary {
     /// Uzun duraklamalar tek noktaya indirilirken atılan nokta sayısı.
     #[serde(default)]
     pub collapsed_points: usize,
+    /// Telefonun daha bitmemiş günü. Uygulama katmanı doldurur.
+    #[serde(default)]
+    pub open: bool,
 }
 
 /// Seçili dosyanın grafik verisi, sütun sütun (uPlot formatına uygun).

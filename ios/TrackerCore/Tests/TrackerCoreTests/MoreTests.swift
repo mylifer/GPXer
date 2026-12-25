@@ -164,9 +164,10 @@ final class MoreTests: XCTestCase {
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(#""v":null"#))
         XCTAssertEqual(try JSONDecoder().decode(SharedDoc.self, from: data), doc)
         // Masaüstünün yazdığı biçim (aynı metin Rust testinde de okunur).
-        let desk2 = #"{"version":1,"places":{"ev":{"v":{"id":"ev","name":"Ev","lat":41,"lon":29,"radiusM":150,"private":true},"t":100},"eski":{"v":null,"t":90}},"notes":{"5000-4100000-2900000":{"v":{"day":"2026-01-02","time":5000,"lat":41,"lon":29,"text":"","audio":"a.m4a"},"t":100}},"modes":{"1000-2000":{"v":{"from":1000,"to":2000,"mode":"train"},"t":100}},"replaces":true}"#
+        let desk2 = #"{"version":1,"places":{"ev":{"v":{"id":"ev","name":"Ev","lat":41,"lon":29,"radiusM":150,"private":true},"t":100},"eski":{"v":null,"t":90}},"notes":{"5000-4100000-2900000":{"v":{"day":"2026-01-02","time":5000,"lat":41,"lon":29,"text":"","audio":"a.m4a"},"t":100}},"modes":{"1000-2000":{"v":{"from":1000,"to":2000,"mode":"train"},"t":100}},"replaces":true,"live":true}"#
         let read = try JSONDecoder().decode(SharedDoc.self, from: Data(desk2.utf8))
         XCTAssertEqual(read.replaces, true)
+        XCTAssertEqual(read.live, true)
         XCTAssertEqual(SharedDoc.live(read.places)["ev"]!.radiusM, 150)
         XCTAssertEqual(SharedDoc.live(read.modes)["1000-2000"], SharedMode(from: 1000, to: 2000, mode: .train))
         XCTAssertEqual(SharedDoc.live(read.notes).first!.value.key, SharedDoc.live(read.notes).first!.key)
