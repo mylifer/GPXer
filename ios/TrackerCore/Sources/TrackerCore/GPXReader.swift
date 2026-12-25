@@ -160,6 +160,25 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         return t
     }
 
+    /// Çok günlük dosyanın tek günü. Temizlik bütün ize bakar: önce o yapılır,
+    /// gün sonra ayrılır. O günden nokta yoksa nil.
+    public func day(_ name: String, timeZone: TimeZone = .current) -> DayPart? {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let n = name.split(separator: "-").compactMap { Int($0) }
+        guard n.count == 3, let date = cal.date(from: DateComponents(year: n[0], month: n[1], day: n[2])), let i = cal.dateInterval(of: .day, for: date) else { return nil }
+        let a = i.start.timeIntervalSince1970, b = i.end.timeIntervalSince1970
+        let pieces = Clean.pieces(segments).flatMap { piece in
+            piece.points.split { p in p.t.map { $0 < a || $0 >= b } ?? true }.map { Clean.Piece(points: Array($0), air: piece.air) }
+        }
+        return pieces.isEmpty ? nil : DayPart(detail: TrackDetail(pieces: pieces, timeZone: timeZone), lines: pieces.map { Self.outline($0.points) })
+    }
+
+    /// Haritada çizilecek sade çizgi: [enlem, boylam, enlem, boylam…].
+    private static func outline(_ s: [Point]) -> [Double] {
+        Simplify.line(s.map { ($0.lat, $0.lon) }, tolerance: 12).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] }
+    }
+
     /// `id`: arşiv klasöründeki göreli yol.
     public func record(id: String, districts: Districts?, timeZone: TimeZone = .current) -> ArchiveRecord {
         var dist = 0.0, air = 0.0, lines: [[Double]] = [], found = Set<String>(), days: [String: Double] = [:]
@@ -192,7 +211,7 @@ public final class GPXReader: NSObject, XMLParserDelegate {
                     if let n = districts.name(lat: p.lat, lon: p.lon) { found.insert(n) }
                 }
             }
-            lines.append(Simplify.line(s.map { ($0.lat, $0.lon) }, tolerance: 12).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] })
+            lines.append(Self.outline(s))
         }
         // Hiç yol gidilmediyse de kayıt o günündür.
         if let t = times?.0 { count(0, t) }
@@ -200,6 +219,12 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         return ArchiveRecord(id: id, name: name.flatMap { $0.isEmpty ? nil : $0 } ?? (file as NSString).deletingPathExtension,
                              start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted(), days: days, air: air > 0 ? air : nil, rule: ArchiveRecord.rule)
     }
+}
+
+/// Çok günlük bir kaydın tek günü: ölçüleri ve haritadaki çizgisi.
+public struct DayPart: Codable, Equatable, Sendable {
+    public var detail: TrackDetail
+    public var lines: [[Double]]
 }
 
 public enum Simplify {

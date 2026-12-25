@@ -285,8 +285,7 @@ struct PassportView: View {
     private static func flag(_ code: String) -> String { String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(127_397 + $0.value) })) }
 
     @ViewBuilder private func best(_ b: Passport.Best, _ art: MapArt?) -> some View {
-        let mine = history.days.contains { $0.day == b.day }, r = archive.byDay[b.day]?.max { $0.distance < $1.distance }
-        let route = mine ? Route.day(b.day) : r.map { Route.record($0.id) }
+        let route = Route.opening(b.day)
         let card = ArtCard(color: .sunset, title: "En Uzun Gün", subtitle: LogStore.date(b.day)?.formatted(.dateTime.day().month(.wide).year()) ?? b.day, trailing: { if route != nil { CardArrow() } }) {
             VStack(alignment: .leading, spacing: 0) {
                 if let art { Drawn { RouteDrawing(art: art, progress: $0) } }

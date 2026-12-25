@@ -162,10 +162,15 @@ jobs:
           PY
           # Dosyadan okunan ayrıntılar: hız, rakım, nabız; kaydın ve ayının ekranı.
           ekran kayit-detay -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -deneme YES -buyuk YES
+          ekran kayit-gun -sekme 1 -ac kayit-gun -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -kayitGun 2020-05-01 -deneme YES -buyuk YES
           ekran ay-dosya -sekme 1 -ac ay -ay 2020-05 -deneme YES -buyuk YES
           python3 - "$DATA/Library/Caches/ayrinti" <<'PY'
           import glob, json, sys
-          d = json.load(open(glob.glob(sys.argv[1] + "/*.json")[0]))["detail"]
+          all = [json.load(open(f))["detail"] for f in glob.glob(sys.argv[1] + "/*.json")]
+          d = next(x for x in all if "days" in x)
+          # Günün ekranı da okudu: ölçüleri kaydınkiyle aynı (kayıt tek günlük).
+          part = next(x for x in all if "lines" in x)
+          assert part["detail"]["days"] == d["days"] and part["lines"], part
           m = list(d["days"].values())[0]
           assert 2.5 < m["meters"] / m["moving"] < 4.5 and m["gain"] > 100 and m["hrCount"] == 300, m
           PY

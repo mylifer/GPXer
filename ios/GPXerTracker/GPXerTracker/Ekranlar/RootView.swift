@@ -27,6 +27,8 @@ enum AppTab: Int, CaseIterable {
 /// Uygulamanın her yerinden geçilen ekranlar.
 enum Route: Hashable {
     case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), month(String)
+    /// Bilgisayar kayıtlarının tek günü: çok günlük dosyanın tamamı açılmaz.
+    case part([String], String)
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -38,9 +40,26 @@ enum Route: Hashable {
         case .calendar: CalendarView()
         case .regions: RegionsView()
         case .record(let id): RecordView(id: id)
+        case .part(let ids, let day): RecordDayView(ids: ids, day: day)
         case .month(let m): MonthView(month: m)
         }
     }
+
+    /// Bir günün açılacağı ekran. Toplamlardaki kaynağın aynısı: kartta hangi
+    /// yol yazıyorsa dokununca o açılır.
+    @MainActor static func opening(_ day: String) -> Route? {
+        // Tek günün sorgusu: "2019-08-11" dahil, ondan hemen sonraki ad hariç.
+        let one = Passport.sources(days: History.shared.days.filter { $0.day == day }, records: Archive.shared.byDay[day] ?? [], from: day, to: day + "0")
+        switch one[day] {
+        case .phone: return .day(day)
+        case .records(let ids):
+            if ids.count == 1, let r = Archive.shared.byDay[day]?.first(where: { $0.id == ids[0] }) { return piece(r, on: day) }
+            return .part(ids, day)
+        case nil: return nil
+        }
+    }
+
+    static func piece(_ r: ArchiveRecord, on day: String) -> Route { (r.days?.count ?? 1) > 1 ? .part([r.id], day) : .record(r.id) }
 
     /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` açılan sekmede doğrudan açar.
     static func launch(_ tab: AppTab) -> [Route] {
@@ -54,6 +73,7 @@ enum Route: Hashable {
         case "bolge": return [.regions]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
+        case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]
         default: return []
         }
     }

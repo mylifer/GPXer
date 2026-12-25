@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.4
+- En Uzun Gün kartı, o gün çok günlük bir dosyanın içindeyse dosyanın tamamını
+  değil yalnızca o günü açar: yol, hız, rakım ve haritadaki iz o günündür.
+  Takvim, ay ekranı ve "Geçen Yıllarda Bugün" de öyle. Çok günlük kaydın
+  Gün Gün listesindeki her gün dokununca açılır.
+
 0.10.3
 - Dynamic Island açıkken kenardaki yazılar yuvarlak köşede kesilmez.
 

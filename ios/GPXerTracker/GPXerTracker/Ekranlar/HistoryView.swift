@@ -225,14 +225,16 @@ private struct HistoryRow: View {
 
 struct RecordRow: View {
     let record: ArchiveRecord
+    /// Çok günlük kaydın yalnızca bu günü.
+    var day: String?
     var thumb: Path?
     var slot = false
 
     var body: some View {
         let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
-        let phone = ArchiveRecord.phoneDay(record.id) != nil
-        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: phone ? .blue : .indigo, title: date ?? record.name,
-                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
+        let phone = ArchiveRecord.phoneDay(record.id) != nil, one = n > 1 ? day.flatMap { record.days?[$0] } : nil
+        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: phone ? .blue : .indigo, title: one != nil ? day.flatMap(LogStore.date).map(Fmt.day) ?? record.name : date ?? record.name,
+                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(one ?? record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
     }
 }
 
@@ -288,7 +290,7 @@ struct RecordView: View {
                 Section("Gün Gün") {
                     ForEach(d.days.keys.sorted().filter { !$0.isEmpty }, id: \.self) { k in
                         let m = d.days[k]!
-                        ItemRow(icon: "calendar", color: .indigo, title: LogStore.date(k).map(Fmt.day) ?? k, subtitle: m.averageSpeed.map { "Ort. \(Fmt.speedNumber($0)), en çok \(Fmt.speed(m.maxSpeed ?? $0))" }, value: Fmt.distance(r.days?[k] ?? m.meters))
+                        NavigationLink(value: Route.part([r.id], k)) { ItemRow(icon: "calendar", color: .indigo, title: LogStore.date(k).map(Fmt.day) ?? k, subtitle: m.averageSpeed.map { "Ort. \(Fmt.speedNumber($0)), en çok \(Fmt.speed(m.maxSpeed ?? $0))" }, value: Fmt.distance(r.days?[k] ?? m.meters)) }
                     }
                 }
             }
@@ -321,6 +323,55 @@ struct RecordView: View {
     private func ends(_ r: ArchiveRecord) -> [MapScene.Pin] {
         guard let a = r.lines.first, let b = r.lines.last, a.count >= 2, b.count >= 2 else { return [] }
         return [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])]
+    }
+}
+
+/// Bilgisayar kayıtlarının tek günü. Çoğu zaman bir kayıttır; sabahı ve akşamı
+/// ayrı dosyalarda olan günde birkaç.
+struct RecordDayView: View {
+    let ids: [String]
+    let day: String
+    @State private var parts: [DayPart] = []
+    @State private var loaded = false
+
+    private var records: [ArchiveRecord] { (Archive.shared.byDay[day] ?? []).filter { ids.contains($0.id) } }
+
+    var body: some View {
+        let records = records, key = "kayit-gun-" + day + "-" + ids.joined(separator: "|"), lines = parts.flatMap(\.lines)
+        List {
+            Section {
+                DayCard(title: LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day, distance: Fmt.distance(records.reduce(0) { $0 + ($1.daily(day)[day] ?? 0) }), facts: []).bareRow()
+            }
+            if !parts.isEmpty {
+                Section("Ayrıntılar") { FactGrid(facts: parts.reduce(into: TrackMetrics()) { $0 += $1.detail.total }.facts(Fmt.clock)) }
+                ForEach(parts.indices, id: \.self) { ProfileSections(profile: parts[$0].detail.profile) }
+            } else {
+                Section("Ayrıntılar") {
+                    if loaded { Text("Bu günün izi için kaydın dosyası gerekir; GPXer klasörüne şu an ulaşılamıyor.").font(.subheadline).foregroundStyle(.secondary) } else { ProgressView().frame(maxWidth: .infinity) }
+                }
+            }
+            Section("Kaydın Tamamı") { ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } } }
+        }
+        .screenList()
+        .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: key) {
+            var out: [DayPart] = []
+            for id in ids { if let p = await Archive.shared.part(id, day: day) { out.append(p) } }
+            guard !Task.isCancelled else { return }
+            parts = out
+            loaded = true
+        }
+        .stage(scene(key, lines))
+    }
+
+    private func scene(_ key: String, _ lines: [[Double]]) -> MapScene {
+        guard let a = lines.first, let b = lines.last, a.count >= 2, b.count >= 2 else {
+            var s = MapScene(key: key + "-bos", fitKey: key + "-bos")
+            s.fit = .none
+            return s
+        }
+        return MapScene(key: key, lines: [.init(id: key, parts: lines, color: .systemBlue)], pins: [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])], fitKey: key)
     }
 }
 

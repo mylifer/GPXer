@@ -4,7 +4,7 @@ import TrackerCore
 /// Bilgisayardan gelen kaydın ayrıntıları (hız, rakım, nabız). Yalnızca ekranı
 /// açılan kayıt okunur; sonuç saklanır, dosya değişmedikçe yeniden okunmaz.
 enum DetailCache {
-    private struct Saved: Codable { var key: String; var detail: TrackDetail }
+    private struct Saved<T: Codable>: Codable { var key: String; var detail: T }
     private static let folder = URL.cachesDirectory.appending(path: "ayrinti", directoryHint: .isDirectory)
 
     /// Göreli yolun kısa ve her açılışta aynı kalan adı (FNV-1a).
@@ -15,11 +15,19 @@ enum DetailCache {
 
     /// Ana iş parçacığında çağrılmamalı.
     static func load(_ id: String, stamp: String, from source: PickedFolder?) -> TrackDetail? {
-        let key = "\(TrackDetail.rule)|\(TimeZone.current.identifier)|\(id)|\(stamp)", at = file(id)
-        if let d = try? Data(contentsOf: at), let s = try? JSONDecoder().decode(Saved.self, from: d), s.key == key { return s.detail }
+        read(id, name: id, stamp: stamp, from: source) { $0.detail() }
+    }
+
+    /// Çok günlük kaydın tek günü.
+    static func load(_ id: String, day: String, stamp: String, from source: PickedFolder?) -> DayPart? {
+        read(id, name: id + "#" + day, stamp: stamp, from: source) { $0.day(day) }
+    }
+
+    private static func read<T: Codable>(_ id: String, name: String, stamp: String, from source: PickedFolder?, _ make: (GPXReader) -> T?) -> T? {
+        let key = "\(TrackDetail.rule)|\(TimeZone.current.identifier)|\(name)|\(stamp)", at = file(name)
+        if let d = try? Data(contentsOf: at), let s = try? JSONDecoder().decode(Saved<T>.self, from: d), s.key == key { return s.detail }
         return autoreleasepool {
-            guard let data = try? source?.use({ try Coordinated.read($0.appending(path: id)) }), let g = GPXReader(data: data) else { return nil }
-            let out = g.detail()
+            guard let data = try? source?.use({ try Coordinated.read($0.appending(path: id)) }), let g = GPXReader(data: data), let out = make(g) else { return nil }
             if let d = try? JSONEncoder().encode(Saved(key: key, detail: out)) {
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try? d.write(to: at, options: .atomic)

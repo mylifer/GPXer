@@ -18,7 +18,7 @@ struct CalendarView: View {
             Section { DayCalendar(marked: own.union(byDay.keys), day: $nav.calendarDay).frame(height: 400) }
             Section(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day) {
                 if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) } }
-                ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
+                ForEach(records) { r in NavigationLink(value: Route.piece(r, on: day)) { RecordRow(record: r, day: day) } }
                 if !mine, records.isEmpty {
                     Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary)
                     let all = own.union(byDay.keys)
