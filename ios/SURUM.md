@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.9.0
+- Kart aşağı çekilince gezinme çubuğuna dek küçülür; çubuk hiç kaybolmaz.
+- Gün, kayıt ve ay ekranlarında ayrıntılar: ortalama ve en yüksek hız, hareket
+  süresi, tempo, tırmanış, iniş, en yüksek ve en alçak rakım, nabız; yol boyunca
+  rakım ve hız grafiği. Ay ekranı Geçmiş'te ay adının yanındaki Ayrıntılar'dan açılır.
+- Haritanın sol üstünde Ayarlar: kayıt, tema, harita, bildirimler, veriler.
+
 0.8.1
 - Pasaport'un dünya haritasındaki yatay çizgiler gitti. Telefonun kısa süre
   okyanusta ya da başka ülkede göründüğü hatalı noktalar da ayıklanır.
