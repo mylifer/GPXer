@@ -73,7 +73,7 @@ struct PassportView: View {
         }
     }
 
-    private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.edition)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
+    private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.edition)|\(archive.inPassport)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
 
     private var scene: MapScene {
         var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-" + fitted, satellite: true)
@@ -117,7 +117,7 @@ struct PassportView: View {
 
     private func load() async {
         let p = period(offset), old = previous, unit = unit, key = key, place = "\(unit.rawValue)-\(offset)"
-        let days = history.days, records = archive.records, lines = history.lines, named = AppData.shared.places
+        let days = history.days, all = archive.records, computer = archive.inPassport, lines = history.lines, named = AppData.shared.places
         let countries = Regions.shared.countries, provinces = Regions.shared.provinces, districts = AppData.shared.districts
         let wide = Self.wide, short = Self.short, turkey = Self.turkey
         func name(_ d: Date?) -> String? { d.map(LogStore.dayName) }
@@ -126,6 +126,8 @@ struct PassportView: View {
             func inside(_ d: String) -> Bool { (a.map { d >= $0 } ?? true) && (b.map { d < $0 } ?? true) }
             func day(_ r: ArchiveRecord) -> String? { r.start.map { LogStore.dayName(Date(timeIntervalSince1970: $0)) } }
             var s = Sums()
+            // Eski telefonun günleri de telefonundur, hep sayılır.
+            let records = computer ? all : all.filter { ArchiveRecord.phoneDay($0.id) != nil }
             s.now = Passport(days: days, records: records, from: a, to: b)
             s.old = oldRange.map { Passport(days: days, records: records, from: $0.0, to: $0.1) }
             let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map { r.daily($0).keys.contains(where: inside) } ?? (a == nil) }
@@ -203,7 +205,7 @@ struct PassportView: View {
     private var empty: some View {
         VStack(spacing: 16) {
             if unit != .all { HStack { Text(title).font(.headline); Spacer(); steps.tint(.primary) } }
-            ContentUnavailableView(history.loading || archive.progress != nil ? "Okunuyor…" : "Bu dönemde kayıt yok", systemImage: "globe.europe.africa")
+            ContentUnavailableView(history.loading || archive.progress != nil ? "Okunuyor…" : "Bu dönemde kayıt yok", systemImage: "globe.europe.africa", description: archive.inPassport || archive.hidden || archive.folderName == nil ? nil : Text("Bilgisayardaki kayıtlar Ayarlar'da Pasaport'tan çıkarılmış."))
         }
         .padding(.top, 8)
     }
@@ -285,7 +287,7 @@ struct PassportView: View {
     private static func flag(_ code: String) -> String { String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(127_397 + $0.value) })) }
 
     @ViewBuilder private func best(_ b: Passport.Best, _ art: MapArt?) -> some View {
-        let route = Route.opening(b.day)
+        let route = Route.opening(b.day, computer: archive.inPassport)
         let card = ArtCard(color: .sunset, title: "En Uzun Gün", subtitle: LogStore.date(b.day)?.formatted(.dateTime.day().month(.wide).year()) ?? b.day, trailing: { if route != nil { CardArrow() } }) {
             VStack(alignment: .leading, spacing: 0) {
                 if let art { Drawn { RouteDrawing(art: art, progress: $0) } }

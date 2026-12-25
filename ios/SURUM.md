@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.9
+- Ayarlar > Pasaport: "Bilgisayardaki Kayıtlar" kapatılınca Pasaport yalnızca
+  iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.
+
 0.10.8
 - Pasaport'ta günün yolu, bilgisayardaki dosyalar okundukça azalmaz. Aynı günü
   anlatan birkaç kayıt varsa birlikte sayılabilenlerin en uzun toplamı alınır;

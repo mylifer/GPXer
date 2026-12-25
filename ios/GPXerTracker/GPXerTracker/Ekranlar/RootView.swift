@@ -47,13 +47,15 @@ enum Route: Hashable {
 
     /// Bir günün açılacağı ekran. Toplamlardaki kaynağın aynısı: kartta hangi
     /// yol yazıyorsa dokununca o açılır.
-    @MainActor static func opening(_ day: String) -> Route? {
+    /// `computer`: bilgisayardan gelen kayıtlar da sayılıyor mu (Pasaport ayarı).
+    @MainActor static func opening(_ day: String, computer: Bool = true) -> Route? {
+        let records = (Archive.shared.byDay[day] ?? []).filter { computer || ArchiveRecord.phoneDay($0.id) != nil }
         // Tek günün sorgusu: "2019-08-11" dahil, ondan hemen sonraki ad hariç.
-        let one = Passport.sources(days: History.shared.days.filter { $0.day == day }, records: Archive.shared.byDay[day] ?? [], from: day, to: day + "0")
+        let one = Passport.sources(days: History.shared.days.filter { $0.day == day }, records: records, from: day, to: day + "0")
         switch one[day] {
         case .phone: return .day(day)
         case .records(let ids):
-            if ids.count == 1, let r = Archive.shared.byDay[day]?.first(where: { $0.id == ids[0] }) { return piece(r, on: day) }
+            if ids.count == 1, let r = records.first(where: { $0.id == ids[0] }) { return piece(r, on: day) }
             return .part(ids, day)
         case nil: return nil
         }

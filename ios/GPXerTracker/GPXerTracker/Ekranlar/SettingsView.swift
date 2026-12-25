@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var confirmStop = false
     @Bindable private var stage = MapStage.shared
     @Bindable private var recorder = Recorder.shared
+    @Bindable private var archive = Archive.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -30,6 +31,14 @@ struct SettingsView: View {
                     Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }
                     Picker(selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Harita", "map.fill", .teal) }
                     Toggle(isOn: $recorder.showsRaw) { SettingLabel("Ham GPS Ölçümleri", "circle.dotted", .red) }
+                }
+                Section {
+                    Toggle(isOn: $archive.inPassport) { SettingLabel("Bilgisayardaki Kayıtlar", "desktopcomputer", .indigo) }
+                        .disabled(archive.hidden || archive.folderName == nil)
+                } header: { Text("Pasaport") } footer: {
+                    Text(archive.hidden || archive.folderName == nil
+                        ? "Bilgisayardaki kayıtlar şu an hiç gösterilmiyor; önce aşağıda, GPXer Klasörü'nden açın."
+                        : "Kapalıyken Pasaport yalnızca iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.")
                 }
                 Section {
                     Toggle(isOn: $alerts) { SettingLabel("Kayıt Durursa Uyar", "exclamationmark.triangle.fill", .orange) }

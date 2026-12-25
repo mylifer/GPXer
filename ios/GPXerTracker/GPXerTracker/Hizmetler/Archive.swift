@@ -41,6 +41,11 @@ final class Archive {
             Task { await publish(); if !hidden { refreshIfOld() } }
         }
     }
+    /// Bilgisayardan gelen kayıtlar Pasaport'a katılsın mı; harita ve Geçmiş'i
+    /// etkilemez.
+    var inPassport = UserDefaults.standard.object(forKey: "pasaportBilgisayar") == nil || UserDefaults.standard.bool(forKey: "pasaportBilgisayar") {
+        didSet { UserDefaults.standard.set(inPassport, forKey: "pasaportBilgisayar") }
+    }
     /// Görünen kayıtların ilçeleri.
     private(set) var districts: Set<String> = []
     /// Yerel gün → o gün süren kayıtlar.

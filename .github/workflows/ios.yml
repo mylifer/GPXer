@@ -163,6 +163,8 @@ jobs:
           # Dosyadan okunan ayrıntılar: hız, rakım, nabız; kaydın ve ayının ekranı.
           ekran kayit-detay -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -deneme YES -buyuk YES
           ekran kayit-gun -sekme 1 -ac kayit-gun -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -kayitGun 2020-05-01 -deneme YES -buyuk YES
+          ekran pasaport-hepsi -sekme 3 -deneme YES
+          ekran pasaport-telefon -sekme 3 -pasaportBilgisayar NO -deneme YES
           ekran ay-dosya -sekme 1 -ac ay -ay 2020-05 -deneme YES -buyuk YES
           python3 - "$DATA/Library/Caches/ayrinti" <<'PY'
           import glob, json, sys
