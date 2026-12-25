@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.6
+- iPhone'un mavi konum işareti Dynamic Island'ın ortasını kaplamaz; ortada bugünün
+  kilometresi durur, basılı tutunca iki grafik açılır. Konum izni "Her Zaman"
+  olmalı. Ayarlar'daki "Konum İşaretini Gizle" kapatılırsa eski yönteme dönülür.
+
 0.10.5
 - Dynamic Island'daki kart uygulama açılır açılmaz başlar; hemen çıkınca da gelir.
 - Bir saat durunca artık kalkmaz, gün boyu bugünün kilometresini gösterir (iOS

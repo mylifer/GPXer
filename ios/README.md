@@ -49,8 +49,11 @@ gerçekten *ilerlenince* biter: uzağa sıçrayan ölçüm yetmez, ölçümlerin
 yöne, makul hızla ve sıçramadan gitmesi gerekir. Durmadan hemen önceki
 90 saniye bekletilir; o arada başlayan titreme geriye dönük silinir.
 
-**GPS yalnızca gerekince çalışır.** Dururken doğruluk 3 km'ye indirilir (konum
-servisi kapanmaz, uygulama uyutulmaz). Yürüyüş/araç bildirimi, 100 m'lik
+**GPS yalnızca gerekince çalışır.** Dururken doğruluk 100 m'ye indirilir ve
+yirmi saniyede bir ölçüm alınır (konum servisi kapanmaz, uygulama uyutulmaz).
+Bu, "Her Zaman" izninde iOS'un konum işareti olmadan çalışmanın şartıdır; işaret
+Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
+İşaretini Gizle" kapatılırsa `CLBackgroundActivitySession` ve 3 km kullanılır. Yürüyüş/araç bildirimi, 100 m'lik
 çitten çıkış ya da sistemin kaba konumu GPS'i uyandırır.
 
 **Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden

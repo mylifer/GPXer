@@ -93,12 +93,14 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
-- iPhone **0.10.5** (derleme 19): gerçek telefonda Island basılı tutunca büyümedi;
-  0.10.3 benzeticide büyüyor. Tahmin: kart çalışmıyordu (bir saat durunca
-  kalkıyordu, hemen çıkınca başlayamıyordu) ve görünen, `CLBackgroundActivitySession`
-  için iOS'un çıkardığı konum işaretiydi. O oturum kaldırılmadı: kayıt kesilebilir
-  (uykudaki `distanceFilter`/3 km ayarı iOS 16.4+'ta uygulamayı uyutabilir).
-  Durum Ayarlar'da yazar (`LiveTrip.status`).
+- iPhone **0.10.6** (derleme 20): 0.10.5'te Ayarlar "Çalışıyor" dedi ama Island
+  gerçek telefonda yine büyümedi. Neden (başka geliştiricilerin aynı sorunu, bizde
+  doğrulanmadı): `CLBackgroundActivitySession`'ın konum işareti Island'ın ortasını
+  kaplıyor. "Her Zaman" izninde oturum kaldırıldı (`Recorder.hidesMark`), uykuda
+  100 m ve süzgeçsiz çalışır. **İzlenecek:** arka planda kayıt kesiliyor mu, pil?
+  Kesilirse Ayarlar'da "Konum İşaretini Gizle" kapatılır.
+- iPhone **0.10.5** (derleme 19): kart uygulama açılır açılmaz başlar, bir saat
+  durunca kalkmaz; durumu Ayarlar'da yazar (`LiveTrip.status`).
 - iPhone **0.10.4** (derleme 18): Pasaport'ta En Uzun Gün, çok günlük dosyanın
   tamamını açıyordu. Artık `Route.opening(gün)` toplamların kaynağını
   (`Passport.sources`) kullanır, çok günlük kayıtta tek gün `RecordDayView` ile açılır.
@@ -135,6 +137,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Island'ın ortasında kilometre var mı, basılı tutunca büyüyor mu; kayıt arka
+  planda kesintisiz mi?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
 - Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, basılı tutunca büyüyor mu, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,

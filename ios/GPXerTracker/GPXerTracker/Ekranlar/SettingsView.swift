@@ -5,6 +5,7 @@ import TrackerCore
 struct SettingsView: View {
     @AppStorage(Lock.key) private var lock = false
     @AppStorage(Theme.key) private var theme = Theme.system
+    @AppStorage(Recorder.markKey) private var hidesMark = true
     @State private var alerts = Alerts.enabled
     @State private var districts = Alerts.districtsEnabled
     @State private var live = LiveTrip.enabled
@@ -22,6 +23,9 @@ struct SettingsView: View {
                 } header: { Text("Kayıt") } footer: {
                     Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür; Island'ı büyütmek için basılı tutun. iOS bunu yalnızca uygulama açıkken başlatır, sekiz saat sonra kaldırır.\(live && recorder.recording ? "\n\nŞu an: \(LiveTrip.status)" : "")")
                 }
+                Section {
+                    Toggle(isOn: $hidesMark) { SettingLabel("Konum İşaretini Gizle", "location.slash.fill", .blue) }
+                } footer: { Text("iPhone'un konum işareti Island'ın ortasını kaplar ve kartın büyümesini engeller. Arka planda kayıt kesilirse bunu kapatın.") }
                 Section("Görünüm") {
                     Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }
                     Picker(selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Harita", "map.fill", .teal) }
@@ -50,6 +54,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            .onChange(of: hidesMark) { recorder.markChanged() }
             .onChange(of: theme) { _, t in t.apply() }
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }

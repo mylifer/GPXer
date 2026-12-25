@@ -49,6 +49,8 @@ final class Recorder: NSObject {
     @ObservationIgnored private var lastLive = 0.0
     @ObservationIgnored private var liveStatus: String?
     @ObservationIgnored private var liveTurn = 0
+    /// Uykuda alınan son konumun anı.
+    @ObservationIgnored private var lastAsleep = 0.0
     @ObservationIgnored private var lastHousekeeping = 0.0
     @ObservationIgnored private var watch = WatchLink()
     @ObservationIgnored private var openedLocked = false
@@ -194,7 +196,26 @@ final class Recorder: NSObject {
     /// Apple: oturumlar önplanda açılır; süreç yeniden başlarsa hemen yenilenir.
     private func openSessions() {
         if service == nil { service = CLServiceSession(authorization: .always, fullAccuracyPurposeKey: "Track") }
-        if background == nil { background = CLBackgroundActivitySession() }
+        if hidesMark { background?.invalidate(); background = nil } else if background == nil { background = CLBackgroundActivitySession() }
+    }
+
+    static let markKey = "konumIsaretiGizli"
+
+    /// `CLBackgroundActivitySession` Island'ın ortasına iOS'un konum işaretini
+    /// koyar; Canlı Etkinlik kenara düşer ve basılı tutunca büyümez. İzin "Her
+    /// Zaman" ise oturum gerekmez, ama iOS 16.4'ten beri önemli yer değişikliği
+    /// de izleyen uygulama, 1 km'den kaba doğrulukta ya da mesafe süzgeciyle
+    /// uyutulabilir: bu durumda uykuda da ikisi kullanılmaz (bkz. `apply`).
+    private var hidesMark: Bool {
+        (UserDefaults.standard.object(forKey: Self.markKey) == nil || UserDefaults.standard.bool(forKey: Self.markKey)) && manager.authorizationStatus == .authorizedAlways
+    }
+
+    /// Ayar ya da izin değişti.
+    func markChanged() {
+        guard recording else { return }
+        openSessions()
+        appliedMode = nil
+        apply()
     }
 
     private func startMotion() {
@@ -282,8 +303,9 @@ final class Recorder: NSObject {
             case .sleep:
                 // Tamamen durdurulmaz: durdurulan konum arka planda yeniden
                 // başlatılamayabilir ve uygulama uyutulur.
-                manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
-                manager.distanceFilter = 200
+                let hidden = hidesMark
+                manager.desiredAccuracy = hidden ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyThreeKilometers
+                manager.distanceFilter = hidden ? kCLDistanceFilterNone : 200
                 store.flush()
             case .flight:
                 manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
@@ -534,6 +556,12 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard recording else { return }
         for l in locations {
+            // Süzgeçsiz uykuda sık gelebilir: yirmi saniyede biri yeter, telefon yorulmasın.
+            // Kuşku doğunca motor zaten uyanır ve hepsi alınır.
+            if appliedMode == .sleep {
+                guard abs(l.timestamp.timeIntervalSince1970 - lastAsleep) >= 20 else { continue }
+                lastAsleep = l.timestamp.timeIntervalSince1970
+            }
             let f = Fix(
                 t: l.timestamp.timeIntervalSince1970, lat: l.coordinate.latitude, lon: l.coordinate.longitude, acc: l.horizontalAccuracy,
                 alt: l.verticalAccuracy > 0 ? l.altitude : nil, altAcc: l.verticalAccuracy > 0 ? l.verticalAccuracy : nil,
@@ -562,6 +590,7 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
         guard recording else { return }
         send(.note(t: now, text: "izin: \(manager.authorizationStatus.rawValue)", launch: false))
         if manager.authorizationStatus == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+        markChanged()
         if manager.authorizationStatus != .authorizedAlways, manager.authorizationStatus != .notDetermined, !sceneActive { Alerts.permission() }
         manager.startUpdatingLocation()
     }
