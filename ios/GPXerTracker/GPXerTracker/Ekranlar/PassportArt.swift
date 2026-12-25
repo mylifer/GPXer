@@ -276,8 +276,10 @@ struct PassportCard<Trailing: View>: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
                 // Pasaportların makinece okunan satırı.
-                Text(code + String(repeating: "<", count: 60)).font(.caption.monospaced()).opacity(0.55).lineLimit(1).fixedSize()
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
+                // Taşan yazı kartı genişletmesin diye boş satırın üstüne çizilir.
+                Text(" ").font(.caption.monospaced()).frame(maxWidth: .infinity)
+                    .overlay(alignment: .leading) { Text(code + String(repeating: "<", count: 60)).font(.caption.monospaced()).opacity(0.55).lineLimit(1).fixedSize() }
+                    .padding(.horizontal, 20).padding(.vertical, 12)
                     .background(.black.opacity(0.22)).clipped()
                     .accessibilityHidden(true)
             }
