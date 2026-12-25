@@ -1,5 +1,15 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.8.1
+- Pasaport'un dünya haritasındaki yatay çizgiler gitti. Telefonun kısa süre
+  okyanusta ya da başka ülkede göründüğü hatalı noktalar da ayıklanır.
+- Kart kısa bir çekişle kapanır.
+- Geçmiş'te üstte Tümü, iPhone, Bilgisayar seçimi. Bilgisayardan gelen kayıtlar
+  listede ve haritada mor, yanında bilgisayar simgesiyle.
+- Bilgisayardaki kayıtlar istenirse bütün ekranlardan gizlenir (Ayarlar ya da
+  Geçmiş'in süzgeci). Silinmez, açınca geri gelir.
+- Sayılar, yollar ve kartlar açılırken canlanır; sonra durur.
+
 0.8.0
 - 33.000 km'lik gün düzeldi: bilgisayardan gelen dosyalardaki GPS sıçramaları
   yola sayılmaz, uçuş ayrı tutulur, günler süren dosyanın yolu günlerine

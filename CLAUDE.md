@@ -86,11 +86,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
 - iPhone **0.8.0** TestFlight'ta: olanaksız günlerin ayıklanması, kapalı kartta
   gezinme çubuğu, günün kartı, Geçmiş'te iz resimleri, yılın günleri.
-- iPhone **0.8.1** kodu bu dalda. Dünya haritasındaki yatay çizgiler, okyanusta
-  görünen hatalı noktalar, kısa çekişle kapanan kart, iPhone/Bilgisayar ayrımı
-  ve bilgisayar kayıtlarını gizleme, canlanan sayılar. `ios/SURUM.md`'nin en
-  üstünde 0.8.1 varsa TestFlight'a da gönderilmiştir; yoksa derlemeye ve
-  ekranlara bakıp notu ekle ve gönder.
+- iPhone **0.8.1** (derleme 12) TestFlight'a gönderildi; `TestFlight` işinin
+  başarılı bittiğine bak. Dünya haritasındaki yatay çizgiler, okyanusta görünen
+  hatalı noktalar, kısa çekişle kapanan kart, iPhone/Bilgisayar ayrımı ve
+  bilgisayar kayıtlarını gizleme, canlanan sayılar.
+- 0.8.1'in açık tema ekranlarından `light-cekilen` (kart kendiliğinden kapanmış
+  olmalı) ve `light-gizli` (yalnızca telefonun günleri) ilk denemede benzetici
+  takıldığı için görülmedi; son `iPhone` işinden bakılmalı.
 
 ### Kullanıcıdan beklenen
 
