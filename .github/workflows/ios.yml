@@ -244,7 +244,9 @@ jobs:
           ekran $T-gun -sekme 0 -gun "$GUN"
           ekran $T-bugun -sekme 0
           ekran $T-gecmis -sekme 1
-          ekran $T-ozet -sekme 3
+          ekran $T-pasaport -sekme 3
+          ekran $T-kapali -sekme 1 -kapali YES
+          ekran $T-pasaport-orta -sekme 3 -buyuk YES -kaydir 0.45
           if [ $T = light ]; then
             ekran $T-ayarlar -sekme 0 -ac ayarlar
             ekran $T-yerler -sekme 2 -buyuk YES
@@ -255,10 +257,11 @@ jobs:
             ekran $T-bugun-buyuk -sekme 0 -buyuk YES
             ekran $T-gecmis-buyuk -sekme 1 -buyuk YES
             ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
-            ekran $T-ozet-buyuk -sekme 3 -buyuk YES
-            ekran $T-ozet-yil -sekme 3 -donem Yıl -buyuk YES
+            ekran $T-pasaport-buyuk -sekme 3 -buyuk YES -resim YES
+            ekran $T-pasaport-son -sekme 3 -buyuk YES -kaydir 1
+            ekran $T-pasaport-ay -sekme 3 -donem Ay -buyuk YES
+            ekran $T-pasaport-ay-son -sekme 3 -donem Ay -buyuk YES -kaydir 1
             ekran $T-ara -sekme 1 -buyuk YES -ara Taksim
-            ekran $T-ozet-tum -sekme 3 -donem Tümü -resim YES
             sips -Z 1100 -s format jpeg -s formatOptions 60 "$DATA/Documents/ozet.png" --out k.jpg > /dev/null
             echo "EKRAN ozet-resim $(base64 -i k.jpg | tr -d '\n')"
           fi

@@ -4,8 +4,6 @@ import TrackerCore
 /// Telefonun günleri ve bilgisayardan gelen kayıtlar: hepsi tek haritada ve
 /// aylara göre listede. Arama da burada.
 struct HistoryView: View {
-    private enum Source: String, CaseIterable { case all = "Tümü", phone = "iPhone", desktop = "Bilgisayar" }
-
     /// Haritadaki bir gün ya da kayıt.
     private struct Item: Identifiable {
         let id: String
@@ -20,11 +18,10 @@ struct HistoryView: View {
         let record: ArchiveRecord?
     }
 
-    @State private var path = Route.launch(.history)
-    @State private var query = UserDefaults.standard.string(forKey: "ara") ?? ""
-    @State private var source = Source.all
-    /// 0: bütün yıllar.
-    @State private var year = 0
+    @Bindable private var nav = Nav.shared
+    private var query: String { nav.query }
+    private var source: Nav.Source { nav.source }
+    private var year: Int { nav.year }
     @State private var items: [Item] = []
     @State private var picking = false
     @State private var pickingMain = false
@@ -71,7 +68,7 @@ struct HistoryView: View {
 
     var body: some View {
         let shown = items.filter { (year == 0 || $0.year == year) && (source == .all || $0.phone == (source == .phone)) }
-        NavigationStack(path: $path) {
+        NavigationStack(path: $nav.history) {
             List {
                 if searching { SearchResults(query: query) } else {
                     Section { NavigationLink(value: Route.journeys) { ItemRow(icon: "suitcase.fill", color: .orange, title: "Geziler", value: AppData.shared.journeys.isEmpty ? nil : "\(AppData.shared.journeys.count)") } } footer: { status }
@@ -94,12 +91,12 @@ struct HistoryView: View {
             .screenList()
             .navigationTitle("Geçmiş")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .searchable(text: $query, prompt: "Yer, ilçe ya da not")
+            .searchable(text: $nav.query, prompt: "Yer, ilçe ya da not")
             .navigationDestination(for: Route.self) { $0.screen }
             .stage(scene(shown))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Takvim", systemImage: "calendar") { path.append(.calendar) }
+                    Button("Takvim", systemImage: "calendar") { nav.calendarDay = LogStore.dayName(Date()); nav.history.append(.calendar) }
                     filter
                 }
             }
@@ -115,8 +112,8 @@ struct HistoryView: View {
 
     private var filter: some View {
         Menu("Süz", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
-            Picker("Kaynak", selection: $source) { ForEach(Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            Picker("Yıl", selection: $year) {
+            Picker("Kaynak", selection: $nav.source) { ForEach(Nav.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("Yıl", selection: $nav.year) {
                 Text("Bütün Yıllar").tag(0)
                 ForEach(Set(items.compactMap(\.year)).sorted(by: >), id: \.self) { Text(String($0)).tag($0) }
             }

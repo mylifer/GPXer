@@ -4,7 +4,7 @@ import TrackerCore
 /// İlk sekme: şu anki durum, bugünün yolu ve akışı; haritada bugünün izi.
 struct TodayView: View {
     @Environment(Recorder.self) private var recorder
-    @State private var path = Route.launch(.today)
+    @Bindable private var nav = Nav.shared
     @State private var settings = UserDefaults.standard.string(forKey: "ac") == "ayarlar"
     @State private var note: UserNote?
     @State private var confirmStop = false
@@ -14,7 +14,7 @@ struct TodayView: View {
     var body: some View {
         // Bugünün akışı ekrandaki izden: `History` yarım saatte bir yenilenir.
         let items = recorder.drawn > 0 ? DayFlow.items(recorder.today, fixes: data.fixes, learned: data.learned, airports: data.airports) : []
-        NavigationStack(path: $path) {
+        NavigationStack(path: $nav.today) {
             List {
                 if !recorder.warnings.isEmpty {
                     Section {
@@ -35,7 +35,7 @@ struct TodayView: View {
                     if DayTotals(items).seconds > 0 { Section { MetricRow(metrics(items)) } }
                     Section {
                         ForEach(items.suffix(4)) { i in
-                            Button { path.append(.day(name)) } label: { FlowRow(item: i, day: name, last: i.id == items.last?.id) }.buttonStyle(.plain)
+                            Button { nav.today.append(.day(name)) } label: { FlowRow(item: i, day: name, last: i.id == items.last?.id) }.buttonStyle(.plain)
                         }
                     } header: { SectionHead(title: "Günün Akışı", all: .day(name)) }
                 }
@@ -54,7 +54,7 @@ struct TodayView: View {
                     Button("Ayarlar", systemImage: "gearshape") { settings = true }
                 }
             }
-            .stage(scene)
+            .stage(Self.scene(recorder))
             .navigationDestination(for: Route.self) { $0.screen }
             .sheet(isPresented: $settings) { SettingsView() }
             .sheet(item: $note) { NoteSheet(note: $0) }
@@ -105,7 +105,7 @@ struct TodayView: View {
     }
 
     /// Bugün: canlı iz ve bulunulan yer.
-    private var scene: MapScene {
+    static func scene(_ recorder: Recorder) -> MapScene {
         var s = MapScene(key: "canli-\(recorder.drawn)-\(recorder.showsRaw)-\(recorder.guide?.id.uuidString ?? "")", user: true, fit: .user, fitKey: "canli")
         if let g = recorder.guide {
             s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], color: .systemOrange, width: 9, alpha: 0.75))

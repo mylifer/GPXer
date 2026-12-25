@@ -20,8 +20,8 @@ struct MapScene {
         var edge = true
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
-        static func tracks(_ id: String, _ parts: [[Double]]) -> Line {
-            parts.count > 60 ? Line(id: id, parts: parts, color: .systemBlue, width: 2.5, alpha: 0.6, edge: false) : Line(id: id, parts: parts, color: .systemBlue)
+        static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue) -> Line {
+            parts.count > 60 ? Line(id: id, parts: parts, color: color, width: 2.5, alpha: 0.7, edge: false) : Line(id: id, parts: parts, color: color)
         }
     }
 
@@ -63,6 +63,8 @@ struct MapScene {
     var fit = Fit.content
     /// Değişince görünüm yeniden ortalanır; aynı kalırsa kullanıcının bıraktığı yerde durur.
     var fitKey = ""
+    /// Seçimden bağımsız uydu görüntüsü (Pasaport).
+    var satellite = false
     var onTap: ((String) -> Void)?
 }
 
@@ -182,6 +184,8 @@ struct StageMap: UIViewRepresentable {
         private var bottom: CGFloat = 0
         private var locate = 0
         private var follow = false
+        /// Kullanıcı haritayı eliyle taşıdı: kart boy değiştirince yeniden ortalanmaz.
+        private var moved = false
         private var drawn: [String: [MKOverlay]] = [:]
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
@@ -204,7 +208,8 @@ struct StageMap: UIViewRepresentable {
             }
             let s = v.scene
             tap = s.onTap
-            if bottom != v.bottom {
+            let resized = bottom != v.bottom
+            if resized {
                 bottom = v.bottom
                 m.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: v.bottom, right: 0)
             }
@@ -217,9 +222,9 @@ struct StageMap: UIViewRepresentable {
                 let first = fitKey == nil
                 fitKey = s.fitKey
                 // Arkadan dönüşte kullanıcının bıraktığı yer korunur.
-                if first, restored { follow = false } else { fit(s, on: m, animated: !first) }
-            }
-            if locate != v.locate { locate = v.locate; follow = true; center(m, animated: true) }
+                if first, restored { follow = false; moved = true } else { fit(s, on: m, animated: !first) }
+            } else if resized, !moved { fit(s, on: m, animated: true) }
+            if locate != v.locate { locate = v.locate; follow = true; moved = true; center(m, animated: true) }
         }
 
         private func draw(_ s: MapScene, on m: MKMapView) {
@@ -287,6 +292,7 @@ struct StageMap: UIViewRepresentable {
 
         private func fit(_ s: MapScene, on m: MKMapView, animated: Bool) {
             follow = false
+            moved = false
             switch s.fit {
             case .none: return
             case .user:
@@ -330,7 +336,7 @@ struct StageMap: UIViewRepresentable {
         func mapView(_ m: MKMapView, regionWillChangeAnimated animated: Bool) {
             // Parmakla kaydırınca izleme bırakılır.
             let hand = m.subviews.first?.gestureRecognizers?.contains { $0.state == .began || $0.state == .changed } ?? false
-            if hand { follow = false }
+            if hand { follow = false; moved = true }
         }
 
         // MARK: Çizim

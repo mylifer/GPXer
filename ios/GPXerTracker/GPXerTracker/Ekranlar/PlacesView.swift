@@ -22,10 +22,10 @@ struct PlaceRow: View {
 
 /// Yerler sekmesi.
 struct PlacesTab: View {
-    @State private var path = Route.launch(.places)
+    @Bindable private var nav = Nav.shared
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $nav.places) {
             PlacesView().toolbarTitleDisplayMode(.inlineLarge).navigationDestination(for: Route.self) { $0.screen }
         }
     }
@@ -33,14 +33,15 @@ struct PlacesTab: View {
 
 /// Gidilen bütün yerler: ne kadar kalındı, en son ne zaman gidildi.
 struct PlacesView: View {
-    @State private var month = true
+    @Bindable private var nav = Nav.shared
+    private var month: Bool { nav.placesThisMonth }
 
     var body: some View {
         let from = month ? monthStart() : nil
         let all = History.shared.places.filter { $0.seconds(from: from ?? -.infinity) > 0 }
         let list = Array(all.sorted { $0.seconds(from: from ?? -.infinity) > $1.seconds(from: from ?? -.infinity) }.prefix(200))
         List {
-            Section { Segments(title: "Dönem", selection: $month, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
+            Section { Segments(title: "Dönem", selection: $nav.placesThisMonth, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
             Section { NavigationLink(value: Route.regions) { ItemRow(icon: "map.fill", color: .green, title: "Gezilen Bölgeler") } }
             if list.isEmpty {
                 Group {

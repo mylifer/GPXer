@@ -23,7 +23,7 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 ## Düzen
 
 - Bütün listeler sistemin gruplu listesidir (`screenList()`); elle kart,
-  çerçeve, gölge ve renk geçişi yoktur.
+  çerçeve, gölge ve renk geçişi yoktur. Tek ayrık ekran Pasaport'tur (aşağıda).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
 - Yan yana en çok üç ölçü durur (`MetricRow`).
@@ -36,9 +36,20 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
   haritasında yolculuklar ulaşım türünün rengindedir.
 - Kırmızı yalnızca geri alınması zor işlerde ve hatada, turuncu uyarıda.
 
+## Pasaport
+
+Uygulamanın görsel ekranı: renkli kartlar (`PassportArt.swift`). Kuralı şudur:
+**her kartın resmi kullanıcının verisinden çizilir** (izlerin haritası, ilk
+gidişlerin damgaları, gezilen iller, en uzun günün yolu). Süs için görsel ve
+renk eklenmez; bir kart bir renk ailesidir. Yazılar yukarıdaki ölçekten gelir.
+Arkadaki harita bu sekmede uydu görüntüsüdür.
+
 ## Davranış
 
-- Dört sekme: Bugün, Geçmiş, Yerler, Özet. Arama Geçmiş'in içindedir.
+- Kart üç boyda durur; aşağı çekilince bütünüyle kapanır, yalnızca harita ve
+  alttaki tek düğme kalır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
+
+- Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
 - Kayıt sürekli açık kalan bir ayardır: düğme değil, Bugün'ün ilk bölümündeki
   "Konum Kaydı" anahtarıdır; kapatırken onay istenir.
 - Düğme ve menü adlarında her sözcük büyük harfle başlar ("Tümünü Gör");

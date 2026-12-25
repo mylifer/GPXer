@@ -4,7 +4,8 @@ import UIKit
 
 /// "O gün neredeydim?": takvimden seçilen günün telefon ve arşiv kayıtları.
 struct CalendarView: View {
-    @State private var day = UserDefaults.standard.string(forKey: "takvimGun") ?? LogStore.dayName(Date())
+    @Bindable private var nav = Nav.shared
+    private var day: String { nav.calendarDay }
     private var history: History { .shared }
     private var archive: Archive { .shared }
 
@@ -14,7 +15,7 @@ struct CalendarView: View {
         let own = own, byDay = archive.byDay, records = byDay[day] ?? [], mine = own.contains(day)
         let lines = history.lines[day] ?? []
         List {
-            Section { DayCalendar(marked: own.union(byDay.keys), day: $day).frame(height: 400) }
+            Section { DayCalendar(marked: own.union(byDay.keys), day: $nav.calendarDay).frame(height: 400) }
             Section(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day) {
                 if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) } }
                 ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
@@ -42,7 +43,7 @@ struct CalendarView: View {
     }
 
     private func jump(_ title: String, _ d: String) -> some View {
-        Button { day = d } label: { LabeledContent(title, value: LogStore.date(d)?.formatted(date: .abbreviated, time: .omitted) ?? d) }
+        Button { nav.calendarDay = d } label: { LabeledContent(title, value: LogStore.date(d)?.formatted(date: .abbreviated, time: .omitted) ?? d) }
     }
 }
 
