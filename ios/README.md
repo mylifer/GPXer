@@ -51,6 +51,7 @@ yöne, makul hızla ve sıçramadan gitmesi gerekir. Durmadan hemen önceki
 
 **GPS yalnızca gerekince çalışır.** Dururken doğruluk 100 m'ye indirilir ve
 yirmi saniyede bir ölçüm alınır (konum servisi kapanmaz, uygulama uyutulmaz).
+Bu ölçümler ize girmez, belirgin uzaklaşınca GPS'i uyandırır.
 Bu, "Her Zaman" izninde iOS'un konum işareti olmadan çalışmanın şartıdır; işaret
 Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
 İşaretini Gizle" kapatılırsa `CLBackgroundActivitySession` ve 3 km kullanılır. Yürüyüş/araç bildirimi, 100 m'lik

@@ -302,4 +302,32 @@ final class EngineTests: XCTestCase {
             XCTAssertEqual(p.track.distance, 0, "tohum \(seed)")
         }
     }
+
+    /// Sahadan: konum işareti gizliyken uykuda da ağ konumu gelir; evde
+    /// dururken iz komşu binalara zikzak çiziyordu.
+    func testNetworkFixesWhileResting() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.wifi = true
+            s.motion(.stationary); s.go(3 * 3600, sky: .indoor)
+            // Evin içinde ara sıra yürünür.
+            for _ in 0..<6 { s.motion(.walking); s.go(40, sky: .indoor); s.motion(.stationary); s.go(1200, sky: .indoor) }
+            XCTAssertEqual(s.track.distance, 0, "tohum \(seed)")
+            XCTAssertLessThan(s.gpsOn, 2400, "tohum \(seed)")
+        }
+    }
+
+    /// Aynı durumda gerçek çıkış kaçmaz; algılayıcı sussa bile.
+    func testNetworkFixesStillCatchDeparture() {
+        for seed in seeds {
+            for told in [true, false] {
+                var s = Simulator(seed: seed)
+                s.wifi = true
+                s.motion(.stationary); s.go(2 * 3600, sky: .indoor)
+                if told { s.motion(.walking) }
+                s.go(1200, vx: 1.4)
+                XCTAssertEqual(s.track.distance, s.truth, accuracy: s.truth * (told ? 0.12 : 0.25), "tohum \(seed) \(told)")
+            }
+        }
+    }
 }

@@ -176,7 +176,12 @@ public struct Engine: Sendable {
         if let va = f.speedAcc, va > cfg.maxSpeedAcc { f.speed = nil; f.speedAcc = nil }
         // Sistem uyanınca eski (önbellekteki) konumu yeniden verebilir.
         guard f.t > lastSeenT, f.acc > 0, abs(f.lat) <= 90, abs(f.lon) <= 180 else { return }
-        if isResting { coarseWake(f) }
+        if isResting {
+            // Uykuda gelen konum ağdandır, yer yer kayar: ize ve çıpaya
+            // karışmaz, yalnızca GPS'i uyandırabilir.
+            if anchor != nil, mode(at: f.t) == .sleep { return asleep(f) }
+            coarseWake(f)
+        }
         guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else { return }
         lastSeenT = f.t
         elevation.gps(f, inFlight: inFlight)
@@ -188,6 +193,23 @@ public struct Engine: Sendable {
     private mutating func coarseWake(_ f: Fix) {
         guard f.acc > cfg.maxAcc, let a = anchor, f.t >= nextCoarseWake else { return }
         guard meters(a.lat, a.lon, f.lat, f.lon) > f.acc + 300 else { return }
+        wake(until: f.t + 120)
+        nextCoarseWake = f.t + 900
+    }
+
+    private mutating func asleep(_ f: Fix) {
+        guard let a = anchor else { return }
+        lastSeenT = f.t
+        // Uydu hızı varsa gerçekten gidiliyordur; bakmak için beklenmez.
+        if (f.speed ?? 0) >= 2, (f.speedAcc ?? 99) <= 1.5 { return wake(until: f.t + 60) }
+        if f.acc > cfg.maxAcc { return coarseWake(f) }
+        let d = meters(a.lat, a.lon, f.lat, f.lon)
+        guard d > max(150, 4 * f.acc) else {
+            // Hâlâ burada: ayrılış anı bundan önce olamaz.
+            if d <= max(25, f.acc) { lastInsideT = f.t }
+            return
+        }
+        guard f.t >= nextCoarseWake else { return }
         wake(until: f.t + 120)
         nextCoarseWake = f.t + 900
     }
@@ -231,7 +253,8 @@ public struct Engine: Sendable {
         away.append(f)
         // Bakılırken uyunmasın; ama sıçrama kümesi GPS'i sonsuza dek açık
         // tutmasın. Yer değiştirme şüphesinde kanıt toplayacak kadar beklenir.
-        if away.count == 1 { awakeUntil = max(awakeUntil, f.t + (d > 150 && movedSinceRest ? 140 : 30)) }
+        // Hızsız (ağdan gelen) konumun kayması uykuyu ertelemez.
+        if away.count == 1, f.speed != nil || f.acc <= 10 { awakeUntil = max(awakeUntil, f.t + (d > 150 && movedSinceRest ? 140 : 30)) }
         if away.count > 600 { away.removeFirst(300) }
         if isDeparture(still: still) {
             depart()
@@ -285,7 +308,9 @@ public struct Engine: Sendable {
         guard hops.max()! <= 0.6 * net else { return false }
         // Uydu hızı varsa o da hareketi doğrulamalı.
         let speeds = w.compactMap(\.speed).sorted()
-        guard speeds.count * 2 >= w.count else { return true }
+        // Hızı olmayan konum ağdan gelir ve ilerler gibi kayabilir: ya çok
+        // kesin olmalı ya da kaymayla açıklanamayacak kadar uzağa gitmeli.
+        guard speeds.count * 2 >= w.count || speeds.count >= 5 else { return acc <= 10 || net >= max(150, 6 * acc) }
         let v = speeds[speeds.count / 2]
         // … ve alınan yol o hızla alınabilecek kadar olmalı (sıçrama daha uzağa atar).
         return v >= (still ? 1.2 : 0.4) && net <= 1.6 * v * (last.t - w[0].t) + acc

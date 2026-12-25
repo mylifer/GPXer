@@ -93,6 +93,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.10.10** (derleme 24): 0.10.6'dan beri uykuda gelen ağ konumları
+  (`hidesMark`) GPS'i sık uyandırıyor ve evde dururken zikzak çizdiriyordu
+  (kullanıcının ekran görüntüsü; benzetimde yinelendi). `Engine.asleep`: uykudaki
+  konum ize girmez, yalnızca GPS'i uyandırır; hızsız konumla yola çıkış için daha
+  çok kanıt istenir. Sınama: `testNetworkFixesWhileResting`.
 - iPhone **0.10.9** (derleme 23): Ayarlar'da Pasaport'a bilgisayar kayıtlarını
   katma anahtarı (`Archive.inPassport`). 0.10.8 ayrıca yüklenmedi, bunun içinde.
 - iPhone **0.10.8** (derleme 22): kullanıcı "En Uzun Gün 849 km gösteriyor, data
@@ -145,6 +150,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
 - 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
 - 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?

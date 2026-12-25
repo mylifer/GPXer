@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.10
+- Bir yerde dururken iz çevredeki binalara zikzak çizmez; bugünün hatalı çizgisi
+  de uygulama açılınca düzelir. Dururken GPS daha az uyanır, pil daha az gider.
+
 0.10.9
 - Ayarlar > Pasaport: "Bilgisayardaki Kayıtlar" kapatılınca Pasaport yalnızca
   iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.
