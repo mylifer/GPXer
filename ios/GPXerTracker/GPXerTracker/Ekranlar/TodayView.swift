@@ -31,7 +31,8 @@ struct TodayView: View {
                 }
                 if let g = recorder.guide { guide(g) }
                 if !items.isEmpty {
-                    Section { MetricRow(metrics(items)) }
+                    // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
+                    if DayTotals(items).seconds > 0 { Section { MetricRow(metrics(items)) } }
                     Section {
                         ForEach(items.suffix(4)) { i in
                             Button { path.append(.day(name)) } label: { FlowRow(item: i, day: name, last: i.id == items.last?.id) }.buttonStyle(.plain)
@@ -149,7 +150,7 @@ struct FlowRow: View {
         switch item.kind {
         case .stay: ItemRow(icon: "mappin", color: .blue, title: AppData.shared.name(at: item.start.lat, item.start.lon), subtitle: times, value: Fmt.duration(item.duration))
         case .trip(let m):
-            ItemRow(icon: m.icon, color: m.color, title: item.airports.isEmpty ? m.title : item.airports.map(\.city).joined(separator: " → "),
+            ItemRow(icon: m.icon, color: m.color, title: item.airports.isEmpty ? m.title : item.airports.map(Fmt.city).joined(separator: " → "),
                     subtitle: "\(times) · \(Fmt.duration(item.duration))", value: Fmt.distance(item.distance))
         case .gap(let g): ItemRow(icon: "questionmark", color: .gray, title: g.title, subtitle: times, value: Fmt.duration(item.duration))
         }

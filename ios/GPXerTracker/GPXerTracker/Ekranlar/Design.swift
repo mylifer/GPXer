@@ -19,6 +19,8 @@ extension View {
         listStyle(.insetGrouped)
             .headerProminence(.increased)
             .listSectionSpacing(20)
+            // Sistemin ilk bölümden önce bıraktığı boşluk başlığı içerikten koparıyordu.
+            .contentMargins(.top, 8, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Color(.systemGroupedBackground))
     }

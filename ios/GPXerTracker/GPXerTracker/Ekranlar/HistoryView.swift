@@ -74,8 +74,9 @@ struct HistoryView: View {
         NavigationStack(path: $path) {
             List {
                 if searching { SearchResults(query: query) } else {
-                    Section { NavigationLink(value: Route.journeys) { Label("Geziler", systemImage: "suitcase") }.badge(AppData.shared.journeys.count) } footer: { status }
-                    if source != .phone { computer }
+                    Section { NavigationLink(value: Route.journeys) { ItemRow(icon: "suitcase.fill", color: .orange, title: "Geziler", value: AppData.shared.journeys.isEmpty ? nil : "\(AppData.shared.journeys.count)") } } footer: { status }
+                    // Bağlanmış ama iz gelmiyorsa üstte; hiç bağlanmamışsa öneri olarak sonda.
+                    if source != .phone, archive.folderName != nil { computer }
                     ForEach(grouped(shown), id: \.id) { m in
                         Section {
                             ForEach(m.items) { i in
@@ -87,6 +88,7 @@ struct HistoryView: View {
                     if shown.isEmpty, archive.progress == nil, !history.loading {
                         ContentUnavailableView(filtered ? "Bu seçimde kayıt yok" : "Henüz kayıt yok", systemImage: "clock", description: Text(filtered ? "Süzgeci değiştirin." : "Bugün sekmesinden konum kaydını açın.")).bareRow()
                     }
+                    if source != .phone, archive.folderName == nil { computer }
                 }
             }
             .screenList()

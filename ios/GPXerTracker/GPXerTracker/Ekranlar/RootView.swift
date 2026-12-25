@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 import TrackerCore
 
@@ -45,6 +46,7 @@ struct RootView: View {
     /// Kayıt sürerken uygulama arkada da uyumaz: harita ayakta kalsa telefonu yorardı.
     @State private var asleep = false
 
+    private let started = ProcessInfo.processInfo.systemUptime
     private static let half = PresentationDetent.fraction(0.5)
     private static let lowHeight = 160.0
     private static let low = PresentationDetent.height(lowHeight)
@@ -54,13 +56,14 @@ struct RootView: View {
             let height = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
             ZStack(alignment: .topTrailing) {
                 if asleep { Color(.systemBackground).ignoresSafeArea() } else {
-                    StageMap(scene: stage.scene, satellite: stage.look == .satellite, bottom: detent == Self.low ? Self.lowHeight : height * 0.5, locate: stage.locate).ignoresSafeArea()
+                    StageMap(scene: stage.scene, satellite: stage.look == .satellite, bottom: covered(height - g.safeAreaInsets.top) - g.safeAreaInsets.bottom, locate: stage.locate).ignoresSafeArea()
                     controls.padding(.trailing, 16).padding(.top, 8)
                 }
             }
         }
         .sheet(isPresented: .constant(true)) {
             panel
+                .onAppear { Logger(subsystem: "gpxer", category: "ekran").notice("kart açıldı: \(ProcessInfo.processInfo.systemUptime - started) sn") }
                 .presentationDetents([Self.low, Self.half, .large], selection: $detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Self.half))
                 .presentationContentInteraction(.scrolls)
@@ -75,6 +78,9 @@ struct RootView: View {
             if !Task.isCancelled { asleep = true }
         }
     }
+
+    /// Kartın örttüğü yükseklik; tam boyda harita zaten görünmez, yeri değişmesin.
+    private func covered(_ room: CGFloat) -> CGFloat { detent == Self.low ? Self.lowHeight : room * 0.5 }
 
     private var panel: some View {
         TabView(selection: $tab) {

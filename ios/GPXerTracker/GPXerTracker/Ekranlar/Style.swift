@@ -69,6 +69,12 @@ enum Fmt {
         return c.isDate(d, equalTo: Date(), toGranularity: .year) ? d.formatted(.dateTime.day().month(.wide).weekday(.wide)) : d.formatted(.dateTime.day().month(.wide).year())
     }
 
+    /// Havalimanının bilinen şehri: "Arnavutköy, Istanbul" → "İstanbul".
+    static func city(_ a: Airport) -> String {
+        let c = a.city.components(separatedBy: ", ").last ?? a.city
+        return ["Istanbul": "İstanbul", "Izmir": "İzmir"][c] ?? c
+    }
+
     static func clock(_ t: Double) -> String { Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .shortened) }
 }
 

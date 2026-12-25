@@ -16,7 +16,7 @@ struct PlaceRow: View {
 
     var body: some View {
         ItemRow(icon: place.place == nil ? "mappin" : "star.fill", color: place.place == nil ? .gray : .blue, title: place.name,
-                subtitle: "\(place.count(from: from ?? -.infinity)) ziyaret · son: \(ago(place.last))", value: Fmt.duration(place.seconds(from: from ?? -.infinity)))
+                subtitle: "\(place.count(from: from ?? -.infinity)) ziyaret · \(ago(place.last))", value: Fmt.duration(place.seconds(from: from ?? -.infinity)))
     }
 }
 
@@ -41,7 +41,7 @@ struct PlacesView: View {
         let list = Array(all.sorted { $0.seconds(from: from ?? -.infinity) > $1.seconds(from: from ?? -.infinity) }.prefix(200))
         List {
             Section { Segments(title: "Dönem", selection: $month, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
-            Section { NavigationLink(value: Route.regions) { Label("Gezilen Bölgeler", systemImage: "map") } }
+            Section { NavigationLink(value: Route.regions) { ItemRow(icon: "map.fill", color: .green, title: "Gezilen Bölgeler") } }
             if list.isEmpty {
                 Group {
                     if History.shared.loading { ProgressView().frame(maxWidth: .infinity) } else { ContentUnavailableView("Henüz yer yok", systemImage: "mappin.slash", description: Text("Durduğunuz yerler burada toplanır.")) }

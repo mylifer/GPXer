@@ -141,6 +141,8 @@ struct SummaryView: View {
         // Boş dönemden sonra gelen ilk izler de ortalanır.
         fitted = place + "-\(s.phone.isEmpty && s.archive.isEmpty)"
         sums = s
+        // Benzetici denemesi: `-resim YES` paylaşılan resmi dosyaya yazar.
+        if UserDefaults.standard.bool(forKey: "resim") { try? poster()?.write(to: LogStore.documents.appending(path: "ozet.png")) }
     }
 
     /// Yıl ve tüm zamanlarda ay/yıl, ötekilerde gün gün. Uçuş çubukları ezer: sayılmaz.
@@ -251,15 +253,19 @@ struct SummaryView: View {
     }
 
     private func share() {
-        guard let s = sums else { return }
+        guard let d = poster() else { return }
+        let u = URL.temporaryDirectory.appending(path: "GPXer-ozet.png")
+        guard (try? d.write(to: u, options: .atomic)) != nil else { return }
+        picture = Picture(url: u)
+    }
+
+    private func poster() -> Data? {
+        guard let s = sums else { return nil }
         var facts = [("Gün", s.now.days.formatted()), ("İlçe", s.now.districts.count.formatted()), ("İl", s.now.provinces.count.formatted())]
         if s.countries.count > 1 { facts.append(("Ülke", s.countries.count.formatted())) }
         let r = ImageRenderer(content: Poster(title: title, distance: Fmt.distance(s.now.ground), facts: facts, lines: s.archive + s.phone))
         r.scale = 3
-        guard let d = r.uiImage?.pngData() else { return }
-        let u = URL.temporaryDirectory.appending(path: "GPXer-ozet.png")
-        guard (try? d.write(to: u, options: .atomic)) != nil else { return }
-        picture = Picture(url: u)
+        return r.uiImage?.pngData()
     }
 }
 

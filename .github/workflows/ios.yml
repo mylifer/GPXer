@@ -100,7 +100,7 @@ jobs:
             # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
             if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
               ps -o pid,%cpu,time -p "$PID" || true
-              sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
+              perl -e 'alarm shift; exec @ARGV' 60 sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
               sleep 25
               xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
             fi
@@ -229,7 +229,7 @@ jobs:
             # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
             if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
               ps -o pid,%cpu,time -p "$PID" || true
-              sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
+              perl -e 'alarm shift; exec @ARGV' 60 sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
               sleep 25
               sinirli 60 xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
             fi
@@ -258,7 +258,11 @@ jobs:
             ekran $T-ozet-buyuk -sekme 3 -buyuk YES
             ekran $T-ozet-yil -sekme 3 -donem Yıl -buyuk YES
             ekran $T-ara -sekme 1 -buyuk YES -ara Taksim
+            ekran $T-ozet-tum -sekme 3 -donem Tümü -resim YES
+            sips -Z 1100 -s format jpeg -s formatOptions 60 "$DATA/Documents/ozet.png" --out k.jpg > /dev/null
+            echo "EKRAN ozet-resim $(base64 -i k.jpg | tr -d '\n')"
           fi
+          sinirli 90 xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-160 || true
           test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
