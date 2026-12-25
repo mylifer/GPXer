@@ -63,9 +63,9 @@ extension TrackMetrics {
         var out: [Fact] = []
         if let v = averageSpeed { out.append(Fact(label: "Ortalama Hız", value: Fmt.speed(v))) }
         if let v = maxSpeed { out.append(Fact(label: "En Yüksek Hız", value: Fmt.speed(v), note: maxSpeedAt.map(when))) }
-        if averageSpeed != nil { out.append(Fact(label: "Hareket Süresi", value: Fmt.duration(moving))) }
-        // Tempo yalnızca yürürken ve koşarken anlamlıdır.
-        if let v = averageSpeed, v < 4.5 { out.append(Fact(label: "Tempo", value: Fmt.pace(v))) }
+        // Tempo yalnızca yürürken ve koşarken anlamlıdır. Çiftler yan yana kalsın diye tek kalan ölçü sona yazılır.
+        let time = averageSpeed.map { _ in Fact(label: "Hareket Süresi", value: Fmt.duration(moving)) }
+        if let time, let v = averageSpeed, v < 4.5 { out += [time, Fact(label: "Tempo", value: Fmt.pace(v))] }
         if let lo = minEle, let hi = maxEle {
             out.append(Fact(label: "Tırmanış", value: Fmt.height(gain)))
             out.append(Fact(label: "İniş", value: Fmt.height(loss)))
@@ -76,6 +76,7 @@ extension TrackMetrics {
             out.append(Fact(label: "Ortalama Nabız", value: Int(a.rounded()).formatted()))
             out.append(Fact(label: "En Yüksek Nabız", value: Int(b.rounded()).formatted()))
         }
+        if let time, !out.contains(where: { $0.label == time.label }) { out.append(time) }
         return out
     }
 }

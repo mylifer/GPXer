@@ -3,10 +3,13 @@ import XCTest
 /// Kurulu uygulamayı parmakla dener: kart kısa bir çekişle küçülür, gezinme
 /// çubuğu hiç kaybolmaz, ayarlar haritadan açılır. Kaydı da `kareler.swift` dizer.
 final class Parmak: XCTestCase {
-    @MainActor func testKart() {
-        continueAfterFailure = false
+    @MainActor func testKart() { kart([]) }
+    @MainActor func testKartHemen() { kart(["-hemen", "YES"]) }
+
+    @MainActor private func kart(_ more: [String]) {
+        continueAfterFailure = true
         let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
-        app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + more
         app.launch()
         let bar = app.tabBars.firstMatch, title = app.navigationBars["Geçmiş"], tall = app.frame.height
         XCTAssert(bar.waitForExistence(timeout: 60))
@@ -17,12 +20,15 @@ final class Parmak: XCTestCase {
         /// Kartın tutamağından yavaşça çeker.
         func pull(_ by: CGFloat) {
             let y = title.frame.minY + 2
+            print("AN \(Date().timeIntervalSince1970)")
             print("çekiş \(y) → \(y + by), çubuk \(bar.frame)")
             at(y).press(forDuration: 0.1, thenDragTo: at(y + by), withVelocity: .slow, thenHoldForDuration: 0)
         }
         func check(_ name: String, low: Bool) {
             sleep(2)
-            let b = app.tabBars.buttons["Geçmiş"]
+            let b = app.tabBars.buttons["Geçmiş"], s = XCUIScreen.main.screenshot().image, size = CGSize(width: 300, height: 300 * s.size.height / s.size.width)
+            let small = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).jpegData(withCompressionQuality: 0.5) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }
+            print("EKRAN parmak-\(self.name.contains("Hemen") ? "hemen" : "sonra")-\(name.replacingOccurrences(of: " ", with: "-")) \(small.base64EncodedString())")
             print("\(name): çubuk \(bar.frame), düğme \(b.frame), başlık \(title.exists ? title.frame : .zero), ekran \(tall)")
             XCTAssert(b.isHittable, "\(name): gezinme çubuğu yok")
             XCTAssertGreaterThan(b.frame.midY, tall - 90, "\(name): çubuk yerinde değil")

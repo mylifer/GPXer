@@ -268,7 +268,7 @@ struct RecordView: View {
     private func facts(_ r: ArchiveRecord, _ m: TrackMetrics) -> [Fact] {
         let long = (r.days?.count ?? 1) > 1
         var f = m.facts(long ? Fmt.short : Fmt.clock)
-        if let p = m.paused, !long { f.append(Fact(label: "Duraklama", value: Fmt.duration(p))) }
+        if let p = m.paused, p >= 60, !long { f.append(Fact(label: "Duraklama", value: Fmt.duration(p))) }
         if let a = r.start { f.append(Fact(label: "Başlangıç", value: Fmt.clock(a), note: long ? Fmt.short(a) : nil)) }
         if let b = r.end { f.append(Fact(label: "Bitiş", value: Fmt.clock(b), note: long ? Fmt.short(b) : nil)) }
         f.append(Fact(label: "Nokta Sayısı", value: m.points.formatted()))

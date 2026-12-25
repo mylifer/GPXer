@@ -1,4 +1,5 @@
 import Observation
+import OSLog
 import SwiftUI
 import TrackerCore
 
@@ -9,7 +10,7 @@ final class Nav {
     static let shared = Nav()
     /// Kapalı kart: yalnızca gezinme çubuğu. Çubuk kartın içindedir, bu yüzden
     /// kart hangi boya çekilirse çekilsin yerinden kaybolmaz.
-    static let peek = PresentationDetent.height(64)
+    static let peek: PresentationDetent = if #available(iOS 26, *) { .height(98) } else { .height(60) }
     static let half = PresentationDetent.fraction(0.5)
     /// Yarım boyun hemen altındaki eşik: kart burada durmaz, küçülür (alttan
     /// geliyorsa açılır). Böylece
@@ -55,6 +56,9 @@ final class Nav {
     /// 0: içinde bulunulan dönem, -1: önceki…
     var offset = 0
 
+    private static let log = Logger(subsystem: "gpxer", category: "kart")
+    private static func name(_ d: PresentationDetent) -> String { d == peek ? "çubuk" : d == edge ? "eşik" : d == half ? "yarım" : "tam" }
+
     private init() {}
 
     /// Kartı yarım boyda açar.
@@ -69,6 +73,15 @@ final class Nav {
     /// Kart aşağı çekildi: hangi boydan olursa olsun çubuğa dek küçülür.
     func resized(from old: PresentationDetent, to new: PresentationDetent) {
         defer { asked = false }
-        if new == Self.edge { detent = old == Self.peek ? Self.half : Self.peek } else if old == .large, new == Self.half, !asked { detent = Self.peek }
+        let to: PresentationDetent? = new == Self.edge ? (old == Self.peek ? Self.half : Self.peek) : old == .large && new == Self.half && !asked ? Self.peek : nil
+        Self.log.notice("kart boyu: \(Self.name(old)) → \(Self.name(new)), sonra \(to.map(Self.name) ?? "-")")
+        guard let to else { return }
+        // Benzetici denemesi: `-hemen YES` beklemeden.
+        if UserDefaults.standard.bool(forKey: "hemen") { detent = to; return }
+        // Sistem kendi seçtiği boyu yazmayı bitirsin: aynı anda verilen boyu geri alıyor.
+        Task {
+            try? await Task.sleep(for: .milliseconds(30))
+            if detent == new { detent = to }
+        }
     }
 }
