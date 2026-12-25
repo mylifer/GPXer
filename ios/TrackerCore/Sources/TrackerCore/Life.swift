@@ -7,11 +7,13 @@ public struct CurrentTrip: Equatable, Sendable {
 
     /// Son duruş `DayFlow.minStay`'i geçtiyse yolculuk bitmiştir, nil döner.
     /// Yarım saatten uzun boşluk da yolculuğu böler.
-    public init?(_ segments: [Segment]) {
+    public init?(_ segments: [Segment]) { self.init(items: DayFlow.items(segments)) }
+
+    public init?(items: [DayItem]) {
         var found = false
         start = 0
         meters = 0
-        for i in DayFlow.items(segments).reversed() {
+        for i in items.reversed() {
             switch i.kind {
             case .trip:
                 found = true

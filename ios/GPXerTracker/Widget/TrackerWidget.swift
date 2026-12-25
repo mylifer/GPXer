@@ -11,7 +11,8 @@ struct TrackerWidgets: WidgetBundle {
     }
 }
 
-private func km(_ m: Double) -> String { "\((m / 1000).formatted(.number.precision(.fractionLength(m < 100_000 ? 1 : 0)))) km" }
+private func number(_ m: Double) -> String { (m / 1000).formatted(.number.precision(.fractionLength(m < 100_000 ? 1 : 0))) }
+private func km(_ m: Double) -> String { "\(number(m)) km" }
 
 struct TodayEntry: TimelineEntry {
     let date: Date
@@ -96,45 +97,62 @@ private struct TodayView: View {
     }
 }
 
-/// Kilit ekranında ve Dynamic Island'da süren yolculuk.
+/// Kilit ekranında ve Dynamic Island'da günün yolu. Island'ın küçük hâlinde her
+/// zaman bugünün kilometresi yazar; süren yolculuğun yolu büyük hâllerdedir.
 struct TripWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripActivity.self) { c in
-            HStack(spacing: 12) {
-                Image(systemName: icon(c)).font(.headline).foregroundStyle(.white).frame(width: 40, height: 40).background(tint(c), in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title(c)).font(.headline)
-                    if c.isStale { Text("Uygulamayı açın").font(.subheadline).foregroundStyle(.secondary) } else { clock(c.state).font(.subheadline).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Bugün").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                        distance(c.state.today)
+                    }
+                    .layoutPriority(1)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        headline(c).font(.headline)
+                        detail(c).font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    }
+                    .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.weight(.semibold)).monospacedDigit()
-                    Text(c.state.moving ? "bugün \(km(c.state.today))" : "bugün").font(.subheadline).foregroundStyle(.secondary)
-                }
+                if let chart = c.state.chart { DayCharts(chart: chart, height: 46).opacity(c.isStale ? 0.5 : 1) }
             }
-            .padding()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            // Kilit ekranı kartı 160 pt'yi geçince kesilir: yazı burada büyümez.
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .background(liveNavy)
+            .activityBackgroundTint(.clear)
+            .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(title(c), systemImage: icon(c)).font(.headline).foregroundStyle(tint(c)).lineLimit(1)
+                    Label(title(c), systemImage: icon(c)).font(.headline).foregroundStyle(tint(c)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(km(c.state.moving ? c.state.meters : c.state.today)).font(.title3.weight(.semibold)).monospacedDigit()
+                    Group { if c.state.moving { Text(c.state.since, style: .timer) } else { Text(c.state.since, style: .time) } }
+                        .font(.headline).monospacedDigit().foregroundStyle(.secondary).multilineTextAlignment(.trailing).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        clock(c.state)
-                        Spacer()
-                        Text("bugün \(km(c.state.today))")
+                    VStack(spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            distance(c.state.today).layoutPriority(1)
+                            Spacer(minLength: 0)
+                            detail(c).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        if let chart = c.state.chart { DayCharts(chart: chart, height: 36).opacity(c.isStale ? 0.5 : 1) }
                     }
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                 }
             } compactLeading: {
-                Image(systemName: icon(c)).foregroundStyle(tint(c))
+                if !c.isStale, let bars = MiniBars(c.state.chart) { bars } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
             } compactTrailing: {
-                Text(km(c.state.moving ? c.state.meters : c.state.today)).monospacedDigit()
+                Text(km(c.state.today)).font(.subheadline.weight(.semibold)).monospacedDigit()
             } minimal: {
-                Image(systemName: icon(c)).foregroundStyle(tint(c))
+                if c.isStale { Image(systemName: icon(c)).foregroundStyle(tint(c)) } else {
+                    Text(number(c.state.today)).font(.caption2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
         }
     }
@@ -142,10 +160,21 @@ struct TripWidget: Widget {
     private typealias Context = ActivityViewContext<TripActivity>
     private func title(_ c: Context) -> String { c.isStale ? "Haber yok" : c.state.status }
     private func icon(_ c: Context) -> String { c.isStale ? "exclamationmark.triangle.fill" : c.state.icon }
-    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? .green : .blue }
+    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? TravelMode.vehicle.live : .white }
 
-    /// Süreyi sistem kendisi işletir: uygulamanın uyanması gerekmez.
-    @ViewBuilder private func clock(_ s: TripActivity.ContentState) -> some View {
-        if s.moving { Text(s.since, style: .timer).monospacedDigit() } else { Text("\(s.since, style: .time) saatinden beri") }
+    private func distance(_ m: Double) -> some View {
+        (Text(number(m)).font(.title.weight(.bold)) + Text(" km").font(.headline)).monospacedDigit().lineLimit(1)
+    }
+
+    /// "Araçta · 18:24". Süreyi sistem kendisi işletir: uygulamanın uyanması gerekmez.
+    private func headline(_ c: Context) -> Text {
+        c.isStale || !c.state.moving ? Text(title(c)) : Text("\(c.state.status) · \(c.state.since, style: .timer)")
+    }
+
+    private func detail(_ c: Context) -> Text {
+        if c.isStale { return Text("Uygulamayı açın") }
+        if !c.state.moving { return Text("\(c.state.since, style: .time) saatinden beri") }
+        guard let d = c.state.chart?.difference else { return Text("Bu yolculuk \(km(c.state.meters))") }
+        return Text(abs(d) < 500 ? "Ortalaman kadar" : "Ortalamandan \(km(abs(d))) \(d > 0 ? "fazla" : "az")")
     }
 }

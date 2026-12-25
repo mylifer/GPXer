@@ -70,7 +70,13 @@ final class History {
         }.value
         cache = r.cache
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
-        if list != days { days = list; self.districts = Set(list.flatMap(\.districts)); edition += 1 }
+        if list != days {
+            let first = days.isEmpty
+            days = list
+            self.districts = Set(list.flatMap(\.districts))
+            edition += 1
+            if first { Recorder.shared.live(again: true) }
+        }
         let drawn = r.cache.mapValues(\.lines)
         if drawn != lines { lines = drawn }
         data.learn(r.found)

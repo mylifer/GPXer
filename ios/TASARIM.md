@@ -48,6 +48,14 @@ gidişlerin damgaları, gezilen iller, yılın günleri, en uzun günün yolu). 
 renk eklenmez; bir kart bir renk ailesidir. Yazılar yukarıdaki ölçekten gelir.
 Arkadaki harita bu sekmede uydu görüntüsüdür.
 
+## Canlı Etkinlik
+
+Kilit ekranında Pasaport'un lacivert kartı, içinde yan yana iki grafik: solda
+günün yükselen çizgisi, sağda saatler (`Widget/LiveArt.swift`). Dynamic Island'ın
+küçük hâlinde sağda her zaman **bugünün** kilometresi durur. Kart 160 pt'yi
+geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çekirdekteki
+`DayChart` hazırlar; widget yalnızca çizer. Durum 4 KB'ı geçemez (testi var).
+
 ## Hız
 
 - Çizimler ve toplamlar ana iş parçacığında hazırlanmaz: `Task.detached` hesaplar,

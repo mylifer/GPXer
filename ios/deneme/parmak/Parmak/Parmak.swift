@@ -51,6 +51,38 @@ final class Parmak: XCTestCase {
         check("ayarlardan dönüş", low: false)
     }
 
+    /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
+    /// Yalnızca resim çeker; bakmak insana kalır.
+    @MainActor func testAda() {
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker"), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func shot(_ name: String) {
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 560, height: 560 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            let small = UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }
+            print("EKRAN ada-\(name) \(small.base64EncodedString())")
+        }
+        app.launchArguments = ["-autostart", "YES", "-canliOrnek", "YES", "-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        sleep(10)
+        XCUIDevice.shared.press(.home)
+        sleep(4)
+        shot("kucuk")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+        sleep(2)
+        shot("acik")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        let lock = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(lock)
+        sleep(3)
+        XCUIDevice.shared.perform(lock)
+        sleep(3)
+        shot("kilit")
+        XCUIDevice.shared.press(.home)
+    }
+
     /// Uygulama açılır açılmaz çekilince de küçülmeli: üç ayrı açılışta denenir.
     @MainActor func testIlkCekis() {
         continueAfterFailure = true
