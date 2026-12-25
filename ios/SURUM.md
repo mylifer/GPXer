@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.1
+- Bilgisayardaki bütün kayıtlar açıkken harita ve Geçmiş kasmaz: harita yalnızca
+  ekrana giren izleri çizer, liste arka planda hazırlanır. Kayıtlar okunurken de
+  uygulama daha az yorulur.
+
 0.10.0
 - Dynamic Island'da her zaman bugün kaç kilometre gittiğin yazar; yanında yol
   gidilen son dört saatin renkli çubukları.
