@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.0
+- Dynamic Island'da her zaman bugün kaç kilometre gittiğin yazar; yanında yol
+  gidilen son dört saatin renkli çubukları.
+- Kilit ekranı ve basılı tutunca açılan görünüm yeniden çizildi: solda günün
+  yükselen çizgisi (noktalı çizgi son 30 günün ortalaması), sağda saat saat ne
+  kadar ve neyle gidildiği. Ortalamandan ne kadar önde ya da geride olduğun yazar.
+
 0.9.0
 - Kart aşağı çekilince gezinme çubuğuna dek küçülür; çubuk hiç kaybolmaz.
 - Gün, kayıt ve ay ekranlarında ayrıntılar: ortalama ve en yüksek hız, hareket

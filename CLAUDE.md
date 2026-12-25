@@ -93,11 +93,15 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
+  13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
+  yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak
+  işindeki `testAda` üç hâlin resmini çeker (`-canliOrnek YES`, uydurma gün).
 - iPhone **0.9.0** (derleme 13) TestFlight'a gönderildi: çubuğa dek küçülen kart
   (çubuk hiç kaybolmaz), gün/kayıt/ay ayrıntıları, haritadan açılan Ayarlar.
   Parmak denemesi (`ios/deneme/parmak`) kartı gerçek dokunuşla çekti ve geçti;
   "açar açmaz çek" bölümü üç açılışın birinde araç ölçeği yanlış verdiği için
-  sonuçsuz kaldı. Açık temada küçülmüş kart yüklemeden önce görülmedi.
+  sonuçsuz kaldı. Açık temada küçülmüş karta sonradan bakıldı, düzgün.
 - iPhone **0.8.1** (derleme 12). 0.8.0 ile gelenler: olanaksız
   günlerin ayıklanması, kapalı kartta gezinme çubuğu, günün kartı, Geçmiş'te iz
   resimleri, yılın günleri. 0.8.1 ile gelenler: düzgün dünya haritası, okyanusta
@@ -111,6 +115,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
   uygulama açılır açılmaz da tutuyor mu?
 - 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
