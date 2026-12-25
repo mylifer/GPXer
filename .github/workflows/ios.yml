@@ -199,6 +199,7 @@ jobs:
 
   ekranlar:
     name: Ekranlar ${{ matrix.tema }} (benzetici)
+    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
     runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
@@ -316,21 +317,40 @@ jobs:
         run: ios/deneme/araclar/hazirla.sh
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Denemeyi derle
+        timeout-minutes: 10
+        working-directory: ios/deneme/parmak
+        run: xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       - name: Island'ı ve kilit ekranını çek
+        timeout-minutes: 10
+        working-directory: ios/deneme/parmak
         run: |
-          perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch "$UDID" $ID -sekme 0 -AppleLanguages "(tr)" -AppleLocale tr_TR || true
-          sleep 15; perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl terminate "$UDID" $ID || true
-          cd ios/deneme/parmak
-          xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
-          S=0; perl -e 'alarm shift; exec @ARGV' 600 xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
-          grep -E "^EKRAN|^ADA|error:|Test Case" test.log || tail -40 test.log
-          # Widget çizilemezse nedeni sistemin günlüğündedir.
-          perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'subsystem == "gpxer" OR process == "GPXerWidget" OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard") AND eventMessage CONTAINS "gpxer" AND messageType >= 16)' | cut -c1-420 | tail -150 || true
-          find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -20 -exec sh -c 'echo "ÇÖKME $1"; head -c 6000 "$1"' _ {} \; || true
+          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
+          grep -E "^EKRAN|error:|Test Case" test.log || tail -40 test.log
           exit $S
+      # Widget çizilemezse nedeni sistemin günlüğünde ya da çökme kaydındadır.
+      - name: Sistem günlüğü
+        if: always()
+        timeout-minutes: 5
+        working-directory: ios/deneme/parmak
+        run: |
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'subsystem == "gpxer" OR process == "GPXerWidget" OR (process IN {"chronod", "liveactivitiesd", "SpringBoard"} AND eventMessage CONTAINS[c] "gpxer")' > sistem.log 2>&1 & L=$!
+          for i in $(seq 1 200); do kill -0 $L 2>/dev/null || break; sleep 1; done; kill $L 2>/dev/null || true
+          grep -E " E |Error|error|rror:|Fault| F |gpxer:" sistem.log | cut -c1-420 | tail -80 || true
+          find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -30 -exec cp {} . \; || true
+          for f in GPXer*.ips; do [ -f "$f" ] && { echo "ÇÖKME $f"; head -c 5000 "$f"; }; done; true
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: iphone-ada
+          path: |
+            ios/deneme/parmak/*.log
+            ios/deneme/parmak/*.ips
+          if-no-files-found: ignore
 
   parmak:
     name: Kartı çekme (benzetici)
+    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
