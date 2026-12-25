@@ -84,21 +84,23 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
-- iPhone **0.8.0** TestFlight'ta: olanaksız günlerin ayıklanması, kapalı kartta
-  gezinme çubuğu, günün kartı, Geçmiş'te iz resimleri, yılın günleri.
-- iPhone **0.8.1** (derleme 12) TestFlight'a gönderildi; `TestFlight` işinin
-  başarılı bittiğine bak. Dünya haritasındaki yatay çizgiler, okyanusta görünen
-  hatalı noktalar, kısa çekişle kapanan kart, iPhone/Bilgisayar ayrımı ve
-  bilgisayar kayıtlarını gizleme, canlanan sayılar.
-- 0.8.1'in açık tema ekranlarından `light-cekilen` (kart kendiliğinden kapanmış
-  olmalı) ve `light-gizli` (yalnızca telefonun günleri) ilk denemede benzetici
-  takıldığı için görülmedi; son `iPhone` işinden bakılmalı.
+- iPhone **0.8.1** (derleme 12) TestFlight'ta. 0.8.0 ile gelenler: olanaksız
+  günlerin ayıklanması, kapalı kartta gezinme çubuğu, günün kartı, Geçmiş'te iz
+  resimleri, yılın günleri. 0.8.1 ile gelenler: düzgün dünya haritası, okyanusta
+  görünen hatalı noktaların ayıklanması, kısa çekişle kapanan kart,
+  iPhone/Bilgisayar ayrımı ve bilgisayar kayıtlarını gizleme, canlanan sayılar.
+- 0.8.1'in bütün benzetici denemeleri geçti. Kartın kapanması parmakla değil
+  komutla denendi (`-cek YES`).
+- Açık temada Geziler ekranının bir görüntüsünde kartın üstünde noktalı bozulma
+  vardı (`light-geziler`); benzeticinin çizim hatası olabilir, kesin değil.
+  Yeniden görülürse araştırılmalı.
 
 ### Kullanıcıdan beklenen
 
 - Kısa çekişle kapanma ancak gerçek telefonda denenebilir (`Nav.edge`,
   `Nav.resized`): rahat mı?
 - 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
+- Pasaport haritasında okyanustaki ve Amerika'daki hatalı noktalar gitti mi?
 - Süren gün bilgisayara gerçekten birkaç dakikada geliyor mu?
 
 ### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
