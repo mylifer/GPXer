@@ -9,10 +9,28 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     public var name: String
     public var start: Double?
     public var end: Double?
+    /// Yer yolu (m); uçuş ayrıdır.
     public var distance: Double
     /// Parça → [enlem, boylam, enlem, boylam…].
     public var lines: [[Double]]
     public var districts: [String]
+    /// Yerel gün ("2019-05-12") → o gün gidilen yer yolu. Günler, aylar süren
+    /// dosyanın yolu tek güne yazılmasın. nil: eski sürümün okuduğu kayıt.
+    public var days: [String: Double]?
+    public var air: Double?
+
+    /// Uçuşuyla birlikte bütün yol.
+    public var total: Double { distance + (air ?? 0) }
+
+    /// Eski sürümün okuduğu ve yolu şüpheli kayıt: yeniden okunmalı. Ötekiler
+    /// okunmaz; binlerce dosyayı baştan okumak telefonu boşuna yorardı.
+    public var suspect: Bool {
+        guard days == nil, let a = start, let b = end else { return false }
+        return b - a > 72_000 || distance > 1_500_000 || distance > 50_000 && distance > 36 * max(1, b - a)
+    }
+
+    /// Kaydın değdiği günlerin yolu; `name`: başladığı gün.
+    public func daily(_ name: String) -> [String: Double] { days ?? [name: distance] }
 }
 
 extension ArchiveRecord {
@@ -122,39 +140,44 @@ public final class GPXReader: NSObject, XMLParserDelegate {
     }
 
     /// `id`: arşiv klasöründeki göreli yol.
-    public func record(id: String, districts: Districts?) -> ArchiveRecord {
-        var dist = 0.0, lines: [[Double]] = [], found = Set<String>()
+    public func record(id: String, districts: Districts?, timeZone: TimeZone = .current) -> ArchiveRecord {
+        var dist = 0.0, air = 0.0, lines: [[Double]] = [], found = Set<String>(), days: [String: Double] = [:]
         var times: (Double, Double)?
-        for s in split() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        // Günün adı her adımda değil, gün değişince hesaplanır.
+        var day = (from: 0.0, to: 0.0, name: "")
+        func count(_ d: Double, _ t: Double?) {
+            dist += d
+            guard let t = t ?? times?.0 else { return }
+            if t < day.from || t >= day.to {
+                let date = Date(timeIntervalSince1970: t)
+                guard let i = cal.dateInterval(of: .day, for: date) else { return }
+                day = (i.start.timeIntervalSince1970, i.end.timeIntervalSince1970, DayIndex.name(date, cal))
+            }
+            days[day.name, default: 0] += d
+        }
+        for piece in segments.flatMap(Clean.pieces) {
+            let s = piece.points
             for p in s { if let t = p.t { times = (min(times?.0 ?? t, t), max(times?.1 ?? t, t)) } }
             // Durulan yerdeki titreme yolu şişirmesin: 15 m'den kısa adım sayılmaz.
             var kept = s[0], last: Point?
             for p in s {
                 let d = meters(kept.lat, kept.lon, p.lat, p.lon)
-                if d >= 15 { dist += d; kept = p }
-                if let districts, last.map({ meters($0.lat, $0.lon, p.lat, p.lon) >= 400 }) ?? true {
+                if d >= 15 { if piece.air { air += d } else { count(d, p.t) }; kept = p }
+                // Üstünden uçulan ilçeye gidilmiş sayılmaz.
+                if !piece.air, let districts, last.map({ meters($0.lat, $0.lon, p.lat, p.lon) >= 400 }) ?? true {
                     last = p
                     if let n = districts.name(lat: p.lat, lon: p.lon) { found.insert(n) }
                 }
             }
             lines.append(Simplify.line(s.map { ($0.lat, $0.lon) }, tolerance: 12).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] })
         }
+        // Hiç yol gidilmediyse de kayıt o günündür.
+        if let t = times?.0 { count(0, t) }
         let file = (id as NSString).lastPathComponent
         return ArchiveRecord(id: id, name: name.flatMap { $0.isEmpty ? nil : $0 } ?? (file as NSString).deletingPathExtension,
-                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted())
-    }
-
-    /// Boşluklar (masaüstündeki kural: 10 dk ve 2 km'den uzun) izi böler.
-    private func split() -> [[Point]] {
-        segments.flatMap { s -> [[Point]] in
-            var out: [[Point]] = [[s[0]]]
-            for (a, b) in zip(s, s.dropFirst()) {
-                let d = meters(a.lat, a.lon, b.lat, b.lon), dt = (b.t ?? 0) - (a.t ?? 0)
-                if d > 2000 && dt > 600 || d > 20_000 { out.append([]) }
-                out[out.count - 1].append(b)
-            }
-            return out
-        }
+                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted(), days: days, air: air > 0 ? air : nil)
     }
 }
 

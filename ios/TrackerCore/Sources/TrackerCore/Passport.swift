@@ -19,6 +19,12 @@ public struct Passport: Equatable, Sendable {
     public private(set) var trips = 0
     public private(set) var districts: Set<String> = []
     public private(set) var best: Best?
+    /// Gün → yer yolu (m).
+    public private(set) var daily: [String: Double] = [:]
+
+    /// Bir günde yerden bundan çok gidilemez (24 saat 125 km/sa): dosyada
+    /// ayıklanamamış bir hata vardır, o gün sayılmaz.
+    static let limit = 3_000_000.0
 
     public var provinces: Set<String> { Set(districts.compactMap { $0.components(separatedBy: ", ").last }) }
     /// Yerden gidilen yolun Dünya'nın çevresine oranı.
@@ -33,7 +39,8 @@ public struct Passport: Equatable, Sendable {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         func inside(_ d: String) -> Bool { (from.map { d >= $0 } ?? true) && (to.map { d < $0 } ?? true) }
-        var phone: [String: Double] = [:], archive: [String: Double] = [:], undated = 0.0
+        typealias Part = (meters: Double, from: Double, to: Double)
+        var phone: [String: Double] = [:], archive: [String: [Part]] = [:], undated = 0.0
         for d in list where inside(d.day) {
             let s = PeriodStats([d])
             phone[d.day] = s.ground
@@ -49,12 +56,28 @@ public struct Passport: Equatable, Sendable {
                 if from == nil, to == nil { undated += r.distance; districts.formUnion(r.districts) }
                 continue
             }
-            let day = DayIndex.name(Date(timeIntervalSince1970: s), cal)
-            guard inside(day) else { continue }
-            archive[day, default: 0] += r.distance
-            districts.formUnion(r.districts)
+            var hit = false
+            for (day, m) in r.daily(DayIndex.name(Date(timeIntervalSince1970: s), cal)) where inside(day) && m <= Self.limit {
+                archive[day, default: []].append((m, s, r.end ?? s))
+                hit = true
+            }
+            if hit { districts.formUnion(r.districts) }
         }
-        let all = phone.merging(archive) { max($0, $1) }
+        let theirs = archive.mapValues { parts -> Double in
+            // Aynı yolun iki kaydı (saat ve telefon, ya da bütün ayın dosyası ile
+            // tek gezi) iki kez sayılmaz: süresi büyük ölçüde örtüşenin uzunu geçerli.
+            var kept: [Part] = []
+            for p in parts.count > 1 ? parts.sorted(by: { ($0.meters, $0.from) > ($1.meters, $1.from) }) : parts {
+                let same = kept.contains { k in
+                    let short = min(p.to - p.from, k.to - k.from)
+                    return short > 0 && min(p.to, k.to) - max(p.from, k.from) > short / 2
+                }
+                if !same { kept.append(p) }
+            }
+            return min(Self.limit, kept.reduce(0) { $0 + $1.meters })
+        }
+        let all = phone.merging(theirs) { max($0, $1) }
+        daily = all
         days = all.count
         ground = undated + all.values.reduce(0, +)
         if let b = all.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), b.value > 0 { best = Best(day: b.key, meters: b.value) }

@@ -23,6 +23,7 @@ struct PassportView: View {
         var world = MapArt()
         var provinces: MapArt?
         var best: MapArt?
+        var heat: Heat?
         /// Yalnızca telefonun günleri mi var.
         var phoneOnly = true
         /// Kaydın ilk ve son yılı.
@@ -72,7 +73,7 @@ struct PassportView: View {
         }
     }
 
-    private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.records.count)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
+    private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.edition)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
 
     private var scene: MapScene {
         var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-" + fitted, satellite: true)
@@ -127,11 +128,14 @@ struct PassportView: View {
             var s = Sums()
             s.now = Passport(days: days, records: records, from: a, to: b)
             s.old = oldRange.map { Passport(days: days, records: records, from: $0.0, to: $0.1) }
-            let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map(inside) ?? (a == nil) }
+            let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map { r.daily($0).keys.contains(where: inside) } ?? (a == nil) }
             s.phoneOnly = theirs.isEmpty
             s.modes = PeriodStats(mine)
             s.lines = theirs.flatMap(\.lines) + mine.flatMap { lines[$0.day] ?? [] }
-            s.bars = Self.bars(mine, theirs, unit)
+            s.bars = Self.bars(s.now.daily, unit)
+            let cal = Calendar.current
+            if unit == .year, let x = p.from, let y = p.to { s.heat = Heat(s.now.daily, from: x, to: y) }
+            if unit == .all, let y = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())), let x = cal.date(byAdding: .year, value: -1, to: y) { s.heat = Heat(s.now.daily, from: x, to: y) }
             let from = p.from?.timeIntervalSince1970 ?? -.infinity, to = p.to?.timeIntervalSince1970 ?? .infinity
             s.places = PlaceVisits.collect(days, places: named).map { ($0.id, $0.name, $0.seconds(from: from, to: to), $0.count(from: from, to: to)) }
                 .filter { $0.2 > 0 }.sorted { $0.2 > $1.2 }.prefix(5).map { (id: $0.0, name: $0.1, seconds: $0.2, count: $0.3) }
@@ -168,7 +172,7 @@ struct PassportView: View {
             s.world = MapArt.world(s.lines, flights: legs, areas: [countries, provinces, districts].compactMap { $0 }, size: wide)
             if let provinces, !s.now.provinces.isEmpty { s.provinces = MapArt.provinces(provinces, seen: s.now.provinces, size: turkey) }
             if let x = s.now.best {
-                let phone = lines[x.day] ?? [], other = theirs.filter { day($0) == x.day }.flatMap(\.lines)
+                let phone = lines[x.day] ?? [], other = theirs.filter { day($0) == x.day && ($0.days?.count ?? 1) == 1 }.flatMap(\.lines)
                 let l = other.isEmpty ? phone : phone.isEmpty ? other : (days.first { $0.day == x.day }.map { PeriodStats([$0]).ground } ?? 0) >= x.meters ? phone : other
                 if !l.isEmpty { s.best = MapArt.route(l, size: short) }
             }
@@ -184,19 +188,12 @@ struct PassportView: View {
     }
 
     /// Yıl ve tüm zamanlarda ay/yıl, ötekilerde gün gün. Uçuş çubukları ezer: sayılmaz.
-    private nonisolated static func bars(_ days: [DaySummary], _ records: [ArchiveRecord], _ unit: Unit) -> [Bar] {
+    private nonisolated static func bars(_ daily: [String: Double], _ unit: Unit) -> [Bar] {
         let cal = Calendar.current, step: Calendar.Component = unit == .all ? .year : unit == .year ? .month : .day
-        var out: [Date: Double] = [:], own = Set<String>()
-        func add(_ d: Date, _ meters: Double) { out[cal.dateInterval(of: step, for: d)?.start ?? d, default: 0] += meters / 1000 }
-        for d in days {
-            guard let date = LogStore.date(d.day) else { continue }
-            own.insert(d.day)
-            add(date, PeriodStats([d]).ground)
-        }
-        for r in records {
-            guard let s = r.start else { continue }
-            let d = Date(timeIntervalSince1970: s)
-            if !own.contains(LogStore.dayName(d)) { add(d, r.distance) }
+        var out: [Date: Double] = [:]
+        for (day, meters) in daily {
+            guard let d = LogStore.date(day) else { continue }
+            out[cal.dateInterval(of: step, for: d)?.start ?? d, default: 0] += meters / 1000
         }
         return out.map { Bar(date: $0.key, km: $0.value) }.sorted { $0.date < $1.date }
     }
@@ -216,6 +213,7 @@ struct PassportView: View {
         if !s.stamps.isEmpty { stamps(s) }
         if let a = s.provinces { regions(s, a) }
         if let b = s.now.best { best(b, s.best) }
+        if let h = s.heat, h.active > 0 { heat(h) }
         if s.bars.count > 1 { chart(s) }
         modes(s)
         if !s.places.isEmpty { places(s) }
@@ -296,6 +294,15 @@ struct PassportView: View {
             }
         }
         if let route { NavigationLink(value: route) { card }.buttonStyle(.plain) } else { card }
+    }
+
+    private func heat(_ h: Heat) -> some View {
+        NavigationLink(value: Route.calendar) {
+            ArtCard(color: .ocean, title: unit == .all ? "Son Bir Yıl" : "Yılın Günleri", subtitle: "\(h.active) gün yola çıktınız", trailing: { CardArrow() }) {
+                HeatDrawing(heat: h).padding(20)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func chart(_ s: Sums) -> some View {

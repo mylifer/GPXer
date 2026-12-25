@@ -32,7 +32,7 @@ struct TodayView: View {
                 if let g = recorder.guide { guide(g) }
                 if !items.isEmpty {
                     // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
-                    if DayTotals(items).seconds > 0 { Section { MetricRow(metrics(items)) } }
+                    if DayTotals(items).seconds > 0 { Section { DayCard(title: Date().formatted(.dateTime.day().month(.wide).weekday(.wide)), distance: Fmt.distance(DayTotals(items).meters), facts: Array(metrics(items).dropFirst()), strip: DayStrip(items, day: Date())).bareRow() } }
                     Section {
                         ForEach(items.suffix(4)) { i in
                             Button { nav.today.append(.day(name)) } label: { FlowRow(item: i, day: name, last: i.id == items.last?.id) }.buttonStyle(.plain)
@@ -167,10 +167,13 @@ struct DayRow: View {
     let day: String
     /// Özeti henüz çıkarılmamış gün `nil`.
     let summary: DaySummary?
+    var thumb: Path?
+    var slot = false
 
     var body: some View {
         let main = summary?.trips.max { $0.to - $0.from < $1.to - $1.from }?.mode
-        ItemRow(icon: main?.icon ?? "mappin", color: main?.color ?? .gray, title: LogStore.date(day).map(Fmt.day) ?? day, subtitle: route, value: summary.map { Fmt.distance(PeriodStats([$0]).ground) })
+        ItemRow(icon: main?.icon ?? "mappin", color: main?.color ?? .gray, title: LogStore.date(day).map(Fmt.day) ?? day, subtitle: route, value: summary.map { Fmt.distance(PeriodStats([$0]).ground) },
+                thumb: main == nil ? nil : thumb, slot: slot)
     }
 
     /// "Ev → İş → Ev"
@@ -193,6 +196,7 @@ private struct OnThisDay: View {
         let title: String
         let meters: Double
         let route: Route
+        let thumb: Path?
     }
 
     private var found: [Found] {
@@ -203,11 +207,11 @@ private struct OnThisDay: View {
             guard let y = Int(d.day.prefix(4)), y != now.year else { continue }
             own.insert(d.day)
             let names = d.districts.prefix(2).map { $0.components(separatedBy: ", ")[0] }
-            out.append(Found(id: d.day, year: y, title: names.isEmpty ? "Kayıtlı gün" : names.joined(separator: ", "), meters: PeriodStats([d]).ground, route: .day(d.day)))
+            out.append(Found(id: d.day, year: y, title: names.isEmpty ? "Kayıtlı gün" : names.joined(separator: ", "), meters: PeriodStats([d]).ground, route: .day(d.day), thumb: MapArt.thumb(History.shared.lines[d.day] ?? [])))
         }
         for (day, list) in Archive.shared.byDay where day.hasSuffix(tail) && !own.contains(day) {
             guard let y = Int(day.prefix(4)), y != now.year else { continue }
-            out += list.map { Found(id: $0.id, year: y, title: $0.name, meters: $0.distance, route: .record($0.id)) }
+            out += list.prefix(5).map { Found(id: $0.id, year: y, title: $0.name, meters: $0.daily(day)[day] ?? 0, route: .record($0.id), thumb: MapArt.thumb($0.lines)) }
         }
         return out.sorted { ($0.year, $1.id) > ($1.year, $0.id) }
     }
@@ -217,7 +221,7 @@ private struct OnThisDay: View {
         if !list.isEmpty {
             Section("Geçen Yıllarda Bugün") {
                 ForEach(list) { f in
-                    NavigationLink(value: f.route) { ItemRow(title: String(f.year), subtitle: f.title, value: Fmt.distance(f.meters)) }
+                    NavigationLink(value: f.route) { ItemRow(icon: "mappin", title: String(f.year), subtitle: f.title, value: Fmt.distance(f.meters), thumb: f.thumb, slot: true) }
                 }
             }
         }

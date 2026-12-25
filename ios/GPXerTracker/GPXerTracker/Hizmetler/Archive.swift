@@ -35,6 +35,8 @@ final class Archive {
     private(set) var missing: SharedFolderStep?
     /// Yerel gün → o gün süren kayıtlar.
     private(set) var byDay: [String: [ArchiveRecord]] = [:]
+    /// Kayıtlar değiştikçe artar: ekranlar neyi yeniden hesaplayacağını bundan bilir.
+    private(set) var edition = 0
     @ObservationIgnored private var index = Index()
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var last: Date?
@@ -66,13 +68,15 @@ final class Archive {
     }
 
     private func publish() async {
-        let all = Array(index.records.values), started = generation
-        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]]) in
+        let all = Array(index.records.values), started = generation, shown = records
+        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]])? in
             let list = ArchiveRecord.unique(all, own: Set(LogStore.localDays())).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+            // Değişen bir şey yoksa ekranlar boşuna yenilenmez.
+            if list == shown { return nil }
             let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } })
         }.value
-        if started == generation { records = r.list; byDay = r.days }
+        if let r, started == generation { records = r.list; byDay = r.days; edition += 1 }
     }
 
     /// Yalnızca arşiv için ayrı klasör.
@@ -117,6 +121,7 @@ final class Archive {
             index = Index()
             records = []
             byDay = [:]
+            edition += 1
             missing = nil
             skipped = 0
             error = nil
@@ -154,7 +159,7 @@ final class Archive {
             guard started == generation else { return refresh() }
             switch r {
             case .success(let (new, bad)):
-                let same = new.stamps == index.stamps && new.records.count == index.records.count
+                let same = new.stamps == index.stamps && new.records.count == index.records.count && !index.records.values.contains(where: \.suspect)
                 index = new
                 skipped = bad
                 last = Date()
@@ -230,7 +235,8 @@ final class Archive {
             while paused, await !open() { try? await Task.sleep(for: .seconds(1)) }
             let v = try? f.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let stamp = "\(v?.fileSize ?? -1)|\(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
-            if v?.fileSize != nil, old.stamps[f.path] == stamp { new.records[f.path] = old.records[f.path]; new.stamps[f.path] = stamp; continue }
+            // Eski sürümün yolunu yanlış topladığı kayıtlar bir kez yeniden okunur.
+            if v?.fileSize != nil, old.stamps[f.path] == stamp, old.records[f.path]?.suspect != true { new.records[f.path] = old.records[f.path]; new.stamps[f.path] = stamp; continue }
             // İzi olmayan ya da bozuk dosya değişmedikçe yeniden okunmaz.
             if v?.fileSize != nil, old.stamps[f.path] == Self.broken + stamp { new.stamps[f.path] = Self.broken + stamp; new.records[f.path] = old.records[f.path]; bad += 1; continue }
             read += 1

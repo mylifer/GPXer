@@ -25,6 +25,9 @@ extension View {
             .background(Color(.systemGroupedBackground))
     }
 
+    /// Listede kendi görünüşü olan satır: sistemin oku ve zemini görünmez.
+    func opens(_ r: Route) -> some View { background { NavigationLink("", value: r).opacity(0) } }
+
     /// Kart zemini olmayan satır (dönem seçici gibi).
     func bareRow() -> some View {
         listRowBackground(Color.clear).listRowInsets(.init()).listRowSeparator(.hidden)
@@ -54,10 +57,15 @@ struct ItemRow: View {
     let title: String
     var subtitle: String?
     var value: String?
+    /// İzin küçük resmi; varsa simgenin yerini alır.
+    var thumb: Path?
+    /// Listede küçük resim de varsa simge de o genişlikte durur: başlıklar hizalı kalsın.
+    var slot = false
+    @ScaledMetric(relativeTo: .headline) private var wide = 44
 
     var body: some View {
         HStack(spacing: 12) {
-            if let icon { RowIcon(name: icon, color: color) }
+            if let thumb { RouteThumb(path: thumb, color: color, side: wide) } else if let icon { RowIcon(name: icon, color: color).frame(minWidth: slot ? wide : 0) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline).lineLimit(1)
                 if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
@@ -66,30 +74,8 @@ struct ItemRow: View {
             if let value { Text(value).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).layoutPriority(1) }
         }
         .contentShape(.rect)
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + (icon == nil ? 0 : 48) }
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + (icon == nil ? 0 : slot ? wide + 12 : 48) }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Yan yana en çok üç ölçü: "Yol 12,4 km | Yolda 48 dk".
-struct MetricRow: View {
-    let items: [(label: String, value: String)]
-    init(_ i: [(label: String, value: String)]) { items = i }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ForEach(items, id: \.label) { i in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(i.label).font(.subheadline).foregroundStyle(.secondary)
-                    Text(i.value).font(.title3.weight(.semibold)).monospacedDigit()
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.vertical, 2)
     }
 }
 

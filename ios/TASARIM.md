@@ -22,11 +22,13 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 ## Düzen
 
-- Bütün listeler sistemin gruplu listesidir (`screenList()`); elle kart,
-  çerçeve, gölge ve renk geçişi yoktur. Tek ayrık ekran Pasaport'tur (aşağıda).
+- Bütün listeler sistemin gruplu listesidir (`screenList()`); elle çerçeve,
+  gölge ve renk geçişi yoktur. Renkli kart Pasaport'tadır; öteki ekranlarda
+  yalnızca en üstte **bir** tane olur (günün kartı, Gezilen Bölgeler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
-- Yan yana en çok üç ölçü durur (`MetricRow`).
+- Geçmiş'te satırın simgesi, günün izinin küçük resmidir (`RouteThumb`).
+- Yan yana en çok dört ölçü durur (`CardFacts`).
 - Seçenekler sistemin parçalı düğmesi (`Segments`) ya da menüsüdür.
 - Çubukta en çok iki düğme olur; gerisi menüye girer.
 
@@ -40,14 +42,21 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 Uygulamanın görsel ekranı: renkli kartlar (`PassportArt.swift`). Kuralı şudur:
 **her kartın resmi kullanıcının verisinden çizilir** (izlerin haritası, ilk
-gidişlerin damgaları, gezilen iller, en uzun günün yolu). Süs için görsel ve
+gidişlerin damgaları, gezilen iller, yılın günleri, en uzun günün yolu). Süs için görsel ve
 renk eklenmez; bir kart bir renk ailesidir. Yazılar yukarıdaki ölçekten gelir.
 Arkadaki harita bu sekmede uydu görüntüsüdür.
+
+## Hız
+
+- Çizimler ve toplamlar ana iş parçacığında hazırlanmaz: `Task.detached` hesaplar,
+  ekran yalnızca hazır yolu boyar. Süren animasyon ve zamanlayıcı yoktur.
+- Ekranlar arşivin `edition` sayısı değişmedikçe yeniden hesaplamaz.
+- Arkadayken arşiv okunmaz, harita durur.
 
 ## Davranış
 
 - Kart üç boyda durur; aşağı çekilince bütünüyle kapanır, yalnızca harita ve
-  alttaki tek düğme kalır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
+  gezinme çubuğu kalır. Sekmeye dokununca kart o sekmeyle açılır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
 
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
 - Kayıt sürekli açık kalan bir ayardır: düğme değil, Bugün'ün ilk bölümündeki

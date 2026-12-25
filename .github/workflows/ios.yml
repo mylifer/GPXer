@@ -269,6 +269,8 @@ jobs:
             ekran $T-ayarlar -sekme 0 -ac ayarlar
             ekran $T-yerler -sekme 2 -buyuk YES
             ekran $T-rota -sekme 0 -rota YES
+            ekran $T-geziler -sekme 1 -ac geziler
+            ekran $T-pasaport-yil -sekme 3 -donem Yıl -buyuk YES -kaydir 0.6
             ekran $T-bolge -sekme 2 -ac bolge
             ekran $T-takvim -sekme 1 -ac takvim -takvimGun "$GUN" -buyuk YES
           else

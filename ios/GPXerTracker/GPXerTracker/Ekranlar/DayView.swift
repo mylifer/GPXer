@@ -31,7 +31,7 @@ struct DayView: View {
         List {
             if track == nil { ProgressView().frame(maxWidth: .infinity).bareRow() } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash").bareRow() }
             if !items.isEmpty {
-                Section { MetricRow(DayTotals(items).metrics) } footer: { if !photoState.isEmpty { Text(photoState) } }
+                Section { card(items).bareRow() } footer: { if !photoState.isEmpty { Text(photoState) } }
                 Section("Günün Akışı") { ForEach(items) { i in row(i, items, track ?? []) } }
             }
             if !notes.isEmpty {
@@ -77,6 +77,11 @@ struct DayView: View {
         .sheet(item: $photo) { PhotoSheet(photo: $0) }
         .sheet(item: $share) { ShareSheet(items: $0.urls) }
         .alert("Paylaşılamadı", isPresented: .init(get: { error != nil }, set: { if !$0 { error = nil } })) {} message: { Text(error ?? "") }
+    }
+
+    private func card(_ items: [DayItem]) -> some View {
+        let t = DayTotals(items), d = LogStore.date(day) ?? Date()
+        return DayCard(title: d.formatted(.dateTime.day().month(.wide).weekday(.wide)), distance: Fmt.distance(t.meters), facts: Array(t.metrics.dropFirst()), strip: DayStrip(items, day: d))
     }
 
     // MARK: Harita

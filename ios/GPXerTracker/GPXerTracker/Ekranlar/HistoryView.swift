@@ -5,7 +5,7 @@ import TrackerCore
 /// aylara göre listede. Arama da burada.
 struct HistoryView: View {
     /// Haritadaki bir gün ya da kayıt.
-    private struct Item: Identifiable {
+    private struct Item: Identifiable, Sendable {
         let id: String
         let year: Int?
         /// "2026-12"
@@ -16,6 +16,8 @@ struct HistoryView: View {
         let lines: [[Double]]
         let day: DaySummary?
         let record: ArchiveRecord?
+        /// İzin küçük resmi.
+        let thumb: Path?
     }
 
     @Bindable private var nav = Nav.shared
@@ -23,6 +25,8 @@ struct HistoryView: View {
     private var source: Nav.Source { nav.source }
     private var year: Int { nav.year }
     @State private var items: [Item] = []
+    /// `items` her hazırlandığında artar.
+    @State private var edition = 0
     @State private var picking = false
     @State private var pickingMain = false
     @Environment(\.scenePhase) private var phase
@@ -33,18 +37,24 @@ struct HistoryView: View {
     private func pick(main: Bool) { pickingMain = main; picking = true }
 
     /// Liste her çizimde yeniden kurulmaz: binlerce kayıt olabilir.
-    private var itemsKey: String { "\(archive.records.count)|\(archive.records.first?.id ?? "")|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(history.lines.count)" }
+    private var itemsKey: String { "\(archive.edition)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(history.lines.count)" }
 
-    private func collect() {
-        let cal = Calendar.current
-        // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
-        items = (history.days.map { d in
-            Item(id: d.day, year: Int(d.day.prefix(4)), month: String(d.day.prefix(7)), start: LogStore.date(d.day)?.timeIntervalSince1970 ?? 0, phone: true, meters: PeriodStats([d]).ground, lines: history.lines[d.day] ?? [], day: d, record: nil)
-        } + archive.records.map { r in
-            Item(id: r.id, year: r.start.map { cal.component(.year, from: Date(timeIntervalSince1970: $0)) }, month: r.start.map { String(LogStore.dayName(Date(timeIntervalSince1970: $0)).prefix(7)) }, start: r.start ?? 0,
-                 // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.
-                 phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r)
-        }).sorted { ($0.start, $0.id) > ($1.start, $1.id) }
+    /// Binlerce kayıt olabilir: arka planda hazırlanır.
+    private func collect() async {
+        let days = history.days, lines = history.lines, records = archive.records
+        let list = await Task.detached(priority: .userInitiated) { () -> [Item] in
+            let cal = Calendar.current
+            // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
+            return (days.map { d in
+                let l = lines[d.day] ?? []
+                return Item(id: d.day, year: Int(d.day.prefix(4)), month: String(d.day.prefix(7)), start: LogStore.date(d.day)?.timeIntervalSince1970 ?? 0, phone: true, meters: PeriodStats([d]).ground, lines: l, day: d, record: nil, thumb: MapArt.thumb(l))
+            } + records.map { r in
+                Item(id: r.id, year: r.start.map { cal.component(.year, from: Date(timeIntervalSince1970: $0)) }, month: r.start.map { String(LogStore.dayName(Date(timeIntervalSince1970: $0)).prefix(7)) }, start: r.start ?? 0,
+                     // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.
+                     phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r, thumb: MapArt.thumb(r.lines))
+            }).sorted { ($0.start, $0.id) > ($1.start, $1.id) }
+        }.value
+        if !Task.isCancelled { items = list; edition += 1 }
     }
 
     private struct Month { let id: String; let title: String; var items: [Item] = []; var meters = 0.0 }
@@ -77,12 +87,12 @@ struct HistoryView: View {
                     ForEach(grouped(shown), id: \.id) { m in
                         Section {
                             ForEach(m.items) { i in
-                                if let r = i.record { NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
-                                else if let d = i.day { NavigationLink(value: Route.day(d.day)) { DayRow(day: d.day, summary: d) } }
+                                if let r = i.record { NavigationLink(value: Route.record(r.id)) { RecordRow(record: r, thumb: i.thumb, slot: true) } }
+                                else if let d = i.day { NavigationLink(value: Route.day(d.day)) { DayRow(day: d.day, summary: d, thumb: i.thumb, slot: true) } }
                             }
                         } header: { SectionHead(title: m.title, detail: Fmt.distance(m.meters)) }
                     }
-                    if shown.isEmpty, archive.progress == nil, !history.loading {
+                    if shown.isEmpty, edition > 0, archive.progress == nil, !history.loading {
                         ContentUnavailableView(filtered ? "Bu seçimde kayıt yok" : "Henüz kayıt yok", systemImage: "clock", description: Text(filtered ? "Süzgeci değiştirin." : "Bugün sekmesinden konum kaydını açın.")).bareRow()
                     }
                     if source != .phone, archive.folderName == nil { computer }
@@ -104,7 +114,7 @@ struct HistoryView: View {
                 if case .success(let u) = $0 { if pickingMain { transfer.choose(u) } else { archive.choose(u) } }
             }
             .refreshable { await archive.reload() }
-            .task(id: itemsKey) { collect() }
+            .task(id: itemsKey) { await collect() }
             // Sekmeye her gelişte ve uygulamaya dönüşte bakılır.
             .task(id: phase) { if phase == .active { archive.refreshIfOld() } }
         }
@@ -129,9 +139,9 @@ struct HistoryView: View {
     }
 
     private func scene(_ shown: [Item]) -> MapScene {
-        let key = "gecmis-\(source.rawValue)-\(year)-\(shown.count)-\(history.lines.count)"
-        var s = MapScene(key: key, fitKey: key)
-        s.lines = [.tracks(key, shown.flatMap(\.lines))]
+        let key = "gecmis-\(source.rawValue)-\(year)-\(shown.count)"
+        var s = MapScene(key: "\(key)-\(edition)", fitKey: key)
+        s.lines = [.tracks(s.key, shown.flatMap(\.lines))]
         if shown.isEmpty { s.fit = .none }
         return s
     }
@@ -172,9 +182,13 @@ struct HistoryView: View {
 
 struct RecordRow: View {
     let record: ArchiveRecord
+    var thumb: Path?
+    var slot = false
+
     var body: some View {
-        let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }
-        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .gray, title: date ?? record.name, subtitle: date == nil ? "Tarihsiz" : record.name, value: Fmt.distance(record.distance))
+        let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
+        ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .gray, title: date ?? record.name,
+                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(record.total), thumb: thumb, slot: slot)
     }
 }
 
@@ -198,11 +212,10 @@ struct RecordView: View {
     private func page(_ record: ArchiveRecord) -> some View {
         List {
             Section {
-                if let a = record.start, let b = record.end { MetricRow([("Yol", Fmt.distance(record.distance)), ("Süre", Fmt.duration(b - a))]) } else { MetricRow([("Yol", Fmt.distance(record.distance))]) }
+                DayCard(title: record.start.map { Date(timeIntervalSince1970: $0).formatted(.dateTime.day().month(.wide).year()) } ?? "Tarihsiz", distance: Fmt.distance(record.total), facts: facts(record)).bareRow()
             }
             Section {
                 if let a = record.start {
-                    LabeledContent("Tarih", value: Date(timeIntervalSince1970: a).formatted(.dateTime.day().month(.wide).year()))
                     LabeledContent("Başlangıç", value: Fmt.clock(a))
                 }
                 if let b = record.end { LabeledContent("Bitiş", value: Fmt.clock(b)) }
@@ -219,6 +232,14 @@ struct RecordView: View {
         .navigationTitle(record.name)
         .navigationBarTitleDisplayMode(.inline)
         .stage(MapScene(key: "kayit-" + id, lines: [.init(id: "kayit-" + id, parts: record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
+    }
+
+    private func facts(_ r: ArchiveRecord) -> [(label: String, value: String)] {
+        var out: [(label: String, value: String)] = []
+        if let a = r.start, let b = r.end { out.append(r.days.map { $0.count > 1 } == true ? ("Gün", r.days!.count.formatted()) : ("Süre", Fmt.duration(b - a))) }
+        if let a = r.air { out.append(("Uçuş", Fmt.distance(a))) }
+        if !r.districts.isEmpty { out.append(("İlçe", r.districts.count.formatted())) }
+        return out
     }
 
     private func ends(_ r: ArchiveRecord) -> [MapScene.Pin] {

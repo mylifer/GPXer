@@ -1,6 +1,6 @@
 """Benzetici denemesi için uydurma arşiv: Türkiye'nin herkese açık merkezleri
 çevresinde rastgele izler. Kullanım: sahte-arsiv.py arsiv.json"""
-import json, math, random, sys
+import json, math, random, sys, time
 
 r = random.Random(4)
 yerler = [(41.01, 28.98, "Fatih, İstanbul"), (39.92, 32.85, "Çankaya, Ankara"), (38.42, 27.14, "Konak, İzmir"), (36.89, 30.70, "Muratpaşa, Antalya"),
@@ -20,4 +20,19 @@ for i in range(240):
     bas, ad = 1.45e9 + i * 1.35 * 86400 * 5, f"GPXer-esitleme/kayitlar/gezi-{i}.gpx"
     kayitlar[ad] = dict(id=ad, name=f"Gezi {i + 1}", start=bas, end=bas + 5400 + r.random() * 9000, distance=d, lines=[iz], districts=sorted({x[2] for x in (a, b) if x[2]}))
     damga[ad] = "1|1"
+# Son bir yılın gündelik yolları.
+simdi = time.time()
+for i in range(210):
+    a, ad = yerler[i % 3], f"GPXer-esitleme/kayitlar/yol-{i}.gpx"
+    yon, boy, iz = r.random() * 2 * math.pi, r.uniform(0.02, 0.3), []
+    for k in range(61):
+        t = k / 60
+        iz += [round(a[0] + boy * t * math.sin(yon) + 0.02 * math.sin(9 * t), 5), round(a[1] + boy * t * math.cos(yon) + 0.02 * math.sin(7 * t), 5)]
+    bas = simdi - (3 + r.random() * 355) * 86400
+    kayitlar[ad] = dict(id=ad, name=f"Yol {i + 1}", start=bas, end=bas + 3600, distance=boy * 120000, lines=[iz], districts=[a[2]])
+    damga[ad] = "1|1"
+# Eski sürümün yanlış topladığı dosya: olanaksız gün sayılmamalı.
+ad = "GPXer-esitleme/kayitlar/bozuk.gpx"
+kayitlar[ad] = dict(id=ad, name="Bozuk", start=1.4985e9, end=1.4985e9 + 80000, distance=3.3e7, lines=[[39.9, 32.8, 40.1, 33.0]], districts=[])
+damga[ad] = "1|1"
 json.dump(dict(records=kayitlar, stamps=damga), open(sys.argv[1], "w"))

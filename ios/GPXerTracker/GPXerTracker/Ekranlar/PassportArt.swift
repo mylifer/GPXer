@@ -1,12 +1,12 @@
 import SwiftUI
 import TrackerCore
 
-// Pasaport'un kartları: uygulamanın renkli tek ekranı. Her kartın resmi
+// Renkli kartlar: Pasaport'un hepsi, öteki ekranlarda en üstteki tek kart. Resim
 // kullanıcının kendi verisinden çizilir; hazır görsel yoktur. Yazılar öteki
 // ekranlarla aynı ölçekten gelir (ios/TASARIM.md).
 
 enum CardColor {
-    case navy, paper, forest, sunset, slate, violet
+    case navy, paper, forest, sunset, slate, violet, ocean
 
     var fill: LinearGradient {
         let c: [Color] = switch self {
@@ -15,6 +15,7 @@ enum CardColor {
         case .forest: [Color(red: 0.09, green: 0.59, blue: 0.44), Color(red: 0.04, green: 0.35, blue: 0.27)]
         case .sunset: [Color(red: 0.94, green: 0.60, blue: 0.20), Color(red: 0.84, green: 0.26, blue: 0.17), Color(red: 0.63, green: 0.15, blue: 0.22)]
         case .slate: [Color(red: 0.17, green: 0.23, blue: 0.34), Color(red: 0.08, green: 0.11, blue: 0.18)]
+        case .ocean: [Color(red: 0.05, green: 0.52, blue: 0.62), Color(red: 0.03, green: 0.25, blue: 0.40)]
         case .violet: [Color(red: 0.50, green: 0.31, blue: 0.80), Color(red: 0.24, green: 0.12, blue: 0.45)]
         }
         return LinearGradient(colors: c, startPoint: self == .navy ? .topTrailing : .top, endPoint: self == .navy ? .bottomLeading : .bottom)
@@ -128,14 +129,15 @@ struct MapArt: Sendable {
             return p
         }
 
-        func path(_ lines: [[Double]]) -> Path {
+        /// `step`: bundan yakın noktalar atlanır (pt).
+        func path(_ lines: [[Double]], step: Double = 0.5) -> Path {
             var p = Path()
             for l in lines where l.count >= 4 {
                 var last = at(l[0], l[1])
                 p.move(to: last)
                 for i in stride(from: 2, to: l.count - 1, by: 2) {
                     let q = at(l[i], l[i + 1])
-                    if i + 3 < l.count, abs(last.x - q.x) + abs(last.y - q.y) < 0.5 { continue }
+                    if i + 3 < l.count, abs(last.x - q.x) + abs(last.y - q.y) < step { continue }
                     p.addLine(to: q)
                     last = q
                 }
@@ -178,6 +180,14 @@ struct MapArt: Sendable {
         guard let b = box(lines, []), let a = lines.first, let z = lines.last, a.count >= 2, z.count >= 2 else { return MapArt(size: size) }
         let f = Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: size, pad: 24, least: 0.005)
         return MapArt(size: size, tracks: f.path(lines), ends: [f.at(a[0], a[1]), f.at(z[z.count - 2], z[z.count - 1])])
+    }
+
+    static let thumbSide = 44.0
+
+    /// Listedeki küçük resim; bir yere gidilmediyse nil.
+    static func thumb(_ lines: [[Double]]) -> Path? {
+        guard let b = box(lines, []), b.n - b.s > 0.002 || b.e - b.w > 0.002 else { return nil }
+        return Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: CGSize(width: thumbSide, height: thumbSide), pad: 9).path(lines, step: 1.5)
     }
 
     private static func box(_ lines: [[Double]], _ more: [(lat: Double, lon: Double)]) -> (s: Double, w: Double, n: Double, e: Double)? {
@@ -250,7 +260,158 @@ struct RouteDrawing: View {
     }
 }
 
+/// Listede izin küçük resmi: her günün kendi biçimi olur.
+struct RouteThumb: View {
+    let path: Path
+    let color: Color
+    var side = MapArt.thumbSide
+
+    var body: some View {
+        Canvas { c, size in
+            c.scaleBy(x: size.width / MapArt.thumbSide, y: size.width / MapArt.thumbSide)
+            c.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: side, height: side)
+        .background(color, in: .rect(cornerRadius: 12))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Günün 24 saati: duruşlar soluk, yolculuklar ulaşım türünün renginde.
+struct DayStrip: View {
+    private struct Span { let from: Double, to: Double; let color: Color; let trip: Bool }
+    private let spans: [Span]
+
+    init(_ items: [DayItem], day: Date) {
+        let (from, to) = LogStore.dayRange(day), all = max(1, to - from)
+        spans = items.compactMap { i in
+            let a = max(0, (i.from - from) / all), b = min(1, (i.to - from) / all)
+            guard b > a else { return nil }
+            switch i.kind {
+            case .stay: return Span(from: a, to: b, color: .white.opacity(0.3), trip: false)
+            case .trip(let m): return Span(from: a, to: b, color: m.color, trip: true)
+            case .gap: return nil
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Canvas { c, size in
+                c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.28)))
+                // Yolculuklar üstte: kısa olan da en az 3 punto görünür.
+                for s in spans.filter({ !$0.trip }) + spans.filter(\.trip) {
+                    c.fill(Path(CGRect(x: s.from * size.width, y: 0, width: max(s.trip ? 3 : 0, (s.to - s.from) * size.width - 1), height: size.height)), with: .color(s.color))
+                }
+            }
+            .frame(height: 20)
+            .clipShape(.capsule)
+            HStack {
+                ForEach(["00", "06", "12", "18", "24"], id: \.self) { h in
+                    Text(h)
+                    if h != "24" { Spacer() }
+                }
+            }
+            .font(.caption2).monospacedDigit().opacity(0.7)
+        }
+        .environment(\.colorScheme, .dark)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: Kartlar
+
+/// Bir günün ya da kaydın kartı: yol, günün saatleri ve en çok üç ölçü.
+struct DayCard: View {
+    let title: String
+    let distance: String
+    let facts: [(label: String, value: String)]
+    var strip: DayStrip?
+
+    var body: some View {
+        ArtCard(color: .navy, title: title, trailing: { EmptyView() }) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(distance).font(.largeTitle.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                strip
+                if !facts.isEmpty { CardFacts(items: facts) }
+            }
+            .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 20)
+        }
+    }
+}
+
+/// Gezilen illerin küçük kartı.
+struct RegionsCard: View {
+    let subtitle: String
+    let art: MapArt?
+
+    var body: some View {
+        ArtCard(color: .forest, title: "Gezilen Bölgeler", subtitle: subtitle) {
+            HStack(alignment: .top, spacing: 8) {
+                ProvinceDrawing(art: art ?? MapArt(size: CGSize(width: 321, height: 142))).frame(width: 132)
+                CardArrow()
+            }
+        } content: { Color.clear.frame(height: 16) }
+    }
+}
+
+/// Bir yılın günleri: her kare bir gün, parlaklığı o günün yolu.
+struct Heat: Sendable {
+    private(set) var cells: [(col: Int, row: Int, level: Double)] = []
+    private(set) var months: [(col: Int, name: String)] = []
+    private(set) var columns = 0
+    /// Yola çıkılan gün sayısı.
+    private(set) var active = 0
+
+    /// `to` hariç.
+    init(_ daily: [String: Double], from: Date, to: Date) {
+        let cal = Calendar.current
+        guard var week = cal.dateInterval(of: .weekOfYear, for: from)?.start else { return }
+        var days: [(col: Int, row: Int, meters: Double)] = [], last = -1
+        while week < to, columns < 54 {
+            for row in 0..<7 {
+                guard let d = cal.date(byAdding: .day, value: row, to: week), d >= from, d < to else { continue }
+                let m = cal.component(.month, from: d)
+                if m != last { last = m; months.append((columns, d.formatted(.dateTime.month(.abbreviated)))) }
+                days.append((columns, row, daily[LogStore.dayName(d)] ?? 0))
+            }
+            columns += 1
+            guard let next = cal.date(byAdding: .weekOfYear, value: 1, to: week) else { break }
+            week = next
+        }
+        // Tek uzun gün ötekileri karartmasın: onda birlik üst dilim tam parlaktır.
+        let moving = days.map(\.meters).filter { $0 >= 500 }.sorted()
+        active = moving.count
+        let full = moving.isEmpty ? 1 : moving[moving.count * 9 / 10]
+        cells = days.map { ($0.col, $0.row, $0.meters < 500 ? 0 : max(0.25, min(1, ($0.meters / full).squareRoot()))) }
+    }
+}
+
+struct HeatDrawing: View {
+    let heat: Heat
+
+    var body: some View {
+        let half = (heat.columns + 1) / 2
+        // İki sıra: kareler telefonda da seçilir. Satır: 7 gün ve ay adları.
+        Canvas { c, size in
+            let p = size.width / Double(half), block = 7 * p + 22
+            func origin(_ col: Int) -> CGPoint { CGPoint(x: Double(col % half) * p, y: Double(col / half) * block) }
+            for x in heat.cells {
+                let o = origin(x.col), r = CGRect(x: o.x + 1, y: o.y + 18 + Double(x.row) * p + 1, width: p - 2, height: p - 2)
+                c.fill(Path(roundedRect: r, cornerRadius: 2.5), with: .color(x.level == 0 ? .white.opacity(0.12) : Color(red: 0.72, green: 1, blue: 0.92).opacity(x.level)))
+            }
+            for (i, m) in heat.months.enumerated() {
+                // Haftanın ortasında başlayan ayın adı öncekinin üstüne binmesin.
+                if i > 0, heat.months[i - 1].col > m.col - 3, heat.months[i - 1].col / half == m.col / half { continue }
+                let o = origin(m.col)
+                if o.x + 24 <= size.width { c.draw(Text(m.name).font(.caption2).foregroundStyle(.white.opacity(0.7)), at: CGPoint(x: o.x + 1, y: o.y + 7), anchor: .leading) }
+            }
+        }
+        .aspectRatio(CGSize(width: Double(half) * 12, height: 2 * (7 * 12 + 22)), contentMode: .fit)
+        .dynamicTypeSize(.large)
+        .accessibilityHidden(true)
+    }
+}
 
 /// Pasaportun ilk sayfası; paylaşılan resim de budur.
 struct PassportCard<Trailing: View>: View {

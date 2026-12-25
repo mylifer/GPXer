@@ -34,7 +34,10 @@ struct PlacesTab: View {
 /// Gidilen bütün yerler: ne kadar kalındı, en son ne zaman gidildi.
 struct PlacesView: View {
     @Bindable private var nav = Nav.shared
+    @State private var turkey: MapArt?
     private var month: Bool { nav.placesThisMonth }
+    private var visited: Set<String> { AppData.shared.visited }
+    private var provinces: Set<String> { Set(visited.compactMap { $0.components(separatedBy: ", ").last }) }
 
     var body: some View {
         let from = month ? monthStart() : nil
@@ -42,7 +45,7 @@ struct PlacesView: View {
         let list = Array(all.sorted { $0.seconds(from: from ?? -.infinity) > $1.seconds(from: from ?? -.infinity) }.prefix(200))
         List {
             Section { Segments(title: "Dönem", selection: $nav.placesThisMonth, options: [(true, "Bu Ay"), (false, "Tüm Zamanlar")]).bareRow() }
-            Section { NavigationLink(value: Route.regions) { ItemRow(icon: "map.fill", color: .green, title: "Gezilen Bölgeler") } }
+            Section { RegionsCard(subtitle: "\(provinces.count) il, \(visited.count) ilçe", art: turkey).opens(.regions).bareRow() }
             if list.isEmpty {
                 Group {
                     if History.shared.loading { ProgressView().frame(maxWidth: .infinity) } else { ContentUnavailableView("Henüz yer yok", systemImage: "mappin.slash", description: Text("Durduğunuz yerler burada toplanır.")) }
@@ -54,6 +57,12 @@ struct PlacesView: View {
         }
         .screenList()
         .stage(scene(list))
+        .task { Regions.shared.load() }
+        .task(id: "\(visited.count)|\(Regions.shared.provinces != nil)") {
+            guard let p = Regions.shared.provinces else { return }
+            let seen = provinces
+            turkey = await Task.detached { MapArt.provinces(p, seen: seen, size: CGSize(width: 321, height: 142)) }.value
+        }
         .navigationTitle("Yerler")
     }
 }

@@ -2,7 +2,7 @@ import OSLog
 import SwiftUI
 import TrackerCore
 
-enum AppTab: Int {
+enum AppTab: Int, CaseIterable {
     case today, history, places, passport
 
     var title: String {
@@ -11,6 +11,15 @@ enum AppTab: Int {
         case .history: "Geçmiş"
         case .places: "Yerler"
         case .passport: "Pasaport"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .today: "location.fill"
+        case .history: "clock.fill"
+        case .places: "mappin.and.ellipse"
+        case .passport: "globe.europe.africa.fill"
         }
     }
 }
@@ -40,6 +49,7 @@ enum Route: Hashable {
         switch d.string(forKey: "ac") {
         case "takvim": return [.calendar]
         case "gezi": return [.journeys, .journey("deneme")]
+        case "geziler": return [.journeys]
         case "bolge": return [.regions]
         default: return []
         }
@@ -47,7 +57,7 @@ enum Route: Hashable {
 }
 
 /// Arkada tek harita, önünde kart. Kart üç boyda durur; aşağı çekilince bütünüyle
-/// kapanır ve yalnızca harita kalır. Sekmeler kartın içindedir.
+/// kapanır; harita ve gezinme çubuğu kalır.
 struct RootView: View {
     @Environment(Recorder.self) private var recorder
     @Environment(\.scenePhase) private var phase
@@ -69,7 +79,7 @@ struct RootView: View {
                     controls.padding(.trailing, 16).padding(.top, 8)
                 }
                 if !nav.open {
-                    reopen.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 8).transition(.move(edge: .bottom).combined(with: .opacity))
+                    bar.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, g.safeAreaInsets.bottom > 0 ? -8 : 8).transition(.move(edge: .bottom).combined(with: .opacity))
                     // Bugün'ün ekranı yokken de canlı iz sürsün.
                     if nav.tab == .today, nav.today.isEmpty { Color.clear.frame(width: 0, height: 0).stage(TodayView.scene(recorder)) }
                 }
@@ -96,26 +106,43 @@ struct RootView: View {
     }
 
     /// Kartın örttüğü yükseklik; tam boyda harita zaten görünmez, yeri değişmesin.
-    private func covered(_ room: CGFloat) -> CGFloat { !nav.open ? 0 : nav.detent == Self.low ? Self.lowHeight : room * 0.5 }
+    private func covered(_ room: CGFloat) -> CGFloat { !nav.open ? 96 : nav.detent == Self.low ? Self.lowHeight : room * 0.5 }
 
     private var panel: some View {
         TabView(selection: $nav.tab) {
-            Tab(AppTab.today.title, systemImage: "location.fill", value: AppTab.today) { TodayView() }
-            Tab(AppTab.history.title, systemImage: "clock.fill", value: AppTab.history) { HistoryView() }
-            Tab(AppTab.places.title, systemImage: "mappin.and.ellipse", value: AppTab.places) { PlacesTab() }
-            Tab(AppTab.passport.title, systemImage: "globe.europe.africa.fill", value: AppTab.passport) { PassportView() }
+            Tab(AppTab.today.title, systemImage: AppTab.today.icon, value: AppTab.today) { TodayView() }
+            Tab(AppTab.history.title, systemImage: AppTab.history.icon, value: AppTab.history) { HistoryView() }
+            Tab(AppTab.places.title, systemImage: AppTab.places.icon, value: AppTab.places) { PlacesTab() }
+            Tab(AppTab.passport.title, systemImage: AppTab.passport.icon, value: AppTab.passport) { PassportView() }
         }
     }
 
-    /// Kapalı kartı geri getirir: dokunulur ya da yukarı çekilir.
-    private var reopen: some View {
-        Button { nav.show() } label: {
-            Label(nav.tab.title, systemImage: "chevron.up").font(.headline).padding(.horizontal, 20).frame(minHeight: 48).contentShape(.capsule)
+    /// Kart kapalıyken gezinme çubuğu yerinde kalır: sekmeye dokununca ya da
+    /// yukarı çekince kart açılır. Kartın içindeki sistem çubuğuyla aynı görünür.
+    private var bar: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases, id: \.self) { t in
+                Button { nav.tab = t; nav.show() } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: t.icon).font(.title3).frame(height: 26)
+                        Text(t.title).font(.caption2.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .foregroundStyle(t == nav.tab ? Color.blue : .primary)
+                    .background { if t == nav.tab { Capsule().fill(.primary.opacity(0.1)) } }
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(t == nav.tab ? .isSelected : [])
+                .accessibilityHint("Kartı açar")
+            }
         }
-        .tint(.primary)
+        .padding(4)
         .glass(Capsule())
+        .padding(.horizontal, 28)
+        // Sistemin gezinme çubuğu da yazı boyutuyla büyümez.
+        .dynamicTypeSize(.large)
         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { nav.show() } })
-        .accessibilityHint("Kartı açar")
     }
 
     /// Haritanın düğmeleri tek cam parçada durur.

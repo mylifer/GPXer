@@ -10,7 +10,7 @@ struct JourneysView: View {
     var body: some View {
         List {
             ForEach(list) { j in
-                NavigationLink(value: Route.journey(j.id)) { ItemRow(icon: "suitcase.fill", color: .orange, title: j.name, subtitle: j.dates) }
+                Section { JourneyCard(journey: j).opens(.journey(j.id)).bareRow() }
             }
         }
         .screenList()
@@ -27,6 +27,28 @@ struct JourneysView: View {
             }
         }
         .sheet(item: $editing) { JourneySheet(journey: $0) }
+    }
+}
+
+/// Gezinin kartı: günlerinin izi.
+private struct JourneyCard: View {
+    let journey: Journey
+    @State private var art: MapArt?
+
+    var body: some View {
+        ArtCard(color: .sunset, title: journey.name, subtitle: journey.dates, trailing: { CardArrow() }) {
+            RouteDrawing(art: art ?? MapArt(size: CGSize(width: 361, height: 130)))
+        }
+        .task(id: "\(journey.from)|\(journey.to)|\(History.shared.lines.count)|\(Archive.shared.edition)") {
+            let lines = History.shared.lines, records = Archive.shared.byDay, from = journey.from, to = journey.to
+            art = await Task.detached {
+                var out: [[Double]] = [], seen = Set<String>()
+                for d in Set(lines.keys).union(records.keys).filter({ $0 >= from && $0 <= to }).sorted() {
+                    if let l = lines[d], !l.isEmpty { out += l } else { for r in records[d] ?? [] where seen.insert(r.id).inserted { out += r.lines } }
+                }
+                return MapArt.route(out, size: CGSize(width: 361, height: 130))
+            }.value
+        }
     }
 }
 

@@ -49,7 +49,7 @@ struct JourneyContent {
                 for r in records[name] ?? [] {
                     lines += r.lines.flatMap { visible($0, places) }
                     parts.append(r.name)
-                    meters += r.distance
+                    meters += r.daily(name)[name] ?? 0
                 }
                 extra += meters
             }
