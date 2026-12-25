@@ -28,6 +28,15 @@ enum Clean {
             if d > 2000 && dt > 600 || d > 300 && v > sky { return .cut }
             return d > 300 && v > ground ? .fast : .walk
         }
+        // Saniyede bir kaydedilen uçuşta adımlar 300 m'den kısadır: hız 10 saniye
+        // boyunca sürüyorsa titreme değil uçaktır.
+        for k in steps.indices where steps[k] == .walk {
+            guard let a = p[k].t, let b = p[k + 1].t, b > a, meters(p[k].lat, p[k].lon, p[k + 1].lat, p[k + 1].lon) / max(b - a, least) > ground else { continue }
+            func far(_ n: Int) -> Bool { p[n].t.map { abs($0 - a) >= 10 } ?? true }
+            let n = (k + 1..<p.count).first(where: far) ?? (0..<k).last(where: far)
+            guard let n, let t = p[n].t, t != a else { continue }
+            if meters(p[k].lat, p[k].lon, p[n].lat, p[n].lon) / max(abs(t - a), least) > ground { steps[k] = .fast }
+        }
         // Hızlı adımlar uçak gibi düz ve uzun gidiyorsa uçuştur, değilse sıçrama.
         var i = 0
         while i < steps.count {

@@ -2,13 +2,17 @@ import Observation
 import SwiftUI
 import TrackerCore
 
-/// Hangi ekranda ne seçili. Kart kapanınca içindeki ekranlar yok olur; yeniden
-/// açılınca kaldığı yerden sürsün diye seçimler burada durur.
+/// Kartın boyu ve hangi ekranda ne seçili. Uygulama kapanana dek ekranlar
+/// kaldığı yerden sürsün diye seçimler burada durur.
 @MainActor @Observable
 final class Nav {
     static let shared = Nav()
+    /// Kapalı kart: yalnızca gezinme çubuğu. Çubuk kartın içindedir, bu yüzden
+    /// kart hangi boya çekilirse çekilsin yerinden kaybolmaz.
+    static let peek = PresentationDetent.height(64)
     static let half = PresentationDetent.fraction(0.5)
-    /// Yarım boyun hemen altındaki eşik: kart burada durmaz, kapanır. Böylece
+    /// Yarım boyun hemen altındaki eşik: kart burada durmaz, küçülür (alttan
+    /// geliyorsa açılır). Böylece
     /// sistemin istediği uzun çekme yerine kısa bir çekme yeter.
     static let edge = PresentationDetent.fraction(0.42)
 
@@ -26,9 +30,13 @@ final class Nav {
         }
     }
 
-    /// Kart açık mı; kapalıyken yalnızca harita görünür.
-    var open = !UserDefaults.standard.bool(forKey: "kapali")
-    var detent = UserDefaults.standard.bool(forKey: "buyuk") ? PresentationDetent.large : Nav.half
+    var detent = UserDefaults.standard.bool(forKey: "kapali") ? Nav.peek : UserDefaults.standard.bool(forKey: "buyuk") ? PresentationDetent.large : Nav.half
+    /// Kartın boyu yalnızca gezinme çubuğuna yetiyor: içindeki ekran çizilmez.
+    var low = UserDefaults.standard.bool(forKey: "kapali")
+    /// Kart çekildi, yalnızca gezinme çubuğu duruyor.
+    var folded: Bool { detent == Self.peek }
+    /// Ayarlar açık mı.
+    var settings = UserDefaults.standard.string(forKey: "ac") == "ayarlar"
     /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
     var tab = AppTab(rawValue: UserDefaults.standard.integer(forKey: "sekme")) ?? .today
 
@@ -51,17 +59,16 @@ final class Nav {
 
     /// Kartı yarım boyda açar.
     func show() {
-        asked = open && detent != Self.half
+        asked = detent != Self.half
         detent = Self.half
-        open = true
     }
 
     /// Boyu parmak değil uygulama değiştirdi.
     @ObservationIgnored private var asked = false
 
-    /// Kart aşağı çekildi: hangi boydan olursa olsun kapanır.
+    /// Kart aşağı çekildi: hangi boydan olursa olsun çubuğa dek küçülür.
     func resized(from old: PresentationDetent, to new: PresentationDetent) {
         defer { asked = false }
-        if new == Self.edge || old == .large && new == Self.half && !asked { open = false }
+        if new == Self.edge { detent = old == Self.peek ? Self.half : Self.peek } else if old == .large, new == Self.half, !asked { detent = Self.peek }
     }
 }

@@ -5,7 +5,6 @@ import TrackerCore
 struct TodayView: View {
     @Environment(Recorder.self) private var recorder
     @Bindable private var nav = Nav.shared
-    @State private var settings = UserDefaults.standard.string(forKey: "ac") == "ayarlar"
     @State private var note: UserNote?
     @State private var confirmStop = false
     private var data: AppData { .shared }
@@ -13,7 +12,8 @@ struct TodayView: View {
 
     var body: some View {
         // Bugünün akışı ekrandaki izden: `History` yarım saatte bir yenilenir.
-        let items = recorder.drawn > 0 ? DayFlow.items(recorder.today, fixes: data.fixes, learned: data.learned, airports: data.airports) : []
+        // Kart çubuğa dek küçükken akış görünmez, hesaplanmaz.
+        let items = recorder.drawn > 0 && !nav.low ? DayFlow.items(recorder.today, fixes: data.fixes, learned: data.learned, airports: data.airports) : []
         NavigationStack(path: $nav.today) {
             List {
                 if !recorder.warnings.isEmpty {
@@ -32,7 +32,7 @@ struct TodayView: View {
                 if let g = recorder.guide { guide(g) }
                 if !items.isEmpty {
                     // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
-                    if DayTotals(items).seconds > 0 { Section { DayCard(title: Date().formatted(.dateTime.day().month(.wide).weekday(.wide)), distance: Fmt.distance(DayTotals(items).meters), facts: Array(metrics(items).dropFirst()), strip: DayStrip(items, day: Date())).bareRow() } }
+                    if DayTotals(items).seconds > 0 { Section { DayCard(title: Date().formatted(.dateTime.day().month(.wide).weekday(.wide)), distance: Fmt.distance(DayTotals(items).meters), facts: Array(metrics(items).dropFirst()), strip: DayStrip(items, day: Date()), arrow: true).opens(.day(name)).bareRow() } }
                     Section {
                         ForEach(items.suffix(4)) { i in
                             Button { nav.today.append(.day(name)) } label: { FlowRow(item: i, day: name, last: i.id == items.last?.id) }.buttonStyle(.plain)
@@ -51,12 +51,10 @@ struct TodayView: View {
                         note = UserNote(t: Date().timeIntervalSince1970, lat: h.lat, lon: h.lon, text: "")
                     }
                     .disabled(!recorder.recording)
-                    Button("Ayarlar", systemImage: "gearshape") { settings = true }
                 }
             }
             .stage(Self.scene(recorder))
             .navigationDestination(for: Route.self) { $0.screen }
-            .sheet(isPresented: $settings) { SettingsView() }
             .sheet(item: $note) { NoteSheet(note: $0) }
             .confirmationDialog("Konum kaydı kapatılsın mı?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Kaydı Kapat", role: .destructive) { recorder.stop() }

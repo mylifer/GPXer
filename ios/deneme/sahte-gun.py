@@ -65,7 +65,7 @@ json.dump({"version": 1, "replaces": True, "notes": {},
 # Bilgisayarların eşitleme alanı: eski bir kayıt ve telefonun aynı gününün kopyası.
 kayitlar = docs + "/deneme/GPXer-esitleme/kayitlar"
 os.makedirs(kayitlar, exist_ok=True)
-nokta = "".join(f'<trkpt lat="{41.0082 + i * 1e-3:.5f}" lon="28.97840"><time>2020-05-01T08:{i:02d}:00Z</time></trkpt>' for i in range(30))
+nokta = "".join(f'<trkpt lat="{41.0082 + i * 1.5e-4:.6f}" lon="{28.9784 + 2e-3 * math.sin(i / 25):.6f}"><ele>{60 + 40 * math.sin(i / 40) + rnd.gauss(0, 0.5):.1f}</ele><time>2020-05-01T08:{i // 12:02d}:{i % 12 * 5:02d}Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>{rnd.randint(110, 150)}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>' for i in range(300))
 for ad in ("eski-gezi", day.strftime("GPXer-%Y-%m-%d")):
-    with open(f"{kayitlar}/{ad}.gpx", "w") as f: f.write(f'<gpx version="1.1"><trk><name>{ad}</name><trkseg>{nokta}</trkseg></trk></gpx>')
+    with open(f"{kayitlar}/{ad}.gpx", "w") as f: f.write(f'<gpx version="1.1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><name>{ad}</name><trkseg>{nokta}</trkseg></trk></gpx>')
 print(day.strftime("%Y-%m-%d"))

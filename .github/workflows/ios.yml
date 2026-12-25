@@ -166,6 +166,15 @@ jobs:
           r = json.load(open(sys.argv[1]))["records"]
           assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
           PY
+          # Dosyadan okunan ayrıntılar: hız, rakım, nabız; kaydın ve ayının ekranı.
+          ekran kayit-detay -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -deneme YES -buyuk YES
+          ekran ay-dosya -sekme 1 -ac ay -ay 2020-05 -deneme YES -buyuk YES
+          python3 - "$DATA/Library/Caches/ayrinti" <<'PY'
+          import glob, json, sys
+          d = json.load(open(glob.glob(sys.argv[1] + "/*.json")[0]))["detail"]
+          m = list(d["days"].values())[0]
+          assert 2.5 < m["meters"] / m["moving"] < 4.5 and m["gain"] > 100 and m["hrCount"] == 300, m
+          PY
           # Süren günü de alan masaüstü: bugün, bitmediği işaretlenerek yazılır.
           python3 - "$D/GPXer-telefon" <<'PY'
           import json, sys
@@ -274,11 +283,13 @@ jobs:
             ekran $T-gizli -sekme 1 -buyuk YES -arsivGizli YES
             ekran $T-pasaport-yil -sekme 3 -donem Yıl -buyuk YES -kaydir 0.6
             ekran $T-bolge -sekme 2 -ac bolge
+            ekran $T-ay -sekme 1 -ac ay -buyuk YES
             ekran $T-takvim -sekme 1 -ac takvim -takvimGun "$GUN" -buyuk YES
           else
             ekran $T-bugun-buyuk -sekme 0 -buyuk YES
             ekran $T-gecmis-buyuk -sekme 1 -buyuk YES
             ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
+            ekran $T-ay -sekme 1 -ac ay
             ekran $T-pasaport-buyuk -sekme 3 -buyuk YES -resim YES
             ekran $T-pasaport-son -sekme 3 -buyuk YES -kaydir 1
             ekran $T-pasaport-ay -sekme 3 -donem Ay -buyuk YES
@@ -295,3 +306,34 @@ jobs:
           name: iphone-ekranlar-${{ matrix.tema }}
           path: ios/GPXerTracker/out
           if-no-files-found: ignore
+
+  parmak:
+    name: Kartı çekme (benzetici)
+    needs: app
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: uygulama
+      - run: tar -xzf uygulama.tgz
+      # Kart gerçek dokunuşla çekilir; gezinme çubuğu bir an bile kaybolmamalı.
+      - name: Parmakla dene
+        run: |
+          ID=com.mylifer.gpxer.tracker
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" GPXerTracker.app
+          xcrun simctl privacy "$UDID" grant location-always $ID
+          xcrun simctl privacy "$UDID" grant motion $ID || true
+          python3 ios/deneme/sahte-gun.py "$(xcrun simctl get_app_container "$UDID" $ID data)/Documents"
+          cd ios/deneme/parmak
+          xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov & V=$!
+          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build > test.log 2>&1 || S=$?
+          grep -E "çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
+          kill -INT $V; wait $V || true
+          swift kareler.swift kayit.mov kareler.jpg 0.15 74 32 || true
+          [ -f kareler.jpg ] && echo "EKRAN parmak $(base64 -i kareler.jpg | tr -d '\n')"
+          exit $S

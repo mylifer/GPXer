@@ -185,6 +185,14 @@ final class Archive {
         }
     }
 
+    /// Kaydın hız, rakım ve nabız ayrıntıları; dosyaya ulaşılamazsa nil.
+    func detail(_ id: String) async -> TrackDetail? {
+        await loading?.value
+        guard let stamp = index.stamps[id] else { return nil }
+        let folder = Self.folder
+        return await Task.detached(priority: .userInitiated) { DetailCache.load(id, stamp: stamp, from: folder) }.value
+    }
+
     /// Tarama sürerken: ilerleme yazılır, okunanlar saklanır. Uygulama yarıda
     /// kapanırsa kalan yerden sürer, her şey baştan okunmaz.
     private func step(_ done: Int, _ total: Int, _ part: Index?, _ started: Int) async {

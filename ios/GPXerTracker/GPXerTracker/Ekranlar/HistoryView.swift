@@ -93,7 +93,7 @@ struct HistoryView: View {
                                 if let r = i.record { NavigationLink(value: Route.record(r.id)) { RecordRow(record: r, thumb: i.thumb, slot: true) } }
                                 else if let d = i.day { NavigationLink(value: Route.day(d.day)) { DayRow(day: d.day, summary: d, thumb: i.thumb, slot: true) } }
                             }
-                        } header: { SectionHead(title: m.title, detail: Fmt.distance(m.meters)) }
+                        } header: { SectionHead(title: m.title, detail: Fmt.distance(m.meters), all: m.id.isEmpty ? nil : .month(m.id), allTitle: "Ayrıntılar") }
                     }
                     if shown.isEmpty, edition > 0, archive.progress == nil, !history.loading {
                         ContentUnavailableView(filtered ? "Bu seçimde kayıt yok" : "Henüz kayıt yok", systemImage: "clock", description: Text(filtered ? "Süzgeci değiştirin." : "Bugün sekmesinden konum kaydını açın.")).bareRow()
@@ -204,6 +204,8 @@ struct RecordRow: View {
 struct RecordView: View {
     @Environment(Recorder.self) private var recorder
     let id: String
+    @State private var detail: TrackDetail?
+    @State private var loaded = false
 
     /// Parçalar arasındaki boşluk düz geçilir.
     private func line(_ record: ArchiveRecord) -> [(lat: Double, lon: Double)] {
@@ -223,11 +225,8 @@ struct RecordView: View {
             Section {
                 DayCard(title: record.start.map { Date(timeIntervalSince1970: $0).formatted(.dateTime.day().month(.wide).year()) } ?? "Tarihsiz", distance: Fmt.distance(record.total), facts: facts(record)).bareRow()
             }
+            details(record)
             Section {
-                if let a = record.start {
-                    LabeledContent("Başlangıç", value: Fmt.clock(a))
-                }
-                if let b = record.end { LabeledContent("Bitiş", value: Fmt.clock(b)) }
                 LabeledContent("Kaynak", value: ArchiveRecord.phoneDay(record.id) == nil ? "Bilgisayar" : "iPhone")
             }
             Section {
@@ -240,7 +239,40 @@ struct RecordView: View {
         .screenList()
         .navigationTitle(record.name)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(id)|\(record.distance)|\(record.end ?? 0)") {
+            detail = await Archive.shared.detail(id)
+            loaded = true
+        }
         .stage(MapScene(key: "kayit-" + id, lines: [.init(id: "kayit-" + id, parts: record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
+    }
+
+    @ViewBuilder private func details(_ r: ArchiveRecord) -> some View {
+        if let d = detail {
+            Section("Ayrıntılar") { FactGrid(facts: facts(r, d.total)) }
+            if d.days.count > 1 {
+                Section("Gün Gün") {
+                    ForEach(d.days.keys.sorted().filter { !$0.isEmpty }, id: \.self) { k in
+                        let m = d.days[k]!
+                        ItemRow(icon: "calendar", color: .indigo, title: LogStore.date(k).map(Fmt.day) ?? k, subtitle: m.averageSpeed.map { "Ort. \(Fmt.speedNumber($0)), en çok \(Fmt.speed(m.maxSpeed ?? $0))" }, value: Fmt.distance(r.days?[k] ?? m.meters))
+                    }
+                }
+            }
+            ProfileSections(profile: d.profile)
+        } else {
+            Section("Ayrıntılar") {
+                if loaded { Text("Hız ve rakım için kaydın dosyası gerekir; GPXer klasörüne şu an ulaşılamıyor.").font(.subheadline).foregroundStyle(.secondary) } else { ProgressView().frame(maxWidth: .infinity) }
+            }
+        }
+    }
+
+    private func facts(_ r: ArchiveRecord, _ m: TrackMetrics) -> [Fact] {
+        let long = (r.days?.count ?? 1) > 1
+        var f = m.facts(long ? Fmt.short : Fmt.clock)
+        if let p = m.paused, !long { f.append(Fact(label: "Duraklama", value: Fmt.duration(p))) }
+        if let a = r.start { f.append(Fact(label: "Başlangıç", value: Fmt.clock(a), note: long ? Fmt.short(a) : nil)) }
+        if let b = r.end { f.append(Fact(label: "Bitiş", value: Fmt.clock(b), note: long ? Fmt.short(b) : nil)) }
+        f.append(Fact(label: "Nokta Sayısı", value: m.points.formatted()))
+        return f
     }
 
     private func facts(_ r: ArchiveRecord) -> [(label: String, value: String)] {

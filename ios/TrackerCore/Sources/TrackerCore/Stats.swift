@@ -21,6 +21,8 @@ public struct DaySummary: Codable, Equatable, Identifiable, Sendable {
     public var trips: [Trip]
     public var stays: [Stay]
     public var districts: [String]
+    /// Hız, süre, rakım ve nabız; eski önbellekte yok.
+    public var metrics: TrackMetrics?
     public var id: String { day }
     public var meters: Double { trips.reduce(0) { $0 + $1.meters } }
 
@@ -36,6 +38,7 @@ public struct DaySummary: Codable, Equatable, Identifiable, Sendable {
             }
         }
         districts = found.sorted()
+        metrics = TrackDetail(track).total
     }
 }
 

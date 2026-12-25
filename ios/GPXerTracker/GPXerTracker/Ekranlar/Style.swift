@@ -87,3 +87,23 @@ extension [Segment] {
         }
     }
 }
+
+/// Uygulamanın teması. Pencereye verilir: açık sayfalar ve harita da uyar.
+enum Theme: String, CaseIterable {
+    case system, light, dark
+    static let key = "tema"
+    static var current: Theme { Theme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system }
+
+    var title: String {
+        switch self {
+        case .system: "Sistem"
+        case .light: "Açık"
+        case .dark: "Koyu"
+        }
+    }
+
+    @MainActor func apply() {
+        let s: UIUserInterfaceStyle = self == .system ? .unspecified : self == .light ? .light : .dark
+        for case let x as UIWindowScene in UIApplication.shared.connectedScenes { for w in x.windows where w.overrideUserInterfaceStyle != s { w.overrideUserInterfaceStyle = s } }
+    }
+}

@@ -151,13 +151,14 @@ struct SectionHead: View {
     let title: String
     var detail: String?
     var all: Route?
+    var allTitle = "Tümünü Gör"
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
             Spacer()
             if let detail { Text(detail).font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary).monospacedDigit() }
-            if let all { NavigationLink("Tümünü Gör", value: all).font(.subheadline).fontWeight(.regular).foregroundStyle(.blue) }
+            if let all { NavigationLink(allTitle, value: all).font(.subheadline).fontWeight(.regular).foregroundStyle(.blue) }
         }
     }
 }

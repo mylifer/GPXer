@@ -55,12 +55,19 @@ Arkadaki harita bu sekmede uydu görüntüsüdür.
   (`Rolling`, `Drawn`, `arrives`); süren animasyon ve zamanlayıcı yoktur.
 - Ekranlar arşivin `edition` sayısı değişmedikçe yeniden hesaplamaz.
 - Arkadayken arşiv okunmaz, harita durur.
+- Bilgisayar kaydının ayrıntısı yalnızca ekranı (ya da ayı) açılınca dosyadan
+  okunur ve saklanır (`DetailCache`); açılışta ve taramada hesap yapılmaz.
+  Grafikler en çok 120 noktadır.
 
 ## Davranış
 
-- Kart yarım ya da tam boyda durur; hangi boydan olursa olsun kısa bir çekiş
-  kapatmaya yeter, yalnızca harita ve gezinme çubuğu kalır. Sekmeye dokununca kart o sekmeyle açılır. Seçimler `Nav`'da durduğu için kaldığı yerden açılır.
-
+- Kart hiç kapanmaz; yarım ya da tam boydan kısa bir çekişle gezinme çubuğuna
+  dek küçülür (`Nav.peek`). Çubuk kartın içindedir, bu yüzden çekerken de yerinde
+  kalır. Çubuk boyundayken içerik çizilmez. Sekmeye dokununca kart açılır.
+- Haritanın sol üstünde Ayarlar, sağ üstünde harita düğmeleri durur. Uygulamanın
+  bütün ayarları `SettingsView`'dadır.
+- Hız, süre, rakım ve nabız gün, kayıt ve ay ekranlarında aynı parçalarla
+  gösterilir (`Details.swift`). Ölçülemeyen değer yazılmaz.
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
 - Kayıt sürekli açık kalan bir ayardır: düğme değil, Bugün'ün ilk bölümündeki
   "Konum Kaydı" anahtarıdır; kapatırken onay istenir.

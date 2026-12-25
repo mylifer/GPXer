@@ -8,6 +8,7 @@ struct DayView: View {
     @Environment(Recorder.self) private var recorder
     /// Düzeltilmemiş iz; düzeltmeler gösterirken uygulanır.
     @State private var raw: [Segment]?
+    @State private var detail: DayDetail?
     @State private var moving: DayItem?
     @State private var naming: NamedPlace?
     @State private var note: UserNote?
@@ -32,7 +33,12 @@ struct DayView: View {
             if track == nil { ProgressView().frame(maxWidth: .infinity).bareRow() } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash").bareRow() }
             if !items.isEmpty {
                 Section { card(items).bareRow() } footer: { if !photoState.isEmpty { Text(photoState) } }
+                if let d = detail { Section("Ayrıntılar") { FactGrid(facts: d.facts) } }
                 Section("Günün Akışı") { ForEach(items) { i in row(i, items, track ?? []) } }
+                if let d = detail {
+                    if !d.modes.isEmpty { Section("Ulaşım") { ForEach(d.modes, id: \.mode) { m in ItemRow(mode: m.mode, meters: m.meters, seconds: m.seconds, max: m.max) } } }
+                    ProfileSections(profile: d.profile)
+                }
             }
             if !notes.isEmpty {
                 Section("Notlar") {
@@ -70,6 +76,13 @@ struct DayView: View {
         .task {
             guard let d = LogStore.date(day) else { return }
             raw = await Task.detached { LogStore.track(localDay: d) }.value
+        }
+        // İz ya da türler değişince arka planda çıkarılır; ekran çizilirken hesap yapılmaz.
+        .task(id: "\(raw != nil)|\(edits.map(\.id))|\(data.fixes.count)|\(data.fixes.last?.mode.rawValue ?? "")") {
+            guard let track, !track.isEmpty else { return }
+            let items = flow(track)
+            let d = await Task.detached(priority: .userInitiated) { DayDetail(track, items: items) }.value
+            if !Task.isCancelled { detail = d }
         }
         .sheet(item: $naming) { PlaceSheet(place: $0) }
         .sheet(item: $moving) { i in MoveStaySheet(item: i) { data.add($0) } }

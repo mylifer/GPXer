@@ -26,7 +26,7 @@ enum AppTab: Int, CaseIterable {
 
 /// Uygulamanın her yerinden geçilen ekranlar.
 enum Route: Hashable {
-    case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String)
+    case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), month(String)
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -38,6 +38,7 @@ enum Route: Hashable {
         case .calendar: CalendarView()
         case .regions: RegionsView()
         case .record(let id): RecordView(id: id)
+        case .month(let m): MonthView(month: m)
         }
     }
 
@@ -51,13 +52,15 @@ enum Route: Hashable {
         case "gezi": return [.journeys, .journey("deneme")]
         case "geziler": return [.journeys]
         case "bolge": return [.regions]
+        case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
+        case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
         default: return []
         }
     }
 }
 
 /// Arkada tek harita, önünde kart. Kart yarım ya da tam boyda durur; aşağı
-/// çekilince kapanır; harita ve gezinme çubuğu kalır.
+/// çekilince gezinme çubuğuna dek küçülür. Çubuk kartın içindedir ve hiç kapanmaz.
 struct RootView: View {
     @Environment(Recorder.self) private var recorder
     @Environment(\.scenePhase) private var phase
@@ -71,27 +74,22 @@ struct RootView: View {
     var body: some View {
         GeometryReader { g in
             let room = g.size.height + g.safeAreaInsets.bottom
-            ZStack(alignment: .topTrailing) {
+            ZStack(alignment: .top) {
                 if asleep { Color(.systemBackground).ignoresSafeArea() } else {
                     StageMap(scene: stage.scene, satellite: stage.look == .satellite || stage.scene.satellite, bottom: max(0, covered(room) - g.safeAreaInsets.bottom), locate: stage.locate).ignoresSafeArea()
-                    controls.padding(.trailing, 16).padding(.top, 8)
-                }
-                if !nav.open {
-                    bar.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, g.safeAreaInsets.bottom > 0 ? -8 : 8).transition(.move(edge: .bottom).combined(with: .opacity))
-                    // Bugün'ün ekranı yokken de canlı iz sürsün.
-                    if nav.tab == .today, nav.today.isEmpty { Color.clear.frame(width: 0, height: 0).stage(TodayView.scene(recorder)) }
+                    HStack(alignment: .top) { settings; Spacer(); controls }.padding(.horizontal, 16).padding(.top, 8)
                 }
             }
-            .animation(.smooth, value: nav.open)
         }
-        .sheet(isPresented: $nav.open) {
+        .sheet(isPresented: .constant(true)) {
             panel
                 .onAppear { Logger(subsystem: "gpxer", category: "ekran").notice("kart açıldı: \(ProcessInfo.processInfo.systemUptime - started) sn") }
-                .presentationDetents([Nav.edge, Nav.half, .large], selection: $nav.detent)
+                .presentationDetents([Nav.peek, Nav.edge, Nav.half, .large], selection: $nav.detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Nav.half))
                 .presentationContentInteraction(.scrolls)
                 .presentationBackground(Color(.systemGroupedBackground))
                 .presentationDragIndicator(.visible)
+                .interactiveDismissDisabled()
                 .onChange(of: nav.detent) { nav.resized(from: $0, to: $1) }
         }
         // Benzetici denemesi: `-cek YES` kartı parmakla kısa çekilmiş gibi bırakır.
@@ -102,6 +100,7 @@ struct RootView: View {
         }
         // Rota izleme başlayınca bugüne dönülür.
         .onChange(of: recorder.guide?.id) { _, g in if g != nil { nav.tab = .today; nav.show() } }
+        .onAppear { Theme.current.apply() }
         .task(id: phase) {
             guard phase == .background else { asleep = false; return }
             // Sistem uygulama değiştirici için ekranın resmini çeksin diye beklenir.
@@ -111,43 +110,31 @@ struct RootView: View {
     }
 
     /// Kartın örttüğü yükseklik; tam boyda harita zaten görünmez, yeri değişmesin.
-    private func covered(_ room: CGFloat) -> CGFloat { nav.open ? room * 0.5 : 96 }
+    private func covered(_ room: CGFloat) -> CGFloat { nav.folded ? 96 : room * 0.5 }
 
     private var panel: some View {
-        TabView(selection: $nav.tab) {
-            Tab(AppTab.today.title, systemImage: AppTab.today.icon, value: AppTab.today) { TodayView() }
-            Tab(AppTab.history.title, systemImage: AppTab.history.icon, value: AppTab.history) { HistoryView() }
-            Tab(AppTab.places.title, systemImage: AppTab.places.icon, value: AppTab.places) { PlacesTab() }
-            Tab(AppTab.passport.title, systemImage: AppTab.passport.icon, value: AppTab.passport) { PassportView() }
+        // Kart küçükken seçili sekmeye yeniden dokunmak da kartı açar.
+        TabView(selection: Binding(get: { nav.tab }, set: { nav.tab = $0; if nav.folded { nav.show() } })) {
+            Tab(AppTab.today.title, systemImage: AppTab.today.icon, value: AppTab.today) { page(TodayView()) }
+            Tab(AppTab.history.title, systemImage: AppTab.history.icon, value: AppTab.history) { page(HistoryView()) }
+            Tab(AppTab.places.title, systemImage: AppTab.places.icon, value: AppTab.places) { page(PlacesTab()) }
+            Tab(AppTab.passport.title, systemImage: AppTab.passport.icon, value: AppTab.passport) { page(PassportView()) }
         }
+        // Çekerken her karede değil, yalnızca eşik geçilince çalışır.
+        .onGeometryChange(for: Bool.self) { $0.size.height < 190 } action: { nav.low = $0 }
+        .sheet(isPresented: $nav.settings) { SettingsView() }
     }
 
-    /// Kart kapalıyken gezinme çubuğu yerinde kalır: sekmeye dokununca ya da
-    /// yukarı çekince kart açılır. Kartın içindeki sistem çubuğuyla aynı görünür.
-    private var bar: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases, id: \.self) { t in
-                Button { nav.tab = t; nav.show() } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.title3).frame(height: 26)
-                        Text(t.title).font(.caption2.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .foregroundStyle(t == nav.tab ? Color.blue : .primary)
-                    .background { if t == nav.tab { Capsule().fill(.primary.opacity(0.16)) } }
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(t == nav.tab ? .isSelected : [])
-                .accessibilityHint("Kartı açar")
-            }
-        }
-        .padding(4)
-        .glass(Capsule())
-        .padding(.horizontal, 28)
-        // Sistemin gezinme çubuğu da yazı boyutuyla büyümez.
-        .dynamicTypeSize(.large)
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -20 { nav.show() } })
+    /// Kart çubuğa dek küçülünce ekranın başlığı çubuğun arkasında görünmesin.
+    private func page(_ screen: some View) -> some View {
+        screen.opacity(nav.low ? 0 : 1).animation(.easeOut(duration: 0.15), value: nav.low).accessibilityHidden(nav.low)
+    }
+
+    private var settings: some View {
+        Button { nav.settings = true } label: { control("gearshape") }
+            .accessibilityLabel("Ayarlar")
+            .tint(.primary)
+            .glass(Circle())
     }
 
     /// Haritanın düğmeleri tek cam parçada durur.

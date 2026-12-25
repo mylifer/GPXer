@@ -1,75 +1,47 @@
 import SwiftUI
 import TrackerCore
 
+/// Uygulamanın bütün ayarları: kayıt, görünüm, bildirimler, veriler, gizlilik.
 struct SettingsView: View {
     @AppStorage(Lock.key) private var lock = false
+    @AppStorage(Theme.key) private var theme = Theme.system
     @State private var alerts = Alerts.enabled
     @State private var districts = Alerts.districtsEnabled
     @State private var live = LiveTrip.enabled
-    @State private var picking = false
-    @State private var place: NamedPlace?
-    @State private var backup: BackupSheet.Purpose?
+    @State private var confirmStop = false
+    @Bindable private var stage = MapStage.shared
+    @Bindable private var recorder = Recorder.shared
     @Environment(\.dismiss) private var dismiss
-    private var transfer: Transfer { .shared }
-    private var vault: Backup { .shared }
-    private var archive: Archive { .shared }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Button { picking = true } label: { LabeledContent("Klasör", value: transfer.folderName ?? "Seç…") }.tint(.primary)
-                    if transfer.folderName != nil {
-                        Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.folderName != nil && !archive.hidden }, set: {
-                            archive.hidden = !$0
-                            if $0, archive.folderName == nil { archive.useMain() }
-                        }))
-                        if !archive.usesMain, !archive.hidden, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
-                        Button("GPXer Klasörünü Bırak", role: .destructive) { transfer.turnOff() }
-                    }
-                    if let e = transfer.error { Text(e).font(.footnote).foregroundStyle(.orange) }
-                } header: { Text("GPXer Klasörü") } footer: {
-                    Text(transfer.folderName == nil
-                        ? "iCloud Drive'da tek bir klasör seçin; bilgisayardaki GPXer'da da Ayarlar → GPXer klasörü'nde aynısını seçin. Günleriniz oraya yazılır; yerler, notlar ve ulaşım türleri iki yönlü eşitlenir."
-                        : "\(transfer.sent.count) gün aktarıldı. \(today) " + sync)
+                    Toggle(isOn: .init(get: { recorder.recording }, set: { $0 ? recorder.start() : (confirmStop = true) })) { SettingLabel("Konum Kaydı", "location.fill", .green) }
+                    Toggle(isOn: $live) { SettingLabel("Kilit Ekranında Göster", "lock.iphone", .blue) }
+                } header: { Text("Kayıt") } footer: {
+                    Text("Süren yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic Island'da görünür. iOS bunu yalnızca uygulama açıkken başlatır.")
+                }
+                Section("Görünüm") {
+                    Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }
+                    Picker(selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Harita", "map.fill", .teal) }
+                    Toggle(isOn: $recorder.showsRaw) { SettingLabel("Ham GPS Ölçümleri", "circle.dotted", .red) }
                 }
                 Section {
-                    if vault.isOn {
-                        LabeledContent("Klasör", value: vault.folderName ?? "")
-                        LabeledContent("Son Yedek", value: vault.last?.formatted(date: .abbreviated, time: .shortened) ?? "–")
-                        Button("Şimdi Yedekle") { vault.now() }.disabled(vault.busy)
-                        Button("Yedeklemeyi Kapat", role: .destructive) { vault.turnOff() }
-                    } else { Button("Şifreli Yedeği Aç…") { backup = .enable } }
-                    Button("Yedekten Geri Yükle…") { backup = .restore }
-                    if let s = vault.status { HStack { ProgressView(); Text(s) } }
-                    if let e = vault.error { Text(e).font(.footnote).foregroundStyle(.orange) }
-                } header: { Text("Yedek") } footer: {
-                    Text("Bütün kayıtlarınız, yalnızca sizin bildiğiniz parolayla şifrelenip seçtiğiniz klasöre yazılır. Yeni telefonda aynı klasör ve parolayla geri gelir.")
-                }
-                Section {
-                    Toggle("Kayıt Durursa Uyar", isOn: $alerts)
-                    Toggle("Yeni İlçeye Girince Bildir", isOn: $districts)
+                    Toggle(isOn: $alerts) { SettingLabel("Kayıt Durursa Uyar", "exclamationmark.triangle.fill", .orange) }
+                    Toggle(isOn: $districts) { SettingLabel("Yeni İlçeye Girince Bildir", "mappin.and.ellipse", .pink) }
                 } header: { Text("Bildirimler") } footer: { Text("Kayıt 45 dakika kesilirse ya da kapalı unutulursa bildirim gelir.") }
-                Section {
-                    Toggle("Yolculuğu Kilit Ekranında Göster", isOn: $live)
-                } footer: {
-                    Text("Yolculuğun mesafesi ve süresi kilit ekranında ve Dynamic Island'da görünür. iOS bunu yalnızca uygulama açıkken başlatır; evden çıkmadan uygulamayı bir kez açın ya da Kısayollar'dan başlatın.")
+                Section("Veriler") {
+                    link("GPXer Klasörü", "folder.fill", .blue, Transfer.shared.folderName ?? "Seçilmedi", Transfer.shared.error != nil) { FolderSettings() }
+                    link("Yedek", "externaldrive.fill", .gray, Backup.shared.isOn ? "Açık" : "Kapalı", Backup.shared.error != nil) { BackupSettings() }
+                    link("Ad Verilen Yerler", "mappin", .orange, AppData.shared.places.count.formatted()) { PlaceSettings() }
                 }
                 Section {
-                    Toggle("Face ID ile Kilitle", isOn: .init(get: { lock }, set: { on in
+                    Toggle(isOn: .init(get: { lock }, set: { on in
                         // Açmak da kapatmak da telefon sahibini ister.
                         Task { if await Lock.ask(on ? "Kilidi etkinleştirmek için" : "Kilidi kaldırmak için") { lock = on } }
-                    }))
+                    })) { SettingLabel("Face ID ile Kilitle", "faceid", .green) }
                 } header: { Text("Gizlilik") } footer: { Text("Kilit yalnızca ekranı örter; kayıt sürer.") }
-                Section {
-                    ForEach(AppData.shared.places) { p in
-                        Button { place = p } label: {
-                            HStack { Text(p.name); Spacer(); if p.private { Image(systemName: "eye.slash").foregroundStyle(.secondary) } }
-                        }
-                        .tint(.primary)
-                    }
-                    if AppData.shared.places.isEmpty { Text("Henüz yok").foregroundStyle(.secondary) }
-                } header: { Text("Ad Verilen Yerler") } footer: { Text("Bir günün akışında duruşa dokunup ad verebilirsiniz.") }
                 Section {
                     LabeledContent("Arka Planda", value: LoadMeter.shared.summary)
                     LabeledContent("Telefonun Isısı", value: LoadMeter.shared.heat)
@@ -78,13 +50,72 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            .onChange(of: theme) { _, t in t.apply() }
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }
             .onChange(of: live) { _, v in LiveTrip.enabled = v; if v { Recorder.shared.live(start: true) } else { LiveTrip.end() } }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { transfer.choose(u) } }
-            .sheet(item: $place) { PlaceSheet(place: $0) }
-            .sheet(item: $backup) { BackupSheet(purpose: $0) }
+            .confirmationDialog("Konum kaydı kapatılsın mı?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("Kaydı Kapat", role: .destructive) { recorder.stop() }
+            } message: { Text("Yeniden açana kadar gittiğiniz yerler kaydedilmez.") }
         }
+    }
+
+    private func link(_ title: String, _ icon: String, _ color: Color, _ value: String, _ problem: Bool = false, @ViewBuilder to screen: () -> some View) -> some View {
+        NavigationLink(destination: screen) {
+            LabeledContent {
+                if problem { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel("Sorun var") } else { Text(value).lineLimit(1) }
+            } label: { SettingLabel(title, icon, color) }
+        }
+    }
+
+    private var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] ?? "") (\(i?["CFBundleVersion"] ?? ""))"
+    }
+}
+
+/// Renkli simgeli ayar adı.
+private struct SettingLabel: View {
+    let title: String, icon: String, color: Color
+    @ScaledMetric(relativeTo: .body) private var side = 28
+    init(_ t: String, _ i: String, _ c: Color) { title = t; icon = i; color = c }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(.white).frame(width: side, height: side).background(color, in: .circle).accessibilityHidden(true)
+            Text(title)
+        }
+    }
+}
+
+/// Bilgisayarla ortak klasör.
+private struct FolderSettings: View {
+    @State private var picking = false
+    private var transfer: Transfer { .shared }
+    private var archive: Archive { .shared }
+
+    var body: some View {
+        Form {
+            Section {
+                Button { picking = true } label: { LabeledContent("Klasör", value: transfer.folderName ?? "Seç…") }.tint(.primary)
+                if transfer.folderName != nil {
+                    Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.folderName != nil && !archive.hidden }, set: {
+                        archive.hidden = !$0
+                        if $0, archive.folderName == nil { archive.useMain() }
+                    }))
+                    if !archive.usesMain, !archive.hidden, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
+                }
+                if let e = transfer.error { Text(e).font(.footnote).foregroundStyle(.orange) }
+            } footer: {
+                Text(transfer.folderName == nil
+                    ? "iCloud Drive'da tek bir klasör seçin; bilgisayardaki GPXer'da da Ayarlar → GPXer klasörü'nde aynısını seçin. Günleriniz oraya yazılır; yerler, notlar ve ulaşım türleri iki yönlü eşitlenir."
+                    : "\(transfer.sent.count) gün aktarıldı. \(today) " + sync)
+            }
+            if transfer.folderName != nil { Section { Button("GPXer Klasörünü Bırak", role: .destructive) { transfer.turnOff() } } }
+        }
+        .navigationTitle("GPXer Klasörü")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { transfer.choose(u) } }
     }
 
     private var today: String {
@@ -98,10 +129,52 @@ struct SettingsView: View {
             ? "Yerler, notlar ve ulaşım türleri bilgisayarla iki yönlü eşitleniyor."
             : "Bilgisayardaki GPXer'da Ayarlar → GPXer klasörü'nde aynı klasörü seçip “iPhone ile eşitle”yi açınca yerler, notlar ve ulaşım türleri de iki yönlü eşitlenir."
     }
+}
 
-    private var version: String {
-        let i = Bundle.main.infoDictionary
-        return "\(i?["CFBundleShortVersionString"] ?? "") (\(i?["CFBundleVersion"] ?? ""))"
+private struct BackupSettings: View {
+    @State private var backup: BackupSheet.Purpose?
+    private var vault: Backup { .shared }
+
+    var body: some View {
+        Form {
+            Section {
+                if vault.isOn {
+                    LabeledContent("Klasör", value: vault.folderName ?? "")
+                    LabeledContent("Son Yedek", value: vault.last?.formatted(date: .abbreviated, time: .shortened) ?? "–")
+                    Button("Şimdi Yedekle") { vault.now() }.disabled(vault.busy)
+                } else { Button("Şifreli Yedeği Aç…") { backup = .enable } }
+                Button("Yedekten Geri Yükle…") { backup = .restore }
+                if let s = vault.status { HStack { ProgressView(); Text(s) } }
+                if let e = vault.error { Text(e).font(.footnote).foregroundStyle(.orange) }
+            } footer: {
+                Text("Bütün kayıtlarınız, yalnızca sizin bildiğiniz parolayla şifrelenip seçtiğiniz klasöre yazılır. Yeni telefonda aynı klasör ve parolayla geri gelir.")
+            }
+            if vault.isOn { Section { Button("Yedeklemeyi Kapat", role: .destructive) { vault.turnOff() } } }
+        }
+        .navigationTitle("Yedek")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $backup) { BackupSheet(purpose: $0) }
+    }
+}
+
+private struct PlaceSettings: View {
+    @State private var place: NamedPlace?
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(AppData.shared.places) { p in
+                    Button { place = p } label: {
+                        HStack { Text(p.name); Spacer(); if p.private { Image(systemName: "eye.slash").foregroundStyle(.secondary) } }
+                    }
+                    .tint(.primary)
+                }
+                if AppData.shared.places.isEmpty { Text("Henüz yok").foregroundStyle(.secondary) }
+            } footer: { Text("Bir günün akışında duruşa dokunup ad verebilirsiniz.") }
+        }
+        .navigationTitle("Ad Verilen Yerler")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $place) { PlaceSheet(place: $0) }
     }
 }
 

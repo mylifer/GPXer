@@ -21,7 +21,7 @@ final class Recorder: NSObject {
     /// Ekrandaki iz değiştikçe artar.
     private(set) var drawn = 0
     /// Haritada ham ölçümler gösterilsin mi.
-    var showsRaw = false
+    var showsRaw = UserDefaults.standard.bool(forKey: "hamGoster") { didSet { UserDefaults.standard.set(showsRaw, forKey: "hamGoster") } }
     private(set) var warnings: [String] = []
     private(set) var battery: Double?
     /// İzlenen rota (yoksa nil).

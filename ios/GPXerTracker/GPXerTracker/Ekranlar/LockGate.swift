@@ -30,6 +30,7 @@ final class Lock {
         guard enabled, window == nil, let scene else { return }
         let w = UIWindow(windowScene: scene)
         w.windowLevel = .alert + 1
+        w.overrideUserInterfaceStyle = scene.windows.first?.overrideUserInterfaceStyle ?? .unspecified
         w.rootViewController = UIHostingController(rootView: LockView { [weak self] in self?.unlock() })
         w.isHidden = false
         window = w

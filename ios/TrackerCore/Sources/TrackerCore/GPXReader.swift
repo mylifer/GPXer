@@ -21,7 +21,7 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     /// Kaydı okuyan sürümün temizlik kuralı.
     public var rule: Int?
 
-    static let rule = 2
+    static let rule = 3
 
     /// Uçuşuyla birlikte bütün yol.
     public var total: Double { distance + (air ?? 0) }
@@ -81,7 +81,7 @@ extension ArchiveRecord {
 
 /// GPX okur (başka programlarınki de olabilir).
 public final class GPXReader: NSObject, XMLParserDelegate {
-    public struct Point: Equatable, Sendable { public var lat: Double, lon: Double, t: Double? }
+    public struct Point: Equatable, Sendable { public var lat: Double, lon: Double, t: Double?, ele: Float? = nil, hr: Float? = nil }
     public private(set) var name: String?
     public private(set) var creator: String?
     public private(set) var segments: [[Point]] = []
@@ -122,6 +122,8 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         stack.removeLast()
         switch e {
         case "time" where point != nil: point!.t = Self.time(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        case "ele" where point != nil: point!.ele = Float(text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isFinite ? $0 : nil }
+        case "hr" where point != nil: point!.hr = Float(text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isFinite ? $0 : nil }
         case "name" where name == nil && (stack.last == "trk" || stack.last == "metadata" || stack.last == "rte"):
             name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         case "trkpt", "rtept":

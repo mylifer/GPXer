@@ -53,7 +53,7 @@ final class History {
                 let (from, to) = LogStore.dayRange(d)
                 let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
                 let mine = cleared.filter { $0.to > from && $0.from < to }
-                let key = "4|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
+                let key = "5|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
                 if let o = old[name], o.key == key { out[name] = o; continue }
                 changed = true
                 autoreleasepool {

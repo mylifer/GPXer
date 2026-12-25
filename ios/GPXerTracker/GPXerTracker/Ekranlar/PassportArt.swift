@@ -350,9 +350,11 @@ struct DayCard: View {
     let distance: String
     let facts: [(label: String, value: String)]
     var strip: DayStrip?
+    /// Karta dokununca ayrıntılar açılır.
+    var arrow = false
 
     var body: some View {
-        ArtCard(color: .navy, title: title, trailing: { EmptyView() }) {
+        ArtCard(color: .navy, title: title, trailing: { if arrow { CardArrow() } }) {
             VStack(alignment: .leading, spacing: 16) {
                 Rolling(distance).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
                 strip

@@ -307,7 +307,8 @@ struct PassportView: View {
 
     private func chart(_ s: Sums) -> some View {
         let step: Calendar.Component = unit == .all ? .year : unit == .year ? .month : .day
-        return ArtCard(color: .slate, title: unit == .all ? "Yıl Yıl" : unit == .year ? "Ay Ay" : "Gün Gün", subtitle: "Kilometre", trailing: { EmptyView() }) {
+        let month = unit == .month ? period(offset).from.map { Route.month(String(LogStore.dayName($0).prefix(7))) } : nil
+        let card = ArtCard(color: .slate, title: unit == .all ? "Yıl Yıl" : unit == .year ? "Ay Ay" : "Gün Gün", subtitle: month == nil ? "Kilometre" : "Kilometre; hız ve rakım ayrıntıda", trailing: { if month != nil { CardArrow() } }) {
             Chart(s.bars) { b in
                 BarMark(x: .value("Tarih", b.date, unit: step), y: .value("Kilometre", b.km)).foregroundStyle(Color(red: 0.39, green: 0.71, blue: 1)).cornerRadius(4)
             }
@@ -318,6 +319,7 @@ struct PassportView: View {
             .environment(\.colorScheme, .dark)
             .accessibilityLabel("Zamana göre kilometre")
         }
+        return Group { if let month { NavigationLink(value: month) { card }.buttonStyle(.plain) } else { card } }
     }
 
     private func domain(_ s: Sums) -> ClosedRange<Date> {
