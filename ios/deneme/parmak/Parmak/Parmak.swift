@@ -69,6 +69,7 @@ final class Parmak: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(4)
         shot("kucuk")
+        // Kısa dokunuş uygulamayı açar (iOS'un kuralı); büyüten basılı tutmaktır.
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
         sleep(2)
         shot("acik")

@@ -305,10 +305,32 @@ jobs:
           path: ios/GPXerTracker/out
           if-no-files-found: ignore
 
+  # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.
+  ada:
+    name: Dynamic Island (benzetici)
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Benzeticiyi ve uygulamayı hazırla
+        run: ios/deneme/araclar/hazirla.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Island'ı ve kilit ekranını çek
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch "$UDID" $ID -sekme 0 -AppleLanguages "(tr)" -AppleLocale tr_TR || true
+          sleep 15; perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl terminate "$UDID" $ID || true
+          cd ios/deneme/parmak
+          xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
+          S=0; perl -e 'alarm shift; exec @ARGV' 600 xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
+          grep -E "^EKRAN|^ADA|error:|Test Case" test.log || tail -40 test.log
+          perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true
+          exit $S
+
   parmak:
     name: Kartı çekme (benzetici)
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Benzeticiyi ve uygulamayı hazırla
@@ -329,7 +351,7 @@ jobs:
           cd ios/deneme/parmak
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
           xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov & V=$!; T0=$(python3 -c "import time; print(time.time())")
-          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build > test.log 2>&1 || S=$?
+          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -skip-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
           grep -E "^EKRAN|^HARITA|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
           sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           sinirli 60 xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true

@@ -113,25 +113,26 @@ private struct HourChart: View {
     }
 }
 
-/// Dynamic Island'ın küçük hâli: yol gidilen son dört saat.
+/// Dynamic Island'ın küçük hâli: yol gidilen son dört saat. Yol azsa soluk
+/// noktalarla tamamlanır; görünüm günün başında da aynıdır.
 struct MiniBars: View {
-    let bars: [DayChart.Bar]
+    private let bars: [(mode: TravelMode, meters: Int)?]
 
-    /// İki saatten azı çubuk gibi okunmaz; o zaman simge gösterilir.
-    init?(_ chart: DayChart?) {
-        guard let chart else { return nil }
+    init(_ chart: DayChart) {
         let hours = Dictionary(grouping: chart.bars, by: \.hour)
-        bars = hours.keys.sorted().suffix(4).map { h in
-            let all = hours[h]!, main = all.max { $0.meters < $1.meters }!
-            return DayChart.Bar(hour: h, mode: main.mode, meters: all.reduce(0) { $0 + $1.meters })
+        let last = hours.keys.sorted().suffix(4).map { h -> (mode: TravelMode, meters: Int)? in
+            let all = hours[h]!
+            return (all.max { $0.meters < $1.meters }!.mode, all.reduce(0) { $0 + $1.meters })
         }
-        if bars.count < 2 { return nil }
+        bars = Array(repeating: nil, count: 4 - last.count) + last
     }
 
     var body: some View {
-        let top = Double(max(1, bars.map(\.meters).max() ?? 1))
+        let top = Double(max(1000, bars.map { $0?.meters ?? 0 }.max() ?? 0))
         HStack(alignment: .bottom, spacing: 2.5) {
-            ForEach(bars, id: \.hour) { b in Capsule().fill(b.mode.live).frame(width: 4, height: max(4, 18 * Double(b.meters) / top)) }
+            ForEach(bars.indices, id: \.self) { i in
+                Capsule().fill(bars[i]?.mode.live ?? .white.opacity(0.35)).frame(width: 4, height: max(4, 18 * Double(bars[i]?.meters ?? 0) / top))
+            }
         }
         .frame(height: 18, alignment: .bottom)
         .accessibilityHidden(true)

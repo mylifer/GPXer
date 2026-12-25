@@ -146,7 +146,7 @@ struct TripWidget: Widget {
                     .dynamicTypeSize(...DynamicTypeSize.large)
                 }
             } compactLeading: {
-                if !c.isStale, let bars = MiniBars(c.state.chart) { bars } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
+                if !c.isStale, let chart = c.state.chart { MiniBars(chart) } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
             } compactTrailing: {
                 Text(km(c.state.today)).font(.subheadline.weight(.semibold)).monospacedDigit()
             } minimal: {

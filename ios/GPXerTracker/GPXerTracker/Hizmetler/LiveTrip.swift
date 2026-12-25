@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import OSLog
 import TrackerCore
 
 /// Canlı Etkinlik: yolculuk kilit ekranında ve Dynamic Island'da görünür.
@@ -46,10 +47,15 @@ enum LiveTrip {
     static func start(_ real: TripActivity.ContentState) {
         let s = shown(real)
         guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // Sekiz saatlik süre uygulama her açıldığında baştan başlasın.
-        if let a = running.first, Date().timeIntervalSince(a.attributes.started) < 3600 { return update(s) }
+        // Sekiz saatlik süre uygulama her açıldığında baştan başlasın. Eski sürümün
+        // başlattığı etkinlik eski görünümüyle kalmasın diye güncellemede yenilenir.
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String, same = UserDefaults.standard.string(forKey: "canliSurum") == build
+        if same, let a = running.first, Date().timeIntervalSince(a.attributes.started) < 3600 { return update(s) }
         end()
-        _ = try? Activity.request(attributes: TripActivity(started: Date()), content: content(s))
+        do {
+            _ = try Activity.request(attributes: TripActivity(started: Date()), content: content(s))
+            UserDefaults.standard.set(build, forKey: "canliSurum")
+        } catch { Logger(subsystem: "gpxer", category: "canli").error("başlamadı: \(error)") }
     }
 
     static func update(_ real: TripActivity.ContentState) {
