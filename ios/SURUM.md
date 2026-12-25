@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.7.0
+- Pasaport geri geldi: renkli kartların resmi kendi izlerinizden çizilir.
+  İzlerinizin haritası, il ve ülke damgaları, gezilen iller, en uzun gün,
+  ulaşım ve en çok kalınan yerler. Hafta, ay, yıl ve tüm zamanlar.
+- Kart aşağı çekilince tamamen kapanır, yalnızca harita kalır. Alttaki düğme
+  kaldığınız yerden geri açar.
+- Süren gün de bilgisayara gider: yolda birkaç dakikada bir ve bir yere
+  varınca. Bilgisayarda GPXer 0.9.54 gerekir.
+
 0.6.0
 - Arayüz baştan kuruldu: tek yazı ölçeği, sistemin kendi listeleri, sade
   renkler. Renk geçişli kartlar ve büyük harfli başlıklar kalktı.
