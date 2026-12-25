@@ -5,26 +5,52 @@ import TrackerCore
 
 /// Canlı Etkinlik: yolculuk kilit ekranında ve Dynamic Island'da görünür.
 /// iOS onu yalnızca uygulama öndeyken (ya da Kısayollar'la) başlatmaya izin
-/// verir; güncellemesi arka planda da olur. Sekiz saat sonra sistem bitirir.
+/// verir; güncellemesi arka planda da olur. Kayıt sürdükçe kalır, sekiz saat
+/// sonra sistem bitirir. O yokken Island'da yalnızca iOS'un konum işareti
+/// görünür; o işaret basılı tutunca büyümez.
 @MainActor
 enum LiveTrip {
     static let key = "canliEtkinlik"
     static var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 
-    /// Bu kadar süre durulunca kendiliğinden kalkar.
-    private static let idle = 3600.0
+    /// Son başlatma denemesinin hatası; Ayarlar'da yazar.
+    private(set) static var failure: String?
+
+    /// Ayarlar'daki açıklama: telefonda neden görünmediği ekrandan anlaşılsın.
+    static var status: String {
+        if !ActivityAuthorizationInfo().areActivitiesEnabled { return "Kapalı: iPhone'un Ayarlar'ında bu uygulama için Canlı Etkinlikler'e izin verin." }
+        if let a = newest { return "Çalışıyor, \(a.attributes.started.formatted(date: .omitted, time: .shortened)) saatinde başladı." }
+        return failure.map { "Başlatılamadı: \($0)" } ?? "Çalışmıyor: kayıt açıkken uygulamayı yeniden açın."
+    }
 
     private static var running: [Activity<TripActivity>] {
         Activity<TripActivity>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
     }
+    /// Yenilenirken eskisi bir an daha yaşar: güncelleme ona gitmesin.
+    private static var newest: Activity<TripActivity>? { running.max { $0.attributes.started < $1.attributes.started } }
     static var isOn: Bool { !running.isEmpty }
 
+    /// Son gösterilen durum ve günü. Konum içermez.
+    private struct Last: Codable { var day: String; var state: TripActivity.ContentState }
+    private static func save(_ s: TripActivity.ContentState) {
+        guard let d = try? JSONEncoder().encode(Last(day: LogStore.dayName(.now), state: s)) else { return }
+        UserDefaults.standard.set(d, forKey: "canliSon")
+    }
+
+    /// Bugün en son gösterilen durum.
+    static var last: TripActivity.ContentState? {
+        guard let d = UserDefaults.standard.data(forKey: "canliSon"), let l = try? JSONDecoder().decode(Last.self, from: d), l.day == LogStore.dayName(.now) else { return nil }
+        return l.state
+    }
+
     private static func content(_ s: TripActivity.ContentState) -> ActivityContent<TripActivity.ContentState> {
-        // Uygulama susarsa ekran eski bilgiyi doğruymuş gibi göstermesin.
-        ActivityContent(state: s, staleDate: Date().addingTimeInterval(1200))
+        // Yolda uygulama susarsa ekran eski bilgiyi doğruymuş gibi göstermesin.
+        // Dururken susması olağandır: bilgi yalnızca gün dönünce eskir.
+        let cal = Calendar.current, today = cal.startOfDay(for: .now), midnight = cal.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+        return ActivityContent(state: s, staleDate: s.moving ? Date().addingTimeInterval(1200) : midnight)
     }
 
     /// Benzetici denemesi (`-canliOrnek YES`): uydurma bir gün.
@@ -44,25 +70,41 @@ enum LiveTrip {
         return s
     }
 
-    static func start(_ real: TripActivity.ContentState) {
-        let s = shown(real)
+    /// Yenisi gerekiyor mu? Sekiz saatlik süre uygulama açıldığında baştan
+    /// başlasın; eski sürümün başlattığı da eski görünümüyle kalmasın.
+    private static var fresh: Bool {
+        guard UserDefaults.standard.string(forKey: "canliSurum") == build, let a = newest else { return false }
+        return Date().timeIntervalSince(a.attributes.started) < 3600
+    }
+    private static var build: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String }
+
+    /// Uygulama açılır açılmaz, günün hesabı beklenmeden. iOS başlatmaya yalnızca
+    /// uygulama öndeyken izin verir: hemen çıkan kullanıcıda hesap geç kalırdı.
+    static func open(_ s: TripActivity.ContentState) { if !fresh { request(s) } }
+
+    static func start(_ s: TripActivity.ContentState) { if fresh { update(s) } else { save(s); request(s) } }
+
+    private static func request(_ real: TripActivity.ContentState) {
         guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // Sekiz saatlik süre uygulama her açıldığında baştan başlasın. Eski sürümün
-        // başlattığı etkinlik eski görünümüyle kalmasın diye güncellemede yenilenir.
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String, same = UserDefaults.standard.string(forKey: "canliSurum") == build
-        if same, let a = running.first, Date().timeIntervalSince(a.attributes.started) < 3600 { return update(s) }
-        end()
+        let old = running
         do {
-            _ = try Activity.request(attributes: TripActivity(started: Date()), content: content(s))
+            _ = try Activity.request(attributes: TripActivity(started: Date()), content: content(shown(real)))
             UserDefaults.standard.set(build, forKey: "canliSurum")
-        } catch { Logger(subsystem: "gpxer", category: "canli").error("başlamadı: \(error)") }
+            failure = nil
+            // Eskisi ancak yenisi başlayınca kalkar: başlatılamazsa Island boş kalmasın.
+            Task { for a in old { await a.end(nil, dismissalPolicy: .immediate) } }
+        } catch {
+            failure = error.localizedDescription
+            Logger(subsystem: "gpxer", category: "canli").error("başlamadı: \(error)")
+            if let a = newest { let c = content(shown(real)); Task { await a.update(c) } }
+        }
     }
 
-    static func update(_ real: TripActivity.ContentState) {
-        let s = shown(real)
-        guard let a = running.first else { return }
-        if !enabled || (!s.moving && Date().timeIntervalSince(max(s.since, a.attributes.started)) > idle) { return end() }
-        let c = content(s)
+    static func update(_ s: TripActivity.ContentState) {
+        guard let a = newest else { return }
+        if !enabled { return end() }
+        save(s)
+        let c = content(shown(s))
         Task { await a.update(c) }
     }
 

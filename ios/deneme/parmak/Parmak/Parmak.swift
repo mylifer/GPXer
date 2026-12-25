@@ -65,7 +65,7 @@ final class Parmak: XCTestCase {
         app.launchArguments = ["-autostart", "YES", "-canliOrnek", "YES", "-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
-        sleep(10)
+        // Hemen çıkılır: etkinlik günün hesabını beklemeden başlamalı.
         XCUIDevice.shared.press(.home)
         sleep(15)
         shot("kucuk")
@@ -85,6 +85,19 @@ final class Parmak: XCTestCase {
         sleep(8)
         shot("kilit")
         XCUIDevice.shared.press(.home)
+        sleep(3)
+        // Etkinlik kapalıyken Island'da ne kalıyor, basılı tutunca büyüyor mu?
+        app.terminate()
+        app.launchArguments = ["-autostart", "YES", "-canliEtkinlik", "NO", "-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        sleep(5)
+        XCUIDevice.shared.press(.home)
+        sleep(30)
+        shot("isaret")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+        sleep(4)
+        shot("isaret-basili")
     }
 
     /// Binlerce bilgisayar kaydı açıkken haritada gezinir; süreleri uygulama

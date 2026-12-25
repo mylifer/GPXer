@@ -20,7 +20,7 @@ struct SettingsView: View {
                     Toggle(isOn: .init(get: { recorder.recording }, set: { $0 ? recorder.start() : (confirmStop = true) })) { SettingLabel("Konum Kaydı", "location.fill", .green) }
                     Toggle(isOn: $live) { SettingLabel("Kilit Ekranında Göster", "lock.iphone", .blue) }
                 } header: { Text("Kayıt") } footer: {
-                    Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür. iOS bunu yalnızca uygulama açıkken başlatır.")
+                    Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür; Island'ı büyütmek için basılı tutun. iOS bunu yalnızca uygulama açıkken başlatır, sekiz saat sonra kaldırır.\(live && recorder.recording ? "\n\nŞu an: \(LiveTrip.status)" : "")")
                 }
                 Section("Görünüm") {
                     Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }

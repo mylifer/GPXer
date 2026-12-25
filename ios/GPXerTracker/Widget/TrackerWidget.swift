@@ -106,7 +106,7 @@ struct TripWidget: Widget {
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Bugün").font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                        distance(c.state.today)
+                        distance(today(c))
                     }
                     .layoutPriority(1)
                     VStack(alignment: .trailing, spacing: 2) {
@@ -116,7 +116,7 @@ struct TripWidget: Widget {
                     .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if let chart = c.state.chart { DayCharts(chart: chart, height: 46).opacity(c.isStale ? 0.5 : 1) }
+                if let chart = dayChart(c) { DayCharts(chart: chart, height: 46).opacity(lost(c) ? 0.5 : 1) }
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 18).padding(.vertical, 12)
@@ -139,32 +139,38 @@ struct TripWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            distance(c.state.today).layoutPriority(1)
+                            distance(today(c)).layoutPriority(1)
                             Spacer(minLength: 0)
                             detail(c).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        if let chart = c.state.chart { DayCharts(chart: chart, height: 36).opacity(c.isStale ? 0.5 : 1) }
+                        if let chart = dayChart(c) { DayCharts(chart: chart, height: 36).opacity(lost(c) ? 0.5 : 1) }
                     }
                     .dynamicTypeSize(...DynamicTypeSize.large)
                     // Island'ın yuvarlak köşesi kenardaki yazıları kesmesin.
                     .padding(.horizontal, 8).padding(.bottom, 4)
                 }
             } compactLeading: {
-                if !c.isStale, let chart = c.state.chart { MiniBars(chart) } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
+                if !lost(c), let chart = dayChart(c) { MiniBars(chart) } else { Image(systemName: icon(c)).foregroundStyle(tint(c)) }
             } compactTrailing: {
-                Text(km(c.state.today)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(km(today(c))).font(.subheadline.weight(.semibold)).monospacedDigit()
             } minimal: {
-                if c.isStale { Image(systemName: icon(c)).foregroundStyle(tint(c)) } else {
-                    Text(number(c.state.today)).font(.caption2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                if lost(c) { Image(systemName: icon(c)).foregroundStyle(tint(c)) } else {
+                    Text(number(today(c))).font(.caption2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
         }
     }
 
     private typealias Context = ActivityViewContext<TripActivity>
-    private func title(_ c: Context) -> String { c.isStale ? "Haber yok" : c.state.status }
-    private func icon(_ c: Context) -> String { c.isStale ? "exclamationmark.triangle.fill" : c.state.icon }
-    private func tint(_ c: Context) -> Color { c.isStale ? .orange : c.state.moving ? TravelMode.vehicle.live : .white }
+    /// Yolda yirmi dakikadır haber yok: uygulama susmuş olabilir.
+    private func lost(_ c: Context) -> Bool { c.isStale && c.state.moving }
+    /// Dururken gün döndü: dünün yolu bugünün diye yazılmaz.
+    private func over(_ c: Context) -> Bool { c.isStale && !c.state.moving }
+    private func today(_ c: Context) -> Double { over(c) ? 0 : c.state.today }
+    private func dayChart(_ c: Context) -> DayChart? { over(c) ? nil : c.state.chart }
+    private func title(_ c: Context) -> String { lost(c) ? "Haber yok" : c.state.status }
+    private func icon(_ c: Context) -> String { lost(c) ? "exclamationmark.triangle.fill" : c.state.icon }
+    private func tint(_ c: Context) -> Color { lost(c) ? .orange : c.state.moving ? TravelMode.vehicle.live : .white }
 
     private func distance(_ m: Double) -> some View {
         (Text(number(m)).font(.title.weight(.bold)) + Text(" km").font(.headline)).monospacedDigit().lineLimit(1)
@@ -172,11 +178,11 @@ struct TripWidget: Widget {
 
     /// "Araçta · 18:24". Süreyi sistem kendisi işletir: uygulamanın uyanması gerekmez.
     private func headline(_ c: Context) -> Text {
-        c.isStale || !c.state.moving ? Text(title(c)) : Text("\(c.state.status) · \(c.state.since, style: .timer)")
+        lost(c) || !c.state.moving ? Text(title(c)) : Text("\(c.state.status) · \(c.state.since, style: .timer)")
     }
 
     private func detail(_ c: Context) -> Text {
-        if c.isStale { return Text("Uygulamayı açın") }
+        if lost(c) { return Text("Uygulamayı açın") }
         if !c.state.moving { return Text("\(c.state.since, style: .time) saatinden beri") }
         guard let d = c.state.chart?.difference else { return Text("Bu yolculuk \(km(c.state.meters))") }
         return Text(abs(d) < 500 ? "Ortalaman kadar" : "Ortalamandan \(km(abs(d))) \(d > 0 ? "fazla" : "az")")

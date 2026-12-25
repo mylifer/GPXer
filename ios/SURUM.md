@@ -1,5 +1,13 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.5
+- Dynamic Island'daki kart uygulama açılır açılmaz başlar; hemen çıkınca da gelir.
+- Bir saat durunca artık kalkmaz, gün boyu bugünün kilometresini gösterir (iOS
+  sekiz saatte bir kaldırır; uygulamayı açınca yeniden gelir). Dururken "Haber
+  yok" yazmaz.
+- Ayarlar'da "Kilit Ekranında Göster" altında kartın çalışıp çalışmadığı,
+  çalışmıyorsa nedeni yazar.
+
 0.10.4
 - En Uzun Gün kartı, o gün çok günlük bir dosyanın içindeyse dosyanın tamamını
   değil yalnızca o günü açar: yol, hız, rakım ve haritadaki iz o günündür.

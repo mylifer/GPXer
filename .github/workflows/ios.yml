@@ -330,6 +330,7 @@ jobs:
         timeout-minutes: 10
         working-directory: ios/deneme/parmak
         run: |
+          xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740
           S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
           grep -E "^EKRAN|error:|Test Case" test.log || tail -40 test.log
           exit $S

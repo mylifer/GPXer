@@ -449,6 +449,7 @@ extension Recorder {
         lastLive = t
         liveStatus = status
         guard start || LiveTrip.isOn else { return nil }
+        if start { LiveTrip.open(LiveTrip.last ?? .init(moving: !resting, status: status, icon: statusIcon, since: .now, meters: 0, today: 0, chart: nil)) }
         let data = AppData.shared, track = engine.snapshot(), resting = resting, icon = statusIcon, restSince = engine.restSince
         let edits = data.edits(from: track.first?.points.first?.t ?? 0, to: .infinity), fixes = data.fixes, learned = data.learned
         let past = Array(History.shared.days.prefix(60)), midnight = Calendar.current.startOfDay(for: .now), day = LogStore.dayName(midnight)
