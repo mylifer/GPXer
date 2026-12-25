@@ -22,6 +22,8 @@ final class Transfer {
     /// Gönderim sürerken değişen aralıklar.
     @ObservationIgnored private var dirty: [(from: Double, to: Double)] = []
     @ObservationIgnored private var store = JSONStore<SentDays>("aktarilan")
+    /// Bir yazış sürerken başka gün istendi: bitince ona da bakılır.
+    @ObservationIgnored private var waiting = false
     /// Süren gün son yazılıştan beri değişti.
     @ObservationIgnored private var todayChanged = true
     @ObservationIgnored private var lastToday = 0.0
@@ -123,7 +125,7 @@ final class Transfer {
             busy = false
             // Yazılamadıysa bir sonraki sırada yeniden denenir; bildirim biten günlerin işidir.
             if ok { todaySent = .now } else { todayChanged = true }
-            if started != generation || !dirty.isEmpty { sendFinishedDays() }
+            if started != generation || waiting || !dirty.isEmpty { sendFinishedDays() }
         }
     }
 
@@ -140,8 +142,10 @@ final class Transfer {
 
     private func send(_ days: [Job]) {
         load()
-        guard store.loaded, Self.folder.isSet, !busy, !hold, !days.isEmpty else { return }
+        guard store.loaded, Self.folder.isSet, !hold, !days.isEmpty else { return }
+        if busy { waiting = true; return }
         busy = true
+        waiting = false
         dirty = []
         let started = generation
         let notes = AppData.shared.notes, airports = AppData.shared.airports, fixes = AppData.shared.fixes, edits = AppData.shared.edits
@@ -175,7 +179,7 @@ final class Transfer {
             busy = false
             guard started == generation else { sendFinishedDays(); return }
             for j in days where r.done.contains(j.name) { log.mark(j.name, j.span) }
-            var again = false
+            var again = waiting
             for d in dirty where log.touch(from: d.from, to: d.to) { again = true }
             save()
             if let e = r.error, error == nil { Alerts.transfer(e) }

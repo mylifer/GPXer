@@ -148,8 +148,12 @@ jobs:
           don
           grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
           python3 - "$DATA/Documents" "$GUN" <<'PY'
-          import json, sys
-          s = json.load(open(sys.argv[1] + "/veri/aktarilan.json"))
+          import json, sys, time
+          for i in range(60):
+              s = json.load(open(sys.argv[1] + "/veri/aktarilan.json"))
+              if sys.argv[2] in s: break
+              time.sleep(3)
+          print("biten gün", i * 3, "sn'de aktarıldı")
           assert s[sys.argv[2]]["to"] - s[sys.argv[2]]["from"] > 80000, s
           PY
           grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
