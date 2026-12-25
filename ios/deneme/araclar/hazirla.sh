@@ -5,8 +5,15 @@
 set -e
 ID=com.mylifer.gpxer.tracker
 UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
-xcrun simctl boot "$UDID"
-xcrun simctl bootstatus "$UDID" | grep -v "Waiting on" || true
+sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# Açılış bazen hiç bitmiyor: 12 dakikada açılmazsa sıfırlanıp bir kez daha denenir.
+ac() { sinirli 120 xcrun simctl boot "$UDID" || true; sinirli 720 xcrun simctl bootstatus "$UDID" > acilis.log 2>&1; }
+ac || {
+  echo "benzetici açılamadı, yeniden deneniyor"; tail -3 acilis.log
+  sinirli 60 xcrun simctl shutdown "$UDID" || true
+  sinirli 60 xcrun simctl erase "$UDID" || true
+  ac || { echo "benzetici takıldı, işi yeniden çalıştır"; exit 1; }
+}
 date -u "+benzetici açık %T"
 cd "$GITHUB_WORKSPACE"
 i=0

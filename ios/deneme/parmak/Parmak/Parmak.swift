@@ -57,14 +57,22 @@ final class Parmak: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
         app.launchArguments = ["-sekme", "1", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         for i in 1...3 {
-            app.launch()
-            let title = app.navigationBars["Geçmiş"]
-            XCTAssert(title.waitForExistence(timeout: 60))
+            let title = app.navigationBars["Geçmiş"], bar = app.tabBars.firstMatch
+            // Deneme aracı bazen bütün ölçüleri üçte bir veriyor (386 yerine 129): çekiş karta değil
+            // haritaya düşer, uygulama denenmemiş olur. O açılış sayılmaz, yeniden açılır.
+            for _ in 1...4 {
+                app.launch()
+                XCTAssert(title.waitForExistence(timeout: 60))
+                if bar.frame.width > 300 { break }
+                print("ilk çekiş \(i): ölçek yanlış, çubuk \(bar.frame); yeniden açılıyor")
+            }
+            XCTAssertGreaterThan(bar.frame.width, 300, "\(i). açılışta ölçek düzelmedi")
             let y = title.frame.minY + 2, from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: y))
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: .slow, thenHoldForDuration: 0)
             sleep(3)
-            let low = !(title.exists && title.isHittable)
-            print("ilk çekiş \(i): \(low ? "küçüldü" : "KÜÇÜLMEDİ"), çubuk \(app.tabBars.firstMatch.frame)")
+            // Küçülen kartta başlık çubuğun hizasına iner.
+            let low = !(title.exists && title.isHittable) && title.frame.minY > app.frame.height * 0.8
+            print("ilk çekiş \(i): \(low ? "küçüldü" : "KÜÇÜLMEDİ"), çubuk \(bar.frame), başlık \(title.frame)")
             XCTAssert(low, "\(i). açılışta ilk çekiş kartı küçültmedi")
             XCTAssert(app.tabBars.buttons["Geçmiş"].isHittable, "\(i). açılışta gezinme çubuğu yok")
         }
