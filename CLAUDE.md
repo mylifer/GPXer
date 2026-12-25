@@ -1,0 +1,106 @@
+# GPXer: geliştirmeye devam notları
+
+GPX görüntüleyici/arşiv masaüstü uygulaması (Tauri 2, React 19, TypeScript, Rust)
+ve ona eşlik eden iPhone konum izleyicisi (`ios/`, SwiftUI; widget ve Apple Watch).
+Kod, arayüz, yorumlar ve sürüm notları **Türkçedir**.
+
+## Kullanıcıyla çalışma biçimi
+
+- Türkçe, **kısa** ve sade yaz. Uzun metin ve seçenek listesi verme.
+- Ne gerekiyorsa kendin karar ver ve yap; onay için durma.
+- Hazır olanı bekletmeden yayınla, yeni istekler sonraki sürüme kalsın.
+- **Telefonda performans her şeyden önce gelir.** Bir kez telefonu kasmıştı,
+  bir daha olmamalı. Kurallar: `ios/TASARIM.md`, "Hız".
+- Görsel yön: Apple'ın Arkadaş Bul düzeni, Flighty'nin pasaportu (yalnızca
+  esin; marka ve görselleri kopyalanmaz). Tutarsız yazı boyutu ve "yapay zekâ
+  işi" görünüm istenmez. Pasaport ekranı beğenildi.
+
+## Değişmez kurallar
+
+- Depo **herkese açık**. Gerçek konum, iz, gezi, ekran görüntüsü, ad, e-posta ve
+  anahtar asla gönderilmez; testler uydurma veriyle yazılır. Göndermeden önce:
+  `git diff --cached | grep -E '^\+' | grep -E '[0-9]{2}\.[0-9]{4,}'`
+- Konum telefondan çıkmaz: çevrimiçi adres sorgusu yok, veri uygulamanın içinde.
+- Anahtarlar yalnızca GitHub gizli değişkenlerindedir.
+- Arşiv dosyaları (kullanıcının GPX'leri) değiştirilmez.
+- Çekme isteği istenmedikçe açılmaz.
+
+## Yayın
+
+Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dalla
+çalışılsa da yayın yalnızca bu dala gönderilince çıkar.
+
+- **Masaüstü:** sürüm numarası değişip gönderilince kendiliğinden yayımlanır.
+  Yerleri: `package.json`, `package-lock.json` (iki yerde), `src-tauri/Cargo.toml`,
+  `src-tauri/tauri.conf.json`, `Cargo.lock`.
+- **iPhone:** `ios/SURUM.md` değişip gönderilince TestFlight'a yüklenir. Önce
+  `project.pbxproj` içinde `MARKETING_VERSION` ve `CURRENT_PROJECT_VERSION`
+  (hepsi) artırılır. Sıra: kodu SURUM.md'siz gönder → `iPhone` işinin
+  derlemesini ve ekranlarını gör → SURUM.md'yi gönder.
+- `ios/**` altına her gönderme süren `iPhone` işini iptal eder: toplu gönder.
+- Yayımlanmış sürümler (Releases) silinip değiştirilmez.
+
+## Denetimler
+
+```sh
+npx vitest run                          # masaüstü birim testleri
+npm run build && npx playwright test --trace off --workers=2
+CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo test --workspace
+cd ios/TrackerCore && swift test        # iPhone kayıt motoru (Linux'ta da çalışır)
+swiftc -parse ios/GPXerTracker/GPXerTracker/*/*.swift   # SwiftUI Linux'ta yalnızca ayrıştırılır
+sh ios/deneme/tasarim.sh                # tasarım kuralları
+```
+
+Bulut ortamında disk azdır: Rust derlemesi yukarıdaki değişkenlerle yapılır.
+SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/araclar/`:
+
+- `swift-indir.py`: Linux'a Swift kurar.
+- `servis-stub.swift`: `Hizmetler/` dosyalarını Linux'ta tür denetiminden geçirir:
+  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore}.swift`
+- `derle.sh`: son gönderinin derlemesini bekler, hataları yazar (`gh` ister).
+- `ekranlar.sh`, `sayfa.py`: benzetici ekranlarını iş günlüğünden çıkarıp yan yana dizer.
+
+Benzeticide ilk açılış bazen boş ekran verir ya da `simctl` takılır; ikinci
+çekime (`-2`) bakılır, takılırsa iş yeniden çalıştırılır.
+
+## Nerede ne var
+
+- `README.md`: masaüstü özellikleri ve yapısı. `ios/README.md`: izleyicinin
+  çalışması, TestFlight, saha denemesi. `ios/TASARIM.md`: ekran kuralları.
+- `crates/gpx-core`: GPX okuma, istatistik, GPS temizliği. `src-tauri/src/phone.rs`,
+  `sync.rs`: telefonla ortak klasör.
+- `ios/TrackerCore`: arayüzsüz çekirdek. `GPXReader` + `Clean` arşiv dosyalarını
+  okur ve temizler, `Passport` dönem toplamlarını çıkarır.
+- `ios/GPXerTracker/GPXerTracker/Ekranlar`: `RootView` (harita + kart), `Nav`
+  (hangi ekran açık), `PassportArt` (renkli kartlar ve çizimler), `Design`
+  (ortak satırlar, `Rolling`/`Drawn` canlandırmaları).
+- `ios/GPXerTracker/GPXerTracker/Hizmetler`: `Recorder` (kayıt), `Archive`
+  (bilgisayardan gelen kayıtlar), `Transfer` ve `PhoneSync` (ortak klasör).
+
+Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon günleri
+`GPXer-telefon/` altına yazar (süren gün `gpxer:open="1"` ile), masaüstü izlerini
+`GPXer-esitleme/kayitlar/` altına kopyalar.
+
+## Son durum (25 Aralık 2026)
+
+- Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.8.0** TestFlight'ta: olanaksız günlerin ayıklanması, kapalı kartta
+  gezinme çubuğu, günün kartı, Geçmiş'te iz resimleri, yılın günleri.
+- iPhone **0.8.1** kodu bu dalda. Dünya haritasındaki yatay çizgiler, okyanusta
+  görünen hatalı noktalar, kısa çekişle kapanan kart, iPhone/Bilgisayar ayrımı
+  ve bilgisayar kayıtlarını gizleme, canlanan sayılar. `ios/SURUM.md`'nin en
+  üstünde 0.8.1 varsa TestFlight'a da gönderilmiştir; yoksa derlemeye ve
+  ekranlara bakıp notu ekle ve gönder.
+
+### Kullanıcıdan beklenen
+
+- Kısa çekişle kapanma ancak gerçek telefonda denenebilir (`Nav.edge`,
+  `Nav.resized`): rahat mı?
+- 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
+- Süren gün bilgisayara gerçekten birkaç dakikada geliyor mu?
+
+### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
+
+- "Arabam nerede?", akşam özeti bildirimi, varınca hatırlat, kaçta varırım,
+  yurt dışı/Schengen gün sayacı.
+- Nisan 2027'den önce Xcode 27 / iOS 27 SDK'ya geçiş (Apple zorunlu tutuyor).
