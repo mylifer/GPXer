@@ -1,5 +1,13 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.10.3
+- Dynamic Island açıkken kenardaki yazılar yuvarlak köşede kesilmez.
+
+0.10.2
+- Basılı tutunca açılan Island boş kalmaz, kilit ekranındaki kart görünür.
+- Az yol gidilen günde Island eski simgeye dönmez. Güncellemeden önce başlamış
+  etkinlik, uygulama açılınca yeni görünümüyle yenilenir.
+
 0.10.1
 - Bilgisayardaki bütün kayıtlar açıkken harita ve Geçmiş kasmaz: harita yalnızca
   ekrana giren izleri çizer, liste arka planda hazırlanır. Kayıtlar okunurken de

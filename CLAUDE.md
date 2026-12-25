@@ -93,6 +93,12 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.10.3** (derleme 17): Canlı Etkinlik `Canvas` ile çizilince içi boş
+  kalıyordu (Island basılı tutunca boş, kilit ekranında kart yok); 0.10.2'den beri
+  yalnızca `Shape`. Benzeticide açık hâl ve kilit ekranı dolu görüldü; küçük hâl
+  boş çıktı, nedeni bilinmiyor (`testAda` üç ayrı anda çeker). Yalnız bu deneme
+  için gönderi notu: `denemeler: ada`. Süren denemeyi iptal etmeden yüklemek için
+  TestFlight işi elle başlatılır (`workflow_dispatch`), notlar `[skip ci]` ile gider.
 - iPhone **0.10.1** (derleme 15): bilgisayardaki bütün kayıtlar açıkken harita ve
   liste kasıyordu. İzler artık `TrackIndex` ile kare kare çizilir, Geçmiş listesi
   arka planda hazırlanır. `testHarita` 2.500 uydurma kayıtla haritada gezinir,
@@ -120,7 +126,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ### Kullanıcıdan beklenen
 
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
-- Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
+- Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, küçük hâli dolu mu, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
   uygulama açılır açılmaz da tutuyor mu?
 - 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
