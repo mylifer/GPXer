@@ -73,7 +73,7 @@ struct ShowTripIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         guard Recorder.shared.recording else { throw IntentFailure.off }
         LiveTrip.enabled = true
-        Recorder.shared.live(start: true)
+        await Recorder.shared.live(start: true)?.value
         return .result()
     }
 }

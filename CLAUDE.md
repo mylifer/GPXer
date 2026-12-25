@@ -9,6 +9,9 @@ Kod, arayüz, yorumlar ve sürüm notları **Türkçedir**.
 - Türkçe, **kısa** ve sade yaz. Uzun metin ve seçenek listesi verme.
 - Ne gerekiyorsa kendin karar ver ve yap; onay için durma.
 - Hazır olanı bekletmeden yayınla, yeni istekler sonraki sürüme kalsın.
+- **TestFlight'a her zaman sormadan, doğrudan yükle** (kullanıcının açık isteği).
+  Uzun benzetici denemeleri yüklemeyi bekletmez; arkadan izlenir, çıkan hata
+  sonraki sürümde düzeltilir.
 - **Telefonda performans her şeyden önce gelir.** Bir kez telefonu kasmıştı,
   bir daha olmamalı. Kurallar: `ios/TASARIM.md`, "Hız".
 - Görsel yön: Apple'ın Arkadaş Bul düzeni, Flighty'nin pasaportu (yalnızca
@@ -35,12 +38,13 @@ Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dal
   `src-tauri/tauri.conf.json`, `Cargo.lock`.
 - **iPhone:** `ios/SURUM.md` değişip gönderilince TestFlight'a yüklenir. Önce
   `project.pbxproj` içinde `MARKETING_VERSION` ve `CURRENT_PROJECT_VERSION`
-  (hepsi) artırılır. Sıra: kodu SURUM.md'siz gönder → `iPhone` işinin
-  derlemesini ve ekranlarını gör → SURUM.md'yi gönder.
+  (hepsi) artırılır. Sıra: kodu SURUM.md'siz gönder → `Derleme` ve `Kayıt
+  motoru` geçince (yaklaşık 10 dk) SURUM.md'yi gönder → ekran, veri ve parmak
+  denemelerine arkadan bak.
 - `ios/**` altına her gönderme süren `iPhone` işini iptal eder: toplu gönder.
 - Ara turda yalnızca değişen ekranlar: gönderi notuna ayrı satırda
   `denemeler: gun kapali` (ekran adları temasız) yazılır; "Kayıt ve veri" işi de
-  atlanır. Yayından önceki son tur bu satır olmadan, tam çalışır.
+  atlanır. SURUM.md gönderisi bu satır olmadan, tam çalışır.
 - Yayımlanmış sürümler (Releases) silinip değiştirilmez.
 
 ## Denetimler
@@ -89,7 +93,12 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
-- iPhone **0.8.1** (derleme 12) TestFlight'ta. 0.8.0 ile gelenler: olanaksız
+- iPhone **0.9.0** (derleme 13) TestFlight'a gönderildi: çubuğa dek küçülen kart
+  (çubuk hiç kaybolmaz), gün/kayıt/ay ayrıntıları, haritadan açılan Ayarlar.
+  Parmak denemesi (`ios/deneme/parmak`) kartı gerçek dokunuşla çekti ve geçti;
+  "açar açmaz çek" bölümü üç açılışın birinde araç ölçeği yanlış verdiği için
+  sonuçsuz kaldı. Açık temada küçülmüş kart yüklemeden önce görülmedi.
+- iPhone **0.8.1** (derleme 12). 0.8.0 ile gelenler: olanaksız
   günlerin ayıklanması, kapalı kartta gezinme çubuğu, günün kartı, Geçmiş'te iz
   resimleri, yılın günleri. 0.8.1 ile gelenler: düzgün dünya haritası, okyanusta
   görünen hatalı noktaların ayıklanması, kısa çekişle kapanan kart,
@@ -102,8 +111,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
-- Kısa çekişle kapanma ancak gerçek telefonda denenebilir (`Nav.edge`,
-  `Nav.resized`): rahat mı?
+- Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
+  uygulama açılır açılmaz da tutuyor mu?
 - 27 Haziran 2017'deki 33.000 km düzeldi mi? Dosya görülmedi, neden tahmindi.
 - Pasaport haritasında okyanustaki ve Amerika'daki hatalı noktalar gitti mi?
 - Süren gün bilgisayara gerçekten birkaç dakikada geliyor mu?

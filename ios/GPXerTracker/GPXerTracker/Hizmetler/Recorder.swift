@@ -48,6 +48,7 @@ final class Recorder: NSObject {
     @ObservationIgnored private var published: String?
     @ObservationIgnored private var lastLive = 0.0
     @ObservationIgnored private var liveStatus: String?
+    @ObservationIgnored private var liveTurn = 0
     @ObservationIgnored private var lastHousekeeping = 0.0
     @ObservationIgnored private var watch = WatchLink()
     @ObservationIgnored private var openedLocked = false
@@ -437,25 +438,41 @@ extension Recorder {
         WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
     }
 
-    /// Kilit ekranındaki yolculuk: durum değişince hemen, yolda yarım dakikada
-    /// bir yenilenir. Açık değilken hiçbir şey hesaplanmaz.
-    func live(start: Bool = false) {
-        guard recording, LiveTrip.enabled else { return }
-        let status = statusText, every = resting ? 600.0 : 30
-        guard start || status != liveStatus || now - lastLive >= every else { return }
-        lastLive = now
+    /// Kilit ekranındaki gün: durum değişince hemen, yolda yarım dakikada bir
+    /// yenilenir. Açık değilken hiçbir şey hesaplanmaz; hesap arka planda yapılır.
+    /// - Parameter again: beklemeden yenile (sıradan gün yeni öğrenildi)
+    @discardableResult
+    func live(start: Bool = false, again: Bool = false) -> Task<Void, Never>? {
+        guard recording, LiveTrip.enabled else { return nil }
+        let status = statusText, every = resting ? 600.0 : 30, t = now
+        guard start || again || status != liveStatus || t - lastLive >= every else { return nil }
+        lastLive = t
         liveStatus = status
-        guard start || LiveTrip.isOn else { return }
-        let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
-        let track = engine.snapshot()
-        let all = AppData.shared.edits(from: track.first?.points.first?.t ?? from, to: .infinity).apply(track)
-        let trip = resting ? nil : CurrentTrip(all)
-        let s = TripActivity.ContentState(
-            moving: !resting, status: status, icon: statusIcon,
-            since: Date(timeIntervalSince1970: resting ? engine.restSince ?? now : trip?.start ?? track.last?.points.last { $0.role == .depart }?.t ?? now),
-            meters: trip?.meters ?? 0, today: GPX.clip(all, from: from, to: .infinity).distance
-        )
-        if start { LiveTrip.start(s) } else { LiveTrip.update(s) }
+        guard start || LiveTrip.isOn else { return nil }
+        let data = AppData.shared, track = engine.snapshot(), resting = resting, icon = statusIcon, restSince = engine.restSince
+        let edits = data.edits(from: track.first?.points.first?.t ?? 0, to: .infinity), fixes = data.fixes, learned = data.learned
+        let past = Array(History.shared.days.prefix(60)), midnight = Calendar.current.startOfDay(for: .now), day = LogStore.dayName(midnight)
+        liveTurn += 1
+        let turn = liveTurn
+        return Task {
+            let s = await Task.detached(priority: .userInitiated) {
+                // Sistem uygulamayı arkada açınca özetler henüz okunmamıştır: son bilinen kullanılır.
+                let stored = UserDefaults.standard, usual = DayChart.usual(past, before: day) ?? stored.array(forKey: "siradanGun") as? [Int]
+                if !past.isEmpty { stored.set(usual, forKey: "siradanGun") }
+                let all = edits.apply(track), from = midnight.timeIntervalSince1970
+                let items = DayFlow.items(all, fixes: fixes, learned: learned), trip = resting ? nil : CurrentTrip(items: items)
+                let today = GPX.clip(all, from: from, to: .infinity)
+                return TripActivity.ContentState(
+                    moving: !resting, status: status, icon: icon,
+                    since: Date(timeIntervalSince1970: resting ? restSince ?? t : trip?.start ?? track.last?.points.last { $0.role == .depart }?.t ?? t),
+                    meters: trip?.meters ?? 0, today: today.distance,
+                    chart: DayChart(today: today, items: items, midnight: from, now: t, usual: usual)
+                )
+            }.value
+            // Bu sırada yenisi istendiyse ya da kayıt durduysa eskisi yazılmaz.
+            guard recording, turn == liveTurn || start else { return }
+            if start { LiveTrip.start(s) } else { LiveTrip.update(s) }
+        }
     }
 
     private var statusIcon: String {
