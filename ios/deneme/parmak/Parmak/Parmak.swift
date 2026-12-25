@@ -67,11 +67,11 @@ final class Parmak: XCTestCase {
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
         sleep(10)
         XCUIDevice.shared.press(.home)
-        sleep(4)
+        sleep(15)
         shot("kucuk")
         // Kısa dokunuş uygulamayı açar (iOS'un kuralı); büyüten basılı tutmaktır.
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-        sleep(2)
+        sleep(4)
         shot("acik")
         XCUIDevice.shared.press(.home)
         sleep(1)
@@ -79,7 +79,7 @@ final class Parmak: XCTestCase {
         XCUIDevice.shared.perform(lock)
         sleep(3)
         XCUIDevice.shared.perform(lock)
-        sleep(3)
+        sleep(8)
         shot("kilit")
         XCUIDevice.shared.press(.home)
     }

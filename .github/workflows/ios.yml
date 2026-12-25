@@ -324,7 +324,9 @@ jobs:
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
           S=0; perl -e 'alarm shift; exec @ARGV' 600 xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
           grep -E "^EKRAN|^ADA|error:|Test Case" test.log || tail -40 test.log
-          perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true
+          # Widget çizilemezse nedeni sistemin günlüğündedir.
+          perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'subsystem == "gpxer" OR process == "GPXerWidget" OR ((process == "chronod" OR process == "liveactivitiesd" OR process == "SpringBoard") AND eventMessage CONTAINS "gpxer" AND messageType >= 16)' | cut -c1-420 | tail -150 || true
+          find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -20 -exec sh -c 'echo "ÇÖKME $1"; head -c 6000 "$1"' _ {} \; || true
           exit $S
 
   parmak:
