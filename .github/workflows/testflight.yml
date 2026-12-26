@@ -49,6 +49,7 @@ jobs:
           done
       # Sistemin takılma ve çökme raporlarındaki adımlar bununla okunur.
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        continue-on-error: true
         with:
           name: simgeler
           path: ${{ runner.temp }}/a.xcarchive/dSYMs/GPXerTracker.app.dSYM
