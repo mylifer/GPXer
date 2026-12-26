@@ -76,7 +76,7 @@ struct RoadsView: View {
             var s = Sums(), cities: [String: (lat: Double, lon: Double, n: Double)] = [:]
             let trips = roads.flatMap(\.trips)
             guard let top = roads.first else { return s }
-            s.rows = roads.map { r in Row(id: r.id, title: r.title, subtitle: "ilki \(r.first.day.prefix(4)) · en hızlısı \(Fmt.duration(r.fastest.seconds))", count: r.trips.count) }
+            s.rows = roads.map { r in Row(id: r.id, title: r.title, subtitle: "En hızlı \(Fmt.duration(r.fastest.seconds)) · \(r.first.day.prefix(4))", count: r.trips.count) }
             s.facts = [Fact(label: "Yolculuk", value: trips.count.formatted()), Fact(label: "Toplam Mesafe", value: Fmt.distance(trips.reduce(0) { $0 + $1.meters })),
                        Fact(label: "Farklı Yol", value: roads.count.formatted()), Fact(label: "En Çok", value: "\(top.trips.count) kez", note: top.title)]
             for t in trips {

@@ -60,9 +60,10 @@ struct BestsView: View {
     private func row(_ r: Row) -> some View {
         let m = r.mark
         let source = switch m.origin { case .phone: "iphone"; case .photo: "camera"; case .record: "desktopcomputer" }
-        // Sağda değer varsa yer dar kalır: yalnızca ilçe yazar.
+        // Tek satıra sığsın: sağda değer varsa yalnızca ilçe, tarihten ay ve yıl yazar.
         let name = r.value == nil ? r.name : r.name.components(separatedBy: ", ")[0]
-        return ItemRow(icon: r.icon, color: r.color, title: r.id, subtitle: "\(name) · \(m.until == nil ? SpotView.date(m.day) : SpotView.span(m.day, m.until))", value: r.value, mark: source)
+        let when = LogStore.date(m.day)?.formatted(.dateTime.month(.abbreviated).year()) ?? m.day
+        return ItemRow(icon: r.icon, color: r.color, title: r.id, subtitle: "\(name) · \(when)", value: r.value, mark: source)
     }
 
     private static func route(_ m: Bests.Mark) -> Route {
