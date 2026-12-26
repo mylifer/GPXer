@@ -107,6 +107,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   Arşivi okumak tek başına en çok ~120 MB (2.500 kayıt, Linux). `denemeler: yuk` işinin
   işlemci sayıları güvenilmez (tur tura %6-47; 0.17.2 karşılaştırmasında süreç hiç
   kapanmamıştı), bellek satırları (`BELLEK`) kullanılır.
+  Benzeticide (0.17.5, 2.500 uydurma kayıt) hiçbir ekran 211 MB'ı geçmedi (en çok Yerler;
+  Bugün 115), arkaya geçince de belirgin düşmedi: telefondaki 400-737 MB orada yinelenmiyor.
+  Pasaport, Keşif ve Rekorlar 30 sn'de açılamadığından ölçülmemiş sayılır. `sample` yavaş
+  makinede hiç sonuç vermedi.
   Sıradaki adım: kullanıcıdan bir günlük ham kayıt istemek, "sistem:", "takılma",
   "yük:" ve "arkaya geçti" satırlarına bakmak.
 - iPhone **0.17.4** (derleme 41): tüneller çizilir (kullanıcının isteği: "tünelden geçtim,
