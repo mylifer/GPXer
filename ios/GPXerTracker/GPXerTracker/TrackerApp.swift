@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let recorder = Recorder.shared
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Splash.shared.start()
         Lock.shared.start()
         recorder.appLaunched(byLocation: options?[.location] != nil)
         #if targetEnvironment(simulator)

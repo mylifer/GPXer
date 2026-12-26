@@ -37,7 +37,7 @@ final class Lock {
     }
 
     private func activated(_ scene: UIWindowScene?) {
-        guard enabled else { locked = false; window = nil; return }
+        guard enabled else { locked = false; window = nil; Splash.shared.play(); return }
         if locked { cover(scene); unlock() } else { window = nil }
     }
 
@@ -46,7 +46,7 @@ final class Lock {
         guard !asking else { return }
         asking = true
         Task {
-            if await Self.ask("Kayıtlarınızı görmek için") { locked = false; window = nil }
+            if await Self.ask("Kayıtlarınızı görmek için") { locked = false; window = nil; Splash.shared.play() }
             asking = false
         }
     }

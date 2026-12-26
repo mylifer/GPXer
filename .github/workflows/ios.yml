@@ -291,6 +291,10 @@ jobs:
           T=${{ matrix.tema }}
           ekran $T-gun -sekme 0 -gun "$GUN"
           ekran $T-gun-akis -sekme 0 -gun "$GUN" -buyuk YES -akis YES
+          # Açılış canlandırmasının üç anı dondurulup çekilir (Splash.swift).
+          ekran $T-acilis-ciz -sekme 0 -acilisAn 0.36
+          ekran $T-acilis-simge -sekme 0 -acilisAn 0.8
+          ekran $T-acilis-ucan -sekme 0 -acilisAn 1.08
           ekran $T-bugun -sekme 0
           ekran $T-gecmis -sekme 1
           ekran $T-pasaport -sekme 3

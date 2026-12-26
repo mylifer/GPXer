@@ -64,6 +64,9 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Çizimler ve toplamlar ana iş parçacığında hazırlanmaz: `Task.detached` hesaplar,
   ekran yalnızca hazır yolu boyar. Canlandırma bir kez, açılışta çalışır
   (`Rolling`, `Drawn`, `arrives`); süren animasyon ve zamanlayıcı yoktur.
+- Açılış canlandırması (`Splash`) yalnızca uygulama sıfırdan açılırken bir kez
+  oynar, dokunuşu tutmaz ve bütünüyle Core Animation'a verilir. Zemini açılış
+  ekranınınkiyle aynıdır (`AcilisZemini`). Hareketi Azalt açıksa yalnızca solar.
 - Ekranlar arşivin `edition` sayısı değişmedikçe yeniden hesaplamaz.
 - Binlerce iz MapKit'e tek çizgi olarak verilmez (`Line.heavy`): çekirdekteki
   `TrackIndex` arka planda kurulur, harita her kareyi yalnızca bir kez ve

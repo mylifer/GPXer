@@ -112,6 +112,8 @@ final class MapStage {
     private(set) var locate = 0
     /// Uygulama arkadayken harita bellekten kalkar; dönünce aynı yer açılır.
     @ObservationIgnored var last: MKMapRect?
+    /// Açılış canlandırmasının noktası haritadaki yere konar.
+    @ObservationIgnored weak var map: MKMapView?
     @ObservationIgnored private var owner: UUID?
 
     private init() {}
@@ -165,6 +167,7 @@ struct StageMap: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Canvas {
         let m = Canvas()
+        MapStage.shared.map = m
         m.delegate = context.coordinator
         m.showsCompass = false
         m.isPitchEnabled = false
@@ -412,7 +415,7 @@ struct StageMap: UIViewRepresentable {
             // Yalnızca ortadan uzaklaşınca: her saniye kaydırma pil ve işlemci yer.
             let at = m.convert(l.coordinate, toPointTo: m), view = m.bounds.insetBy(dx: m.bounds.width * 0.3, dy: 0)
             let mid = (m.bounds.height - bottom + m.safeAreaInsets.top) / 2
-            if !view.contains(at) || abs(at.y - mid) > 90 { center(m, animated: true) }
+            if !view.contains(at) || abs(at.y - mid) > 90 { center(m, animated: !Splash.shared.covering) }
         }
 
         func mapView(_ m: MKMapView, regionWillChangeAnimated animated: Bool) {
