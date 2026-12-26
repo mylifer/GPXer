@@ -138,6 +138,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   liste kasıyordu. İzler artık `TrackIndex` ile kare kare çizilir, Geçmiş listesi
   arka planda hazırlanır. `testHarita` 2.500 uydurma kayıtla haritada gezinir,
   yeni ve eski çizimi (`-eskiCizim YES`) karşılaştırır (`FrameMeter`).
+  **Dikkat:** 0.12.0'a dek bu ölçüm okyanusun üstünde yapılmış (uzak kayıt haritayı
+  oraya ortalıyordu), sonuçları iz çizimini göstermez; `sahte-arsiv.py` düzeltildi.
 - iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
   13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
   yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak

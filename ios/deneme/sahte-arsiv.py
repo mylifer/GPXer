@@ -51,4 +51,8 @@ for i in range(int(sys.argv[2]) if len(sys.argv) > 2 else 0):
     bas = simdi - (400 + i) * 86400 / 2
     kayitlar[ad] = dict(id=ad, name=f"Çok {i + 1}", start=bas, end=bas + 3600, distance=30000 + i, lines=[iz], districts=[a[2]])
     damga[ad] = "1|1"
+if len(sys.argv) > 2:
+    # Harita hızı izlerin üstünde ölçülsün: uzak kayıtlar kalırsa harita okyanusa ortalanıyor.
+    kayitlar = {k: v for k, v in kayitlar.items() if all(40.4 < l[0] < 41.7 and 28 < l[1] < 30 and 40.4 < l[-2] < 41.7 and 28 < l[-1] < 30 for l in v["lines"])}
+    damga = {k: damga[k] for k in kayitlar}
 json.dump(dict(records=kayitlar, stamps=damga), open(sys.argv[1], "w"))
