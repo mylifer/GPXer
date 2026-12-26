@@ -97,6 +97,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.14.0** (derleme 33): Günün Akışı saat cetveli oldu (beş HTML örnekten
+  "2 Cetvel" seçildi): `DayRuler` (çekirdek), `DayRulerView`. Yazısı sığmayan kısa
+  yolculuğun çubuğuna dokunulur. Bugün sekmesindeki son dört satır eski biçimde.
 - iPhone **0.13.2** (derleme 32): 0.10.10'dan sonra da evde ~200 m'lik gidiş-dönüş
   çizgisi kalıyordu (kullanıcının ekran görüntüsü). Uyanık GPS bina içinde kayıp geri
   geliyor, hızı da bildirildiği için yürüyüş sanılıyor. `Engine.outing`: 300 m içinde
@@ -200,7 +203,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
 - "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
 - 0.13.2'de evde dururken çizgi bitti mi, kısa yürüyüşler (bakkal) silinmiyor mu? Pil?
-- "Günün Akışı" için beş HTML örnek verildi, seçim bekleniyor.
+- Günün Akışı'nın saat cetveli okunaklı mı? Kısa yolculuğa dokunmak kolay mı?
 - 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
 - 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?

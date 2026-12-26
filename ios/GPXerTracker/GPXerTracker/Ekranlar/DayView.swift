@@ -34,7 +34,7 @@ struct DayView: View {
             if !items.isEmpty {
                 Section { card(items).bareRow() } footer: { if !photoState.isEmpty { Text(photoState) } }
                 if let d = detail { Section("Ayrıntılar") { FactGrid(facts: d.facts) } }
-                Section("Günün Akışı") { ForEach(items) { i in row(i, items, track ?? []) } }
+                Section("Günün Akışı") { DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow() }
                 if let d = detail {
                     if !d.modes.isEmpty { Section("Ulaşım") { ForEach(d.modes, id: \.mode) { m in ItemRow(mode: m.mode, meters: m.meters, seconds: m.seconds, max: m.max) } } }
                     ProfileSections(profile: d.profile)
@@ -64,6 +64,8 @@ struct DayView: View {
             }
         }
         .screenList()
+        // Benzetici denemesi: `-kaydir 0.7` akışı gösterir.
+        .defaultScrollAnchor(UserDefaults.standard.object(forKey: "kaydir") == nil ? nil : UnitPoint(x: 0.5, y: UserDefaults.standard.double(forKey: "kaydir")))
         .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -148,10 +150,11 @@ struct DayView: View {
     /// İki duruş, uzun olanın yerinde tek duruş olur.
     private func join(_ a: DayItem, _ b: DayItem) { edit(min(a.from, b.from), max(a.to, b.to), a.duration >= b.duration ? a.start : b.start) }
 
-    @ViewBuilder private func row(_ i: DayItem, _ items: [DayItem], _ track: [Segment]) -> some View {
+    /// Cetveldeki satıra dokununca açılan menü; başında tam saatler yazar.
+    @ViewBuilder private func actions(_ i: DayItem, _ items: [DayItem], _ track: [Segment]) -> some View {
         switch i.kind {
         case .stay:
-            Menu {
+            Section(times(i, last: i.id == items.last?.id)) {
                 Button(data.place(at: i.start.lat, i.start.lon) == nil ? "Ad Ver" : "Yeri Düzenle", systemImage: "pencil") {
                     naming = data.place(at: i.start.lat, i.start.lon) ?? NamedPlace(name: "", lat: i.start.lat, lon: i.start.lon)
                 }
@@ -160,12 +163,9 @@ struct DayView: View {
                 if let p = neighbor(i, -1, items) { Button("Önceki Duruşla Birleştir", systemImage: "arrow.up.to.line") { join(p, i) } }
                 if let n = neighbor(i, 1, items) { Button("Sonraki Duruşla Birleştir", systemImage: "arrow.down.to.line") { join(i, n) } }
                 Button("Duruşu Sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
-            } label: {
-                FlowRow(item: i, day: day, last: i.id == items.last?.id)
             }
-            .buttonStyle(.plain)
         case .trip(let m):
-            Menu {
+            Section(times(i)) {
                 Picker("Ulaşım", selection: .init(get: { m }, set: { data.setMode($0, from: i.from, to: i.to, track: track) })) {
                     ForEach(TravelMode.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
@@ -175,15 +175,13 @@ struct DayView: View {
                     recorder.startGuide(name: m.title + " · " + times(i), line: lines(i, track).joined().map { ($0.latitude, $0.longitude) })
                 }
                 Button("Yolculuğu Sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
-            } label: {
-                FlowRow(item: i, day: day, last: false)
             }
-            .buttonStyle(.plain)
-        case .gap: FlowRow(item: i, day: day, last: false)
+        case .gap: EmptyView()
         }
     }
 
-    private func times(_ i: DayItem) -> String { "\(Fmt.clock(i.from)) – \(Fmt.clock(i.to))" }
+    /// Bugünün son duruşu hâlâ sürüyordur.
+    private func times(_ i: DayItem, last: Bool = false) -> String { "\(Fmt.clock(i.from)) – \(last && day == LogStore.dayName(Date()) ? "şimdi" : Fmt.clock(i.to))" }
 
     private func focus(_ i: DayItem, _ track: [Segment]) {
         let r = lines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }

@@ -27,6 +27,9 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
   yalnızca en üstte **bir** tane olur (günün kartı, Gezilen Bölgeler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
+- Gün ekranında Günün Akışı satır listesi değil, saat cetvelidir (`DayRulerView`,
+  hesabı çekirdekte `DayRuler`): uzun süren uzun görünür, renk ulaşım türüdür.
+  Kart zemini yoktur. Tam saatler, satıra dokununca açılan menünün başındadır.
 - Geçmiş'te satırın simgesi, günün izinin küçük resmidir (`RouteThumb`).
   Bilgisayardan gelen kayıt satırda ve haritada mordur, alt yazısı bilgisayar
   simgesiyle başlar; telefonunki telefon simgesiyle.

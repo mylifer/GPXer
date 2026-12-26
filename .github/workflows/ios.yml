@@ -290,6 +290,7 @@ jobs:
           YALNIZ=$(printf '%s\n' "$NOT" | sed -n 's/^denemeler: *//p' | head -1)
           T=${{ matrix.tema }}
           ekran $T-gun -sekme 0 -gun "$GUN"
+          ekran $T-gun-akis -sekme 0 -gun "$GUN" -buyuk YES -kaydir 0.62
           ekran $T-bugun -sekme 0
           ekran $T-gecmis -sekme 1
           ekran $T-pasaport -sekme 3
