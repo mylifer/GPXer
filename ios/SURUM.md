@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.13.1
+- Yollarım ve Rekorlar: süre ve tarih satırda kesilmez.
+- Rekorlar: çok uzak bir ülkeye gittiyseniz harita okyanusa değil, işaretlerin
+  çoğunun olduğu yere ortalanır.
+
 0.13.0
 - Yollarım (Yerler'de): şehirler arasında kaç kez gidip geldiğiniz, ilki ne zaman,
   en hızlısı ne kadar sürdü. Yola dokununca bütün yolculuklar yıl yıl çıkar.

@@ -83,6 +83,12 @@ struct BestsView: View {
             m.pins.append(.init(id: "ev", lat: h.lat, lon: h.lon, title: "Ev"))
             m.lines = [.init(id: key, parts: [[h.lat, h.lon, f.mark.lat, f.mark.lon]], color: .systemOrange, width: 2.5, dashed: true, arc: true, edge: false)]
         }
+        // Bütün dünya telefona sığmaz: çok uzaktaki uç dışarıda kalır, listeden açılır.
+        let lons = m.pins.map(\.lon).sorted(), middle = lons[lons.count / 2]
+        if lons[lons.count - 1] - lons[0] > 70 {
+            let near = m.pins.filter { abs($0.lon - middle) < 30 }, x = near.map(\.lon), y = near.map(\.lat)
+            if let w = x.min(), let e = x.max(), let s = y.min(), let n = y.max() { m.fit = .box(MapScene.box(south: s - 2, west: w - 2, north: n + 2, east: e + 2)) }
+        }
         m.onTap = { id in if let r = rows.first(where: { $0.id == id }) { Nav.shared.push(Self.route(r.mark)) } }
         return m
     }

@@ -95,6 +95,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.13.1** (derleme 31): 0.13.0'ın kesilen satırları ve Rekorlar haritasının
+  ortalanması. `testBasiliTut`'un takılması benzeticidendir (SimMetalHost çöküyor,
+  eski sürümde de yinelendi); uygulamada araştırılmaz.
 - iPhone **0.13.0** (derleme 30): kullanıcının üçüncü seçimi (4, 6): Rekorlar
   (`Bests`, `BestsView`) ve Yollarım (`Road`, `RoadsView`). Saat ve rakım için
   dosyalar bir kez okunur (`Trace`, `Traces`): Yollarım yalnızca birden çok ile
