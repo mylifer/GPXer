@@ -275,6 +275,9 @@ final class Recorder: NSObject {
             if b != battery { battery = b }
             send(.tick(t: now, battery: battery))
             engine.forget(before: now - 2 * 86_400)
+            // Uygulama günlerce açılmasa da bellekte yalnızca bugün durur.
+            let day = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+            if let f = rawToday.first, f.t < day { rawToday.removeAll { $0.t < day } }
             Alerts.alive()
             if let l = LoadMeter.shared.sample(active: sceneActive) { send(.note(t: now, text: l, launch: false)) }
             if store.isHealthy { storageAlerted = false } else if !storageAlerted, UIApplication.shared.isProtectedDataAvailable {

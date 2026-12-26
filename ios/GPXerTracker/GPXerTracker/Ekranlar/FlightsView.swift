@@ -40,7 +40,7 @@ struct FlightsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         .task { archive.refreshIfOld(); Regions.shared.load() }
-        .task(id: "\(archive.edition)|\(long.edition)|\(history.days.count)|\(Regions.shared.countries != nil)") { long.load(); await load() }
+        .task(id: "\(archive.edition)|\(long.edition)|\(history.past)|\(Regions.shared.countries != nil)") { long.load(); await load() }
     }
 
     private func row(_ r: Row) -> some View {

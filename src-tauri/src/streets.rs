@@ -85,11 +85,11 @@ fn load(s: &Streets, ix: &mut Index) {
         return;
     }
     ix.loaded = true;
-    let Ok(text) = std::fs::read_to_string(&s.path) else {
+    let Ok(bytes) = std::fs::read(&s.path) else {
         return;
     };
-    for line in text.lines() {
-        // Yarım kalmış satır (çökme) atlanır.
+    for line in String::from_utf8_lossy(&bytes).lines() {
+        // Yarım kalmış satır (çökme; harf ortasından kesilmiş olabilir) atlanır.
         let Ok(t) = serde_json::from_str::<TileLine>(line) else {
             continue;
         };

@@ -40,6 +40,20 @@ final class EngineTests: XCTestCase {
         }
     }
 
+    /// Eski günler bellekten düşerken süzgeçte bekleyen nokta yeni parçaya karışmaz.
+    func testForgottenPointStaysForgotten() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.motion(.walking); s.go(600, vx: 1.35)
+            s.motion(.stationary); s.go(3 * 3600)
+            let cut = s.t
+            s.engine.forget(before: cut)
+            XCTAssertTrue(s.engine.segments.isEmpty, "tohum \(seed)")
+            s.motion(.walking); s.go(600, vx: 1.35)
+            for p in s.track.flatMap(\.points) where p.role == .move { XCTAssertGreaterThan(p.t, cut, "tohum \(seed)") }
+        }
+    }
+
     /// Evin içinde dolaşmak iz bırakmaz ve GPS'i sürekli açtırmaz.
     func testPacingAtHome() {
         for seed in seeds {

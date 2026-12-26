@@ -175,7 +175,12 @@ impl Health {
             ..Report::default()
         };
         let mut fresh: HashMap<String, Print> = HashMap::new();
-        let old = std::mem::take(&mut self.state.lock().unwrap_or_else(|e| e.into_inner()).prints);
+        let old = self
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .prints
+            .clone();
         for f in files {
             let Ok(m) = std::fs::metadata(f) else {
                 r.missing.push(f.clone());
@@ -191,6 +196,10 @@ impl Health {
                 .map_or(0, |d| d.as_secs());
             let Ok(bytes) = std::fs::read(f) else {
                 r.unreadable.push(f.clone());
+                // Okunamayan dosyanın izi durur: düzelince bozulma yakalanabilsin.
+                if let Some(p) = old.get(f) {
+                    fresh.insert(f.clone(), p.clone());
+                }
                 continue;
             };
             let h = digest(&bytes);
@@ -219,6 +228,8 @@ impl Health {
         r.missing.extend(gone.into_iter().cloned());
         {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            // Denetim sürerken uygulamadan silinenler ([`Health::forget`]) geri gelmesin.
+            fresh.retain(|k, _| !old.contains_key(k) || s.prints.contains_key(k));
             s.prints = fresh;
             s.last_check = Some(r.checked_at);
             r.last_backup = s.last_backup;
@@ -562,6 +573,34 @@ mod tests {
         let r = h.check(&files[3..]);
         assert_eq!(r.missing, vec![files[0].clone()]);
         assert!(h.check(&files[3..]).missing.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn unreadable_files_keep_their_print() {
+        let dir = std::env::temp_dir().join(format!("gpxer-health-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("a.gpx");
+        std::fs::write(&p, "saglam").unwrap();
+        let files = vec![p.to_string_lossy().into_owned()];
+        let h = Health::open(&dir);
+        h.check(&files);
+        let t = std::fs::metadata(&p).unwrap().modified().unwrap();
+        // Dosya yerine klasör: bilgisi var, içeriği okunamıyor.
+        std::fs::remove_file(&p).unwrap();
+        std::fs::create_dir(&p).unwrap();
+        assert_eq!(h.check(&files).unreadable, files);
+        std::fs::remove_dir(&p).unwrap();
+        std::fs::write(&p, "bozukk").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&p)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+        assert_eq!(h.check(&files).corrupted, files);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

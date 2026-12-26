@@ -179,7 +179,7 @@ struct MonthView: View {
     private var name: String { String(LogStore.dayName(month).prefix(7)) }
     private var next: Date { Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month }
     private var title: String { month.formatted(.dateTime.month(.wide).year()) }
-    private var key: String { "\(name)|\(archive.edition)|\(history.days.count)|\(history.days.first?.meters ?? 0)" }
+    private var key: String { "\(name)|\(archive.edition)|\(history.edition)" }
 
     var body: some View {
         List {

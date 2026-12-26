@@ -36,8 +36,8 @@ struct CalendarView: View {
     }
 
     private func scene(_ records: [ArchiveRecord], _ lines: [[Double]], _ photo: PhotoDay?) -> MapScene {
-        let key = "takvim-\(day)-\(records.count)-\(lines.count)-\(photo?.count ?? 0)"
-        var s = MapScene(key: key, fitKey: key)
+        let fit = "takvim-\(day)-\(records.count)-\(lines.count)-\(photo?.count ?? 0)", key = "\(fit)-\(lines.hashValue)"
+        var s = MapScene(key: key, fitKey: fit)
         s.lines = [.init(id: key, parts: records.flatMap(\.lines) + lines, color: .systemBlue)]
         if records.isEmpty, lines.isEmpty {
             if let photo { s.lines = []; s.pins = PhotoDayView.pins(photo) } else { s.fit = .none }

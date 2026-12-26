@@ -337,7 +337,6 @@ export const getBookmarks = () => invoke<Bookmark[]>("get_bookmarks");
 export const getTagRules = () => invoke<TagRule[]>("get_tag_rules");
 /** Yalnızca değişen kuralları kaydeder; güncel listeyi döndürür. */
 export const updateTagRules = (upsert: TagRule[], remove: string[]) => invoke<TagRule[]>("update_tag_rules", { upsert, remove });
-export const setBookmarks = (items: Bookmark[]) => invoke<void>("set_bookmarks", { items });
 export interface PlannedRoute {
   /** [enlem, boylam] */
   coords: [number, number][];
@@ -391,6 +390,8 @@ export function inOrder<A extends unknown[], R>(fn: (...args: A) => Promise<R>):
 
 /** Kaydeder; izlenemeyen klasörler için hata mesajları döner. */
 export const setSettings = inOrder((settings: Settings) => invoke<string[]>("set_settings", { settings }));
+/** Bütün listeyi yazar: art arda iki değişiklikten eskisi sonra yazılmasın. */
+export const setBookmarks = inOrder((items: Bookmark[]) => invoke<void>("set_bookmarks", { items }));
 export const getPlaces = () => invoke<NamedPlace[] | null>("get_places");
 export const setPlaces = inOrder((places: NamedPlace[]) => invoke<void>("set_places", { places }));
 /** Dosya ya da klasör yolları; klasörlerdeki fotoğraflar arka uçta bulunur. */

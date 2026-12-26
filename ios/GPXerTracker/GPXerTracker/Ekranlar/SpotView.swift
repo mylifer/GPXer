@@ -45,7 +45,7 @@ struct SpotView: View {
         .navigationTitle(sums?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
-        .task(id: "\(spot.radius)|\(archive.edition)|\(PhotoLife.shared.edition)|\(history.days.count)|\(AppData.shared.districts != nil)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)") { await load() }
+        .task(id: "\(spot.radius)|\(archive.edition)|\(PhotoLife.shared.edition)|\(history.past)|\(AppData.shared.districts != nil)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)") { await load() }
         .task { archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
     }
 

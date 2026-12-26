@@ -14,7 +14,11 @@ final class History {
     private(set) var lines: [String: [[Double]]] = [:]
     private(set) var loading = true
     private(set) var districts: Set<String> = []
-    @ObservationIgnored private var edition = 0
+    /// Herhangi bir gün değişince artar; ekranlar yeniden hesaplamak için buna bakar.
+    private(set) var edition = 0
+    /// Yalnızca geçmiş bir gün değişince ya da yeni gün başlayınca artar: ağır
+    /// ekranlar bugün yürüdükçe baştan hesaplanmasın.
+    private(set) var past = 0
     @ObservationIgnored private var collected: (edition: Int, named: [NamedPlace], list: [PlaceVisits])?
     @ObservationIgnored private var cache: [String: Entry]?
     @ObservationIgnored private var busy = false
@@ -71,15 +75,22 @@ final class History {
         }.value
         cache = r.cache
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
-        if list != days {
+        let drawn = r.cache.mapValues(\.lines), today = LogStore.dayName(Date())
+        let newDays = list != days, newLines = drawn != lines
+        if newDays || newLines {
+            // Sayaçlar en sonda artar: bakan ekran günleri ve izleri birlikte yeni görür.
+            let older = drawn.count != lines.count || drawn.contains { $0.key != today && lines[$0.key] != $0.value }
+                || list.count != days.count || zip(list, days).contains { $0 != $1 && $0.day != today }
             let first = days.isEmpty
-            days = list
-            self.districts = Set(list.flatMap(\.districts))
+            if newDays {
+                days = list
+                self.districts = Set(list.flatMap(\.districts))
+            }
+            if newLines { lines = drawn }
             edition += 1
+            if older { past += 1 }
             if first { Recorder.shared.live(again: true) }
         }
-        let drawn = r.cache.mapValues(\.lines)
-        if drawn != lines { lines = drawn }
         data.learn(r.found)
     }
 

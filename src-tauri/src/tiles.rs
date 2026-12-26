@@ -64,7 +64,8 @@ impl TileCache {
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| SystemTime::now().duration_since(t).ok())
-            .unwrap_or_default();
+            // Zamanı gelecekte (saat geri alınmış) ya da bilinmiyor: yenilenir.
+            .unwrap_or(FRESH);
         std::fs::read(&p).ok().map(|b| (b, age))
     }
 
@@ -205,27 +206,47 @@ const STREET_ZOOM: u32 = 14;
 /// OpenFreeMap vektör karolarının güncel adres şablonu ("…/{z}/{x}/{y}.pbf");
 /// sürüm yolu değişebildiği için TileJSON'dan okunur.
 pub(crate) fn vector_template(cache: &TileCache) -> Result<String, String> {
-    static TEMPLATE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-    if let Some(t) = TEMPLATE.lock().ok().and_then(|t| t.clone()) {
-        return Ok(t);
+    // Adres ve (çevrimdışı bulunduysa) ne zaman yeniden sorulacağı.
+    type Known = Option<(String, Option<std::time::Instant>)>;
+    static TEMPLATE: std::sync::Mutex<Known> = std::sync::Mutex::new(None);
+    if let Some((t, until)) = TEMPLATE.lock().ok().and_then(|t| t.clone()) {
+        if until.is_none_or(|u| std::time::Instant::now() < u) {
+            return Ok(t);
+        }
     }
-    let body = cache
-        .agent
-        .get("https://tiles.openfreemap.org/planet")
-        .call()
-        .map_err(|e| format!("Harita sunucusuna ulaşılamadı: {e}"))?
-        .into_string()
-        .map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    let t = v["tiles"][0]
-        .as_str()
-        .filter(|t| t.contains("{z}") && t.starts_with("https://"))
-        .ok_or("Harita sunucusu beklenmeyen yanıt verdi")?
-        .to_owned();
+    const URL: &str = "https://tiles.openfreemap.org/planet";
+    let body = match cache.download(URL) {
+        Ok(b) => b,
+        // İnternet yok: son bilinen adresle önbellekteki karolar okunur.
+        // Bir dakika sonra yeniden sorulur (her karoda sormak çok sürerdi).
+        Err(e) => {
+            let t = cache
+                .cached(URL)
+                .and_then(|(b, _)| template_of(&b).ok())
+                .ok_or_else(|| format!("Harita sunucusuna ulaşılamadı: {e}"))?;
+            if let Ok(mut g) = TEMPLATE.lock() {
+                let until = std::time::Instant::now() + Duration::from_secs(60);
+                *g = Some((t.clone(), Some(until)));
+            }
+            return Ok(t);
+        }
+    };
+    let t = template_of(&body)?;
+    cache.store(URL, &body);
     if let Ok(mut g) = TEMPLATE.lock() {
-        *g = Some(t.clone());
+        *g = Some((t.clone(), None));
     }
     Ok(t)
+}
+
+/// TileJSON'daki karo adresi şablonu.
+fn template_of(body: &[u8]) -> Result<String, String> {
+    let v: serde_json::Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+    v["tiles"][0]
+        .as_str()
+        .filter(|t| t.contains("{z}") && t.starts_with("https://"))
+        .map(str::to_owned)
+        .ok_or_else(|| "Harita sunucusu beklenmeyen yanıt verdi".into())
 }
 
 /// Verilen z14 karolarını (x, y) indirip sokak dizinine ekler; dizinde
@@ -303,6 +324,35 @@ pub(crate) async fn clear_tile_cache(app: AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Write};
+
+    #[test]
+    fn reads_the_tile_template() {
+        let ok = br#"{"tiles":["https://x.test/planet/1/{z}/{x}/{y}.pbf"]}"#;
+        assert_eq!(
+            template_of(ok).unwrap(),
+            "https://x.test/planet/1/{z}/{x}/{y}.pbf"
+        );
+        assert!(template_of(b"{}").is_err());
+        assert!(template_of(br#"{"tiles":["http://x.test/{z}"]}"#).is_err());
+        assert!(template_of(b"<html>").is_err());
+    }
+
+    #[test]
+    fn a_tile_from_the_future_is_not_fresh() {
+        let dir = std::env::temp_dir().join(format!("gpxer-tiles-f-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let c = TileCache::new(dir.clone());
+        c.store("https://x.test/1", b"a");
+        assert!(c.cached("https://x.test/1").unwrap().1 < FRESH);
+        std::fs::File::options()
+            .write(true)
+            .open(c.path("https://x.test/1"))
+            .unwrap()
+            .set_modified(SystemTime::now() + Duration::from_secs(90 * 24 * 3600))
+            .unwrap();
+        assert!(c.cached("https://x.test/1").unwrap().1 >= FRESH);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn caches_and_serves_stale_when_offline() {

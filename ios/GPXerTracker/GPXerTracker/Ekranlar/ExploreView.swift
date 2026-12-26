@@ -19,7 +19,7 @@ struct ExploreView: View {
     @State private var sums: Sums?
     private var history: History { .shared }
     private var archive: Archive { .shared }
-    private var key: String { "\(archive.edition)|\(PhotoLife.shared.edition)|\(history.lines.count)|\(AppData.shared.districts != nil)" }
+    private var key: String { "\(archive.edition)|\(PhotoLife.shared.edition)|\(history.past)|\(AppData.shared.districts != nil)" }
 
     var body: some View {
         List {

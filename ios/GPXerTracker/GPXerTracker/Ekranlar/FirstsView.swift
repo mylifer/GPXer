@@ -40,7 +40,7 @@ struct FirstsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         .task { regions.load(); archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
-        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(LongRecords.shared.edition)|\(history.days.count)|\(regions.countries != nil)") { LongRecords.shared.load(); await load() }
+        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(LongRecords.shared.edition)|\(history.past)|\(regions.countries != nil)") { LongRecords.shared.load(); await load() }
     }
 
     private func row(_ f: First) -> some View {

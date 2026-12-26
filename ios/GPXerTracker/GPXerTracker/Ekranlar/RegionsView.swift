@@ -54,7 +54,7 @@ struct RegionsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         // Arşiv ve günler ekran açıldıktan sonra da yüklenebilir.
-        .task(id: "\(Archive.shared.edition)|\(History.shared.days.count)|\(countries != nil)") { await load() }
+        .task(id: "\(Archive.shared.edition)|\(History.shared.past)|\(countries != nil)") { await load() }
     }
 
     private var scene: MapScene {

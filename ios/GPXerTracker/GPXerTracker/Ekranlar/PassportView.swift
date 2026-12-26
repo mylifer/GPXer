@@ -73,7 +73,7 @@ struct PassportView: View {
         }
     }
 
-    private var key: String { "\(unit.rawValue)|\(offset)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(archive.edition)|\(archive.inPassport)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
+    private var key: String { "\(unit.rawValue)|\(offset)|\(history.edition)|\(archive.edition)|\(archive.inPassport)|\(AppData.shared.places.count)|\(AppData.shared.districts != nil)|\(Regions.shared.countries != nil)" }
 
     private var scene: MapScene {
         var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-" + fitted, satellite: true)

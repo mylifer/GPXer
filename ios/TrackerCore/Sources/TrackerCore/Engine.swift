@@ -136,7 +136,8 @@ public struct Engine: Sendable {
     /// Belirtilen andan önce biten parçalar bellekten düşer (ham günlükte durur).
     public mutating func forget(before t: Double) {
         segments.removeAll { ($0.points.last?.t ?? 0) < t }
-        if segments.isEmpty { startSegment = true }
+        // Süzgeçte bekleyen son nokta da düşer: yeni parçaya karışmasın.
+        if segments.isEmpty { startSegment = true; _ = out.finish() }
     }
 
     // MARK: Hareket algılayıcısı

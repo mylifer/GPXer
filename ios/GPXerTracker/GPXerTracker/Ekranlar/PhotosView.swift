@@ -48,7 +48,7 @@ struct PhotosView: View {
         .stage(scene)
         // İzin iPhone Ayarları'ndan açılıp dönülebilir.
         .task(id: phase) { if phase == .active { life.refreshIfOld() } }
-        .task(id: "\(life.edition)|\(life.busy)|\(Archive.shared.edition)|\(History.shared.days.count)") { await load() }
+        .task(id: "\(life.edition)|\(life.busy)|\(Archive.shared.edition)|\(History.shared.past)") { await load() }
     }
 
     private var scene: MapScene {

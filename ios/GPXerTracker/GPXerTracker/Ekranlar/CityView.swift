@@ -9,7 +9,7 @@ extension City {
     }
 
     /// Bunlardan biri değişince yeniden toplanır.
-    @MainActor static var key: String { "\(Archive.shared.edition)|\(LongRecords.shared.edition)|\(PhotoLife.shared.edition)|\(History.shared.days.count)|\(AppData.shared.districts != nil)" }
+    @MainActor static var key: String { "\(Archive.shared.edition)|\(LongRecords.shared.edition)|\(PhotoLife.shared.edition)|\(History.shared.past)|\(AppData.shared.districts != nil)" }
 }
 
 /// Gidilen iller: çok gün geçirilenden aza.

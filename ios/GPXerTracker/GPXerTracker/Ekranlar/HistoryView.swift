@@ -38,7 +38,7 @@ struct HistoryView: View {
     private func pick(main: Bool) { pickingMain = main; picking = true }
 
     /// Liste her çizimde yeniden kurulmaz: binlerce kayıt olabilir.
-    private var itemsKey: String { "\(archive.edition)|\(history.days.count)|\(history.days.first?.meters ?? 0)|\(history.lines.count)" }
+    private var itemsKey: String { "\(archive.edition)|\(history.edition)" }
 
     /// Binlerce kayıt olabilir: arka planda hazırlanır.
     private func collect() async {

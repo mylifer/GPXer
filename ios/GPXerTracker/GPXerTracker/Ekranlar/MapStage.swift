@@ -263,6 +263,8 @@ struct StageMap: UIViewRepresentable {
         private func draw(_ s: MapScene, on m: MKMapView) {
             building?.cancel()
             building = nil
+            // Önceki dizin bitmeden sahne değişti: ortalama isteği unutulmaz.
+            let owed = fitLater != nil
             fitLater = nil
             let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy && !Self.ready.contains { $0.id == l.id } }
             guard missing.isEmpty else {
@@ -275,9 +277,11 @@ struct StageMap: UIViewRepresentable {
                     put(s, on: m)
                     if let f = fitLater { fitLater = nil; fit(f, on: m, animated: true) }
                 }
+                if owed { fitLater = s }
                 return put(s, on: m, waiting: Set(missing.map(\.id)))
             }
             put(s, on: m)
+            if owed { fit(s, on: m, animated: true) }
         }
 
         /// Basılı tutulan yer: "buraya ne zaman geldim?" Uzaktan bakarken parmağın
@@ -308,7 +312,7 @@ struct StageMap: UIViewRepresentable {
             for id in order where drawn[id] == nil { m.addOverlays(keep[id] ?? [], level: .aboveRoads) }
             drawn = keep
 
-            let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ($0.id + $0.title, $0) }, uniquingKeysWith: { a, _ in a })
+            let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ("\($0.id)|\($0.title)|\($0.lat)|\($0.lon)", $0) }, uniquingKeysWith: { a, _ in a })
             m.removeAnnotations(old.filter { wanted[$0.key] == nil })
             let have = Set(old.map(\.key))
             for (k, p) in wanted where !have.contains(k) {
