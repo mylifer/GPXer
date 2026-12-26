@@ -72,22 +72,24 @@ struct FlightsView: View {
                 if let d = districts?.nearestName(lat: e.lat, lon: e.lon) { return d.components(separatedBy: ", ").last ?? d }
                 return countries?.name(lat: e.lat, lon: e.lon).map(Regions.country) ?? "?"
             }
-            func key(_ e: Flight.End) -> String { e.airport?.iata ?? "\(e.lat)|\(e.lon)" }
+            // Havalimanı bilinmeyen uçlar şehirde tek noktadır.
+            func key(_ e: Flight.End) -> String { e.airport?.iata ?? "~\(name(e))" }
             for f in list {
                 let codes = [f.from, f.to].compactMap { $0.airport?.iata }
                 let sub = [SpotView.span(f.day, f.until), codes.count == 2 ? codes.joined(separator: "–") : nil].compactMap { $0 }.joined(separator: " · ")
                 let row = Row(flight: f, title: "\(name(f.from)) → \(name(f.to))", subtitle: sub), y = String(f.day.prefix(4))
                 if s.years.last?.id == y { s.years[s.years.count - 1].rows.append(row) } else { s.years.append(Year(id: y, rows: [row])) }
-                for e in [f.from, f.to] { ports[key(e)] = (e, (ports[key(e)]?.count ?? 0) + 1) }
+                let a = key(f.from), b = key(f.to)
+                for (k, e) in [(a, f.from), (b, f.to)] { ports[k] = (ports[k]?.end ?? e, (ports[k]?.count ?? 0) + 1) }
                 // Gidiş ve dönüş haritada tek yaydır.
-                if pairs.insert([key(f.from), key(f.to)].sorted().joined(separator: ">")).inserted { s.arcs.append([f.from.lat, f.from.lon, f.to.lat, f.to.lon]) }
+                if pairs.insert([a, b].sorted().joined(separator: ">")).inserted, let x = ports[a]?.end, let y = ports[b]?.end { s.arcs.append([x.lat, x.lon, y.lat, y.lon]) }
                 if f.origin != .phone { s.estimated = true }
             }
             guard let far = list.max(by: { $0.meters < $1.meters }) else { return s }
             let top = ports.values.filter { $0.end.airport != nil }.max { ($0.count, key($1.end)) < ($1.count, key($0.end)) }
             s.facts = [Fact(label: "Uçuş", value: list.count.formatted()), Fact(label: "Toplam Mesafe", value: Fmt.distance(list.reduce(0) { $0 + $1.meters })),
                        Fact(label: "En Uzun Uçuş", value: Fmt.distance(far.meters), note: "\(name(far.from)) → \(name(far.to))"), Fact(label: "Havalimanı", value: ports.values.count { $0.end.airport != nil }.formatted())]
-            if let top { s.facts.append(Fact(label: "En Çok Kullanılan", value: top.end.airport?.iata ?? "", note: "\(name(top.end)), \(top.count) kez")) }
+            if let top, top.count > 1 { s.facts.append(Fact(label: "En Çok Kullanılan", value: top.end.airport?.iata ?? "", note: "\(name(top.end)), \(top.count) kez")) }
             s.ports = ports.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.prefix(60).map { (id: $0.key, lat: $0.value.end.lat, lon: $0.value.end.lon, name: name($0.value.end)) }
             return s
         }.value

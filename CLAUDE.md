@@ -93,6 +93,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.12.1** (derleme 28): 0.12.0'ın küçük düzeltmeleri. Açık temada ayar
+  düğmesinin camı bazı benzetici görüntülerinde çizgili çıkıyor, aynı kodla
+  ötekilerde düzgün; benzetici hatası olabilir, telefonda görülürse bakılmalı.
 - iPhone **0.12.0** (derleme 27): kullanıcının ikinci seçimi (3, 4, 5): Şehirlerim
   (`City`), Keşif Haritası (`Explored`, `FogRenderer`), Uçuşlarım (`Flight`).
   Aylar süren dosyaların günleri `LongRecords` ile bir kez okunup saklanır.

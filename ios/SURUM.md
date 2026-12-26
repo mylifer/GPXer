@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.12.1
+- Tarih aralıkları kısaldı ("22 – 25 Ara 2026"), dar satırlarda kesilmez.
+- "Buraya Ne Zaman Geldim?": gece yarısını geçen kısa yol tek gün görünür.
+- Uçuşlarım: havalimanı bilinmeyen uçuşlar haritada şehir başına tek noktadır.
+
 0.12.0
 - Keşif Haritası: gezdiğiniz yerler açılır, gitmediğiniz yerler sisli kalır; her
   ilin ve ilçenin yüzde kaçını gezdiğiniz yazar.
