@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.14.0
+- Gün ayrıntısında Günün Akışı artık saat cetveli: solda saatler, uzun süren uzun
+  görünür, renk nasıl gittiğinizi gösterir. Satıra dokununca tam saatler ve
+  düzeltmeler açılır; yazısı sığmayan kısa yolculukta renkli çubuğa dokunun.
+
 0.13.2
 - Evde dururken haritada beliren, yüz metre kadar gidip geri dönen çizgi artık
   silinir ve kilometreye sayılmaz. Bugünün ve geçmiş günlerin izleri de düzelir.
