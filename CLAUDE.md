@@ -100,6 +100,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - iPhone **0.14.0** (derleme 33): Günün Akışı saat cetveli oldu (beş HTML örnekten
   "2 Cetvel" seçildi): `DayRuler` (çekirdek), `DayRulerView`. Yazısı sığmayan kısa
   yolculuğun çubuğuna dokunulur. Bugün sekmesindeki son dört satır eski biçimde.
+  Benzeticide iki temada da düzgün; kesilen son saat yazısı düzeltildi, sonraki
+  sürümde çıkar.
+- **İkon:** kullanıcı yeni ikon istiyor. Üç tur aday verildi (son tur Blender ile 20
+  üç boyutlu ikon, HTML sayfası), seçim bekleniyor. Seçilen; iPhone, saat ve
+  masaüstüne birlikte konur (`assets/icon.*`, iki `AppIcon.appiconset`, `src-tauri/icons`).
 - iPhone **0.13.2** (derleme 32): 0.10.10'dan sonra da evde ~200 m'lik gidiş-dönüş
   çizgisi kalıyordu (kullanıcının ekran görüntüsü). Uyanık GPS bina içinde kayıp geri
   geliyor, hızı da bildirildiği için yürüyüş sanılıyor. `Engine.outing`: 300 m içinde

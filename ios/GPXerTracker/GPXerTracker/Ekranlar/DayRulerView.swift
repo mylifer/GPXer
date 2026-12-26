@@ -34,6 +34,8 @@ struct DayRulerView<Actions: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: r.height, alignment: .topLeading)
+        // Liste satırı taşanı keser: ilk ve son saatin yazısına yer.
+        .padding(.vertical, Self.edge)
     }
 
     /// Saat çizgileri ve çubuklar tek çizimdir.
