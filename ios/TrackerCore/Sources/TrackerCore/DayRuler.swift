@@ -26,8 +26,8 @@ public struct DayRuler: Equatable, Sendable {
     public init(_ items: [DayItem], unit: Double = 24, timeZone: TimeZone = .current) {
         guard let first = items.first, let last = items.last else { return }
         let moves = items.filter { $0.kind != .stay }
-        guard let out = moves.first, let back = moves.last else {
-            // Bütün gün aynı yerde: tek satır.
+        guard items.count > 1, let out = moves.first, let back = moves.last else {
+            // Bütün gün aynı yerde ya da günün ilk yolculuğu sürüyor: tek satır.
             marks = items.indices.map { Mark(index: $0, top: Double($0) * 2 * unit, height: 2 * unit, label: (Double($0) * 2 + 1) * unit) }
             height = Double(items.count) * 2 * unit
             return
@@ -41,7 +41,8 @@ public struct DayRuler: Equatable, Sendable {
             marks = items.enumerated().map { i, x in
                 let a = y(x.from), h = y(x.to) - a, middle = a + h / 2
                 var label: Double?
-                if x.kind == .stay || h >= 0.85 * unit {
+                // Son satır bugün şu anda olandır: yeni başladıysa da yazısı görünür.
+                if x.kind == .stay || h >= 0.85 * unit || i == items.count - 1 {
                     label = max(middle, bottom + unit, unit / 2)
                     slid = max(slid, label! - middle)
                     bottom = label!

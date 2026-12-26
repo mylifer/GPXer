@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.1
+- Günün Akışı'nda şu an süren yolculuk, yeni başlamış olsa da adı ve yoluyla görünür.
+
 0.17.0
 - Bugün açılınca günün bütün akışı, ayrıntıları ve notları doğrudan kartta; başka
   ekrana girmeniz gerekmez. Satıra dokununca düzeltme menüsü açılır.

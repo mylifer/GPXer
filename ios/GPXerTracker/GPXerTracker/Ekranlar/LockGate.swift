@@ -38,7 +38,7 @@ final class Lock {
 
     private func activated(_ scene: UIWindowScene?) {
         guard enabled else { locked = false; window = nil; Splash.shared.play(); return }
-        if locked { cover(scene); unlock() } else { window = nil }
+        if locked { cover(scene); unlock() } else { window = nil; Splash.shared.play() }
     }
 
     private func unlock() {

@@ -97,6 +97,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.1** (derleme 38): süren kısa yolculuğun yazısı (`DayRuler`: son satır
+  hep yazılır). 0.17.0'ın ekranları (Bugün, Dün, Ay, şehir yüzdeleri, açık temada
+  açılış) benzeticide görüldü, düzgün; koyu tema işi yavaşlayan benzeticide takıldı.
 - iPhone **0.17.0** (derleme 37): Bugün kartı günün tamamını gösterir ve `DayBar` ile
   gün/ay değiştirir (kullanıcının isteği: "ekstra detaya girmemem lazım, düne ve bir
   önceki aya dönebileyim"). `DayView()` süren gün, `DayView(day:)` geçmiş gün; akış

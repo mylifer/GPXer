@@ -37,6 +37,16 @@ struct DayRulerTests {
         #expect(r.height < 750)
     }
 
+    @Test func dayJustStarted() {
+        // Gün yeni başladı: süren kısa yolculuğun yazısı da görünür.
+        let one = items([(520, 524, .trip(.vehicle))]), a = DayRuler(one, timeZone: utc)
+        check(a, one)
+        #expect(a.marks[0].label != nil && a.height >= 24)
+        let two = items([(0, 520, .stay), (520, 523, .trip(.foot))]), b = DayRuler(two, timeZone: utc)
+        check(b, two)
+        #expect(b.marks[1].label != nil)
+    }
+
     @Test func crowdedDay() {
         var x: [(Double, Double, DayItem.Kind)] = [(0, 480, .stay)]
         for k in 0..<20 { let a = 480 + Double(k) * 12; x += [(a, a + 5, .trip(.vehicle)), (a + 5, a + 12, .stay)] }
