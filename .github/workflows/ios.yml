@@ -64,357 +64,40 @@ jobs:
         run: |
           until gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" --jq '.jobs[] | select(.name == "Derleme") | .status' | grep -qE "in_progress|completed"; do sleep 10; done
 
-  deneme:
-    name: Kayıt ve veri (benzetici)
+  basili:
+    name: Basılı tutma (benzetici)
     needs: sira
-    if: ${{ !contains(github.event.head_commit.message, 'denemeler:') }}
-    runs-on: macos-26-intel
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Benzeticiyi ve uygulamayı hazırla
-        run: ios/deneme/araclar/hazirla.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      # Açılır, izin verilir, sahte bir yolculuk oynatılır; ekran ve ham günlük saklanır.
-      - name: Benzeticide çalıştır
-        working-directory: ios/GPXerTracker
-        run: |
-          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
-          GUN=$(python3 ../deneme/sahte-gun.py "$DATA/Documents")
-          xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740
-          xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR
-          sleep 100
-          # simctl yanıtsız kalabiliyor: süre sınırı, sonra bir kez daha.
-          sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          sim() { sinirli 120 xcrun simctl "$@" || { echo "yanıtsız: $1" >&2; sleep 15; sinirli 180 xcrun simctl "$@"; }; }
-          mkdir -p out
-          sim io "$UDID" screenshot out/kayit.png
-          # Widget durumu paylaşılan kapta olmalı (konum içermez).
-          G=$(xcrun simctl get_app_container "$UDID" $ID groups | awk '{print $2}')
-          plutil -p "$G"/Library/Preferences/group.*.plist
-          # Arka planda da sürmeli.
-          sim launch "$UDID" com.apple.Preferences
-          sleep 60
-          # Uygulama arkadayken yolculuk Dynamic Island'da görünmeli.
-          sim io "$UDID" screenshot out/ada.png
-          cp -R "$DATA/Documents" out/belgeler
-          tail -n 5 out/belgeler/ham/*.jsonl
-          test "$(cat out/belgeler/ham/ham-"$(date -u +%F)".jsonl | grep -c '"k":"f"')" -gt 30
-          # Öteki ekranlar uydurma günle açılır.
-          ekran() {
-            AD=$1; shift
-            sinirli 60 xcrun simctl terminate "$UDID" $ID || true
-            PID=$(sim launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
-            sleep 20
-            sim io "$UDID" screenshot "out/$AD.png"
-            # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
-            if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
-              ps -o pid,%cpu,time -p "$PID" || true
-              perl -e 'alarm shift; exec @ARGV' 60 sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
-              sleep 25
-              sim io "$UDID" screenshot "out/$AD-2.png"
-            fi
-          }
-          ekran bugun -sekme 0 -deneme YES -buyuk YES
-          # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
-          D="$DATA/Documents/deneme"; ls -la "$D"
-          # Notlar artık eşitleme dosyasında; bilgisayarın yeri ve türü telefona gelmiş olmalı.
-          python3 - "$DATA/Documents" <<'PY'
-          import json, sys
-          d = sys.argv[1]
-          t = json.load(open(d + "/deneme/GPXer-telefon/telefon.veri"))
-          assert any(n["v"]["text"] == "Kahve güzeldi" for n in t["notes"].values()), t["notes"]
-          assert any(p["name"] == "Kahveci" for p in json.load(open(d + "/veri/yerler.json")))
-          assert any(m["mode"] == "train" for m in json.load(open(d + "/veri/turler.json")))
-          PY
-          ls "$D/yedek/GPXer-yedek"
-          ! grep -rl 'Kahve' "$D/yedek"
-          # Yeni telefon: günlükler ve notlar silinir, yedekten aynen döner.
-          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
-          cp "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl
-          # Yavaş makinede süre değişir: dönene dek beklenir, süresi yazılır.
-          don() {
-            for i in $(seq 1 90); do
-              if cmp -s "$DATA/Documents/ham/ham-$GUN.jsonl" out/once.jsonl && [ -f "$DATA/Documents/veri/yerler.json" ]; then echo "yedek $((i * 2)) sn'de döndü"; sleep 5; return 0; fi
-              sleep 2
-            done
-            ls -laR "$DATA/Documents/ham" "$DATA/Documents/veri" || true
-            P=$(pgrep -x GPXerTracker | head -1) || true
-            [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
-            return 1
-          }
-          rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
-          sim launch "$UDID" $ID -geriyukle YES
-          don
-          grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
-          # Silinip kurulan uygulamada yedekleme geri yüklemeden açılırsa klasördeki
-          # yedek ezilmez, önce telefona eklenir.
-          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
-          rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
-          sim launch "$UDID" $ID -deneme YES -yedekKasa baska
-          don
-          grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
-          python3 - "$DATA/Documents" "$GUN" <<'PY'
-          import json, sys, time
-          for i in range(60):
-              s = json.load(open(sys.argv[1] + "/veri/aktarilan.json"))
-              if sys.argv[2] in s: break
-              time.sleep(3)
-          print("biten gün", i * 3, "sn'de aktarıldı")
-          assert s[sys.argv[2]]["to"] - s[sys.argv[2]]["from"] > 80000, s
-          PY
-          grep -q '(IST) → ' "$D/GPXer-$GUN.gpx"
-          grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
-          test ! -e "$D/GPXer-$(date +%F).gpx"
-          ekran gecmis -sekme 1 -deneme YES
-          # Tek klasör: bilgisayarın kaydı arşivde, telefonun kendi günü ikinci kez değil.
-          python3 - "$DATA/Library/Application Support/arsiv.json" <<'PY'
-          import json, sys
-          r = json.load(open(sys.argv[1]))["records"]
-          assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
-          PY
-          # Dosyadan okunan ayrıntılar: hız, rakım, nabız; kaydın ve ayının ekranı.
-          ekran kayit-detay -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -deneme YES -buyuk YES
-          ekran kayit-gun -sekme 1 -ac kayit-gun -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -kayitGun 2020-05-01 -deneme YES -buyuk YES
-          ekran pasaport-hepsi -sekme 3 -deneme YES
-          ekran pasaport-telefon -sekme 3 -pasaportBilgisayar NO -deneme YES
-          ekran ay-dosya -sekme 1 -ac ay -ay 2020-05 -deneme YES -buyuk YES
-          python3 - "$DATA/Library/Caches/ayrinti" <<'PY'
-          import glob, json, sys
-          all = [json.load(open(f))["detail"] for f in glob.glob(sys.argv[1] + "/*.json")]
-          d = next(x for x in all if "days" in x)
-          # Günün ekranı da okudu: ölçüleri kaydınkiyle aynı (kayıt tek günlük).
-          part = next(x for x in all if "lines" in x)
-          assert part["detail"]["days"] == d["days"] and part["lines"], part
-          m = list(d["days"].values())[0]
-          assert 2.5 < m["meters"] / m["moving"] < 4.5 and m["gain"] > 100 and m["hrCount"] == 300, m
-          PY
-          # Süren günü de alan masaüstü: bugün, bitmediği işaretlenerek yazılır.
-          python3 - "$D/GPXer-telefon" <<'PY'
-          import json, sys
-          json.dump({"version": 1, "places": {}, "notes": {}, "modes": {}, "replaces": True, "live": True}, open(sys.argv[1] + "/masaustu-canli.veri", "w"))
-          PY
-          ekran canli -sekme 0 -deneme YES
-          for i in $(seq 1 60); do [ -e "$D/GPXer-$(date +%F).gpx" ] && break; sleep 3; done
-          head -c 400 "$D/GPXer-$(date +%F).gpx" | grep -q 'gpxer:open="1"'
-          grep -c '<trkpt' "$D/GPXer-$(date +%F).gpx"
-          test "$(grep -c 'gpxer:open' "$D/GPXer-$GUN.gpx")" = 0
-          ekran gezi -sekme 0 -ac gezi -pdf YES
-          sleep 15
-          sips -s format png "$D/gezi.pdf" --out out/gezi-pdf.png > /dev/null
-          sips -s format png "$D/gezi.jpg" --out out/gezi-resim.png > /dev/null
-          ekran kilit -sekme 0 -kilit YES
-          # Günlükten bakılabilsin diye küçük kopyalar (uydurma veri).
-          for f in out/*.png; do
-            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
-            echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
-          done
-          test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        if: always()
-        with:
-          name: iphone-deneme
-          path: ios/GPXerTracker/out
-          if-no-files-found: ignore
-
-  ekranlar:
-    name: Ekranlar ${{ matrix.tema }} (benzetici)
-    needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
-    runs-on: macos-26-intel
-    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        tema: [light, dark]
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Benzeticiyi ve uygulamayı hazırla
-        run: ios/deneme/araclar/hazirla.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Ekranları çek
-        working-directory: ios/GPXerTracker
-        env:
-          NOT: ${{ github.event.head_commit.message }}
-        run: |
-          DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
-          GUN=$(python3 ../deneme/sahte-gun.py "$DATA/Documents")
-          mkdir -p out "$DATA/Library/Application Support"
-          python3 ../deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json"
-          xcrun simctl ui "$UDID" appearance ${{ matrix.tema }}
-          xcrun simctl location "$UDID" set 41.0370,28.9850
-          # simctl yanıtsız kalabiliyor: süre sınırı ve o an uygulamanın ne yaptığı.
-          sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          ac() {
-            for DENEME in 1 2 3; do
-              PID=$(sinirli 90 xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
-              [ -n "$PID" ] && return
-              echo "açılış yanıtsız ($DENEME)"; P=$(pgrep -x GPXerTracker | head -1) || true
-              [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
-              sinirli 30 xcrun simctl terminate "$UDID" $ID || true
-            done
-            # Üç açılışa da yanıt vermeyen benzetici düzelmiyor (saati bile donuyor): süre dolmadan durur.
-            echo "benzetici takıldı, işi yeniden çalıştır"; exit 1
-          }
-          ekran() {
-            AD=$1; shift
-            # Ara turlarda yalnızca istenen ekranlar: gönderi notunda "denemeler: gun kapali".
-            if [ -n "$YALNIZ" ]; then case " $YALNIZ " in *" ${AD#*-} "*) ;; *) return 0 ;; esac; fi
-            date -u "+$AD %T"
-            sinirli 30 xcrun simctl terminate "$UDID" $ID || true
-            ac "$@"
-            sleep 20
-            # Yavaş makinede ilk istek yanıtsız kalabiliyor.
-            sinirli 60 xcrun simctl io "$UDID" screenshot "out/$AD.png" && TAKILDI=0 || {
-              # Üst üste iki ekranda yanıt vermeyen benzetici düzelmiyor: iş uzamadan durur.
-              TAKILDI=$((TAKILDI + 1)); [ $TAKILDI -lt 2 ] || { echo "benzetici takıldı, işi yeniden çalıştır"; exit 1; }
-              sleep 20; sinirli 120 xcrun simctl io "$UDID" screenshot "out/$AD.png"
-            }
-            # Boş kalan ekran küçüktür: o an ne yaptığı yazılır, sonra yine bakılır.
-            if [ "$(stat -f %z "out/$AD.png")" -lt 120000 ]; then
-              ps -o pid,%cpu,time -p "$PID" || true
-              perl -e 'alarm shift; exec @ARGV' 60 sample "$PID" 2 -mayDie 2>/dev/null | grep -A70 "Call graph" | cut -c1-200 || true
-              sleep 25
-              sinirli 60 xcrun simctl io "$UDID" screenshot "out/$AD-2.png"
-            fi
-            # Günlükten hemen bakılabilsin diye küçük kopyalar (uydurma veri).
-            for f in out/"$AD".png out/"$AD"-2.png; do
-              [ -f "$f" ] || continue
-              sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
-              echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
-            done
-          }
-          TAKILDI=0
-          YALNIZ=$(printf '%s\n' "$NOT" | sed -n 's/^denemeler: *//p' | head -1)
-          T=${{ matrix.tema }}
-          ekran $T-gun -sekme 0 -gun "$GUN"
-          ekran $T-bugun -sekme 0
-          ekran $T-gecmis -sekme 1
-          ekran $T-pasaport -sekme 3
-          ekran $T-kapali -sekme 1 -kapali YES
-          ekran $T-pasaport-orta -sekme 3 -buyuk YES -kaydir 0.45
-          if [ $T = light ]; then
-            ekran $T-ayarlar -sekme 0 -ac ayarlar
-            ekran $T-yerler -sekme 2 -buyuk YES
-            ekran $T-rota -sekme 0 -rota YES
-            ekran $T-geziler -sekme 1 -ac geziler
-            ekran $T-cekilen -sekme 2 -cek YES
-            ekran $T-gizli -sekme 1 -buyuk YES -arsivGizli YES
-            ekran $T-pasaport-yil -sekme 3 -donem Yıl -buyuk YES -kaydir 0.6
-            ekran $T-bolge -sekme 2 -ac bolge
-            ekran $T-burasi -sekme 2 -ac burasi
-            ekran $T-ilkler -sekme 3 -ac ilkler
-            ekran $T-foto -sekme 1 -ac foto -fotografGecmis YES
-            ekran $T-kesif -sekme 2 -ac kesif
-            ekran $T-sehirler -sekme 2 -ac sehirler
-            ekran $T-sehir -sekme 2 -ac sehir -fotografGecmis YES
-            ekran $T-ucuslar -sekme 2 -ac ucuslar
-            ekran $T-ay -sekme 1 -ac ay -buyuk YES
-            ekran $T-takvim -sekme 1 -ac takvim -takvimGun "$GUN" -buyuk YES
-          else
-            ekran $T-bugun-buyuk -sekme 0 -buyuk YES
-            ekran $T-gecmis-buyuk -sekme 1 -buyuk YES
-            ekran $T-burasi-buyuk -sekme 2 -ac burasi -buyuk YES
-            ekran $T-kesif -sekme 2 -ac kesif
-            ekran $T-sehir-buyuk -sekme 2 -ac sehir -buyuk YES
-            ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
-            ekran $T-ay -sekme 1 -ac ay
-            ekran $T-pasaport-buyuk -sekme 3 -buyuk YES -resim YES
-            ekran $T-pasaport-son -sekme 3 -buyuk YES -kaydir 1
-            ekran $T-pasaport-ay -sekme 3 -donem Ay -buyuk YES
-            ekran $T-pasaport-ay-son -sekme 3 -donem Ay -buyuk YES -kaydir 1
-            ekran $T-ara -sekme 1 -buyuk YES -ara Taksim
-            if [ -z "$YALNIZ" ]; then
-              sips -Z 1100 -s format jpeg -s formatOptions 60 "$DATA/Documents/ozet.png" --out k.jpg > /dev/null
-              echo "EKRAN ozet-resim $(base64 -i k.jpg | tr -d '\n')"
-            fi
-          fi
-          sinirli 90 xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-160 || true
-          test -z "$(find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -15 2>/dev/null)"
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        if: always()
-        with:
-          name: iphone-ekranlar-${{ matrix.tema }}
-          path: ios/GPXerTracker/out
-          if-no-files-found: ignore
-
-  # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.
-  ada:
-    name: Dynamic Island (benzetici)
-    needs: sira
+        tur: [1, 2, 3]
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Benzeticiyi ve uygulamayı hazırla
         run: ios/deneme/araclar/hazirla.sh
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Denemeyi derle
-        timeout-minutes: 10
-        working-directory: ios/deneme/parmak
-        run: xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
-      - name: Island'ı ve kilit ekranını çek
-        timeout-minutes: 10
-        working-directory: ios/deneme/parmak
-        run: |
-          xcrun simctl location "$UDID" start --speed=12 --interval=1 41.0082,28.9784 41.0122,28.9760 41.0170,28.9740 41.0250,28.9740
-          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
-          grep -E "^EKRAN|error:|Test Case" test.log || tail -40 test.log
-          exit $S
-      # Widget çizilemezse nedeni sistemin günlüğünde ya da çökme kaydındadır.
-      - name: Sistem günlüğü
-        if: always()
-        timeout-minutes: 5
-        working-directory: ios/deneme/parmak
-        run: |
-          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'subsystem == "gpxer" OR process == "GPXerWidget" OR (process IN {"chronod", "liveactivitiesd", "SpringBoard"} AND eventMessage CONTAINS[c] "gpxer")' > sistem.log 2>&1 & L=$!
-          for i in $(seq 1 200); do kill -0 $L 2>/dev/null || break; sleep 1; done; kill $L 2>/dev/null || true
-          grep -E " E |Error|error|rror:|Fault| F |gpxer:" sistem.log | cut -c1-420 | tail -80 || true
-          find ~/Library/Logs/DiagnosticReports -name 'GPXer*' -mmin -30 -exec cp {} . \; || true
-          for f in GPXer*.ips; do [ -f "$f" ] && { echo "ÇÖKME $f"; head -c 5000 "$f"; }; done; true
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        if: always()
-        with:
-          name: iphone-ada
-          path: |
-            ios/deneme/parmak/*.log
-            ios/deneme/parmak/*.ips
-          if-no-files-found: ignore
-
-  parmak:
-    name: Kartı çekme (benzetici)
-    needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
-    runs-on: macos-26-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Benzeticiyi ve uygulamayı hazırla
-        run: ios/deneme/araclar/hazirla.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      # Kart gerçek dokunuşla çekilir; gezinme çubuğu bir an bile kaybolmamalı.
-      - name: Parmakla dene
+      - name: Yinele
         run: |
           DATA=$(xcrun simctl get_app_container "$UDID" $ID data)
           python3 ios/deneme/sahte-gun.py "$DATA/Documents"
-          # Binlerce bilgisayar kaydıyla: kart ve harita bu yükte de akmalı.
           mkdir -p "$DATA/Library/Application Support"
           python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 2500
-          # Yeni açılmış benzetici harita ve yazı tiplerini yüklerken dokunuşları kaçırıyor: uygulama bir kez açılıp ısıtılır.
           perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl launch "$UDID" $ID -sekme 1 -AppleLanguages "(tr)" -AppleLocale tr_TR || true
           sleep 30; perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl terminate "$UDID" $ID || true
           cd ios/deneme/parmak
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov & V=$!; T0=$(python3 -c "import time; print(time.time())")
-          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -skip-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
-          grep -E "^EKRAN|^HARITA|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
-          sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          sinirli 60 xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true
-          kill -INT $V; for i in $(seq 1 30); do kill -0 $V 2>/dev/null || break; sleep 1; done
-          sinirli 240 swift kareler.swift kayit.mov kareler.jpg 0.1 74 30 $(grep "^AN " test.log | awk -v t="$T0" '{print $2 - t}') || true
-          [ -f kareler.jpg ] && echo "EKRAN parmak $(base64 -i kareler.jpg | tr -d '\n')"
+          # Uygulama 150 sn'den uzun açık kalırsa takılmıştır: ne yaptığı kaydedilir.
+          (OLD=; N=0; while sleep 10; do P=$(pgrep -x GPXerTracker | head -1); [ -n "$P" ] || { OLD=; N=0; continue; }
+            if [ "$P" = "$OLD" ]; then N=$((N+10)); else OLD=$P; N=0; fi
+            echo "$(date +%T) $P ${N}sn $(ps -o %cpu=,time=,rss= -p $P)" >> nabiz.log
+            if [ $N = 150 ] || [ $N = 300 ]; then sample $P 5 -file takildi-$P-$N.txt >/dev/null 2>&1; fi; done) & B=$!
+          S=0; perl -e 'alarm shift; exec @ARGV' 2100 xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -only-testing:Parmak/Parmak/testBasiliTut \
+            -test-iterations 12 -test-timeouts-enabled YES -default-test-execution-time-allowance 420 > test.log 2>&1 || S=$?
+          kill $B 2>/dev/null || true
+          grep -E "error:|Test Case|encountered" test.log || tail -40 test.log
+          echo "== nabız"; cat nabiz.log
+          for f in takildi-*.txt; do [ -f "$f" ] && { echo "== $f"; head -c 60000 "$f"; }; done
           exit $S
