@@ -147,6 +147,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   **Dikkat:** 0.12.0'a dek bu ölçüm okyanusun üstünde yapılmış (uzak kayıt haritayı
   oraya ortalıyordu), sonuçları iz çizimini göstermez. Ölçüm İstanbul'un şehir
   sayfasına taşındı; `harita-*-bas` ve `harita-*` resimlerinde iz görünmeli.
+  Benzetici boş denizde de ~10 kare/sn verir: kare sayısı izlerin yükünü ayırt etmez.
+  Çekirdekte ölçüldü (2.500 iz, 1 milyon nokta, Linux, hızlı derleme): `TrackIndex`
+  harita karesi başına ortalama 0,4-3,8 ms, en çok 20 ms, en çok ~4.700 nokta; boyama
+  süresi dahil değil. `testBasiliTut`'ta ilk basış bir kez kaçtı (dört turda bir).
 - iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
   13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
   yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak
