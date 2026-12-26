@@ -344,4 +344,51 @@ final class EngineTests: XCTestCase {
             }
         }
     }
+
+    /// Evdeyken GPS'in konumu yüz metre kayıp geri gelir: haritada çizgi kalmaz.
+    func testDriftAtHomeLeavesNoSpike() {
+        var caught = 0
+        for seed in seeds {
+            for (hold, walks) in [(0.0, 40.0), (30, 40), (120, 40), (0, 0)] {
+                var s = Simulator(seed: seed)
+                s.motion(.stationary); s.go(3600); s.wifi = true
+                s.motion(.walking); s.drift(40, vx: 1.3)
+                // Evin içinde kısa kısa yürünür ya da oturulur.
+                if walks > 0 { s.motion(.stationary) }
+                s.drift(45, vx: 1.3, vy: 0.3)
+                if s.track.distance > 0 { caught += 1 }
+                s.drift(hold, vx: 0)
+                if walks == 0 { s.motion(.stationary) }
+                s.drift(85, vx: -1.3, vy: -0.16)
+                s.motion(.stationary); s.drift(600, vx: 0)
+                let pts = s.track.flatMap(\.points)
+                XCTAssertEqual(s.track.distance, 0, accuracy: 1, "tohum \(seed) \(hold) \(walks)")
+                XCTAssertEqual(pts.count, 2, "tohum \(seed) \(hold) \(walks)")
+                XCTAssertTrue(s.engine.isResting)
+                // Sonrasında gerçek çıkış yine yakalanır.
+                s.motion(.walking); s.go(600, vx: 1.35)
+                XCTAssertEqual(s.track.distance, 810, accuracy: 110, "tohum \(seed) \(hold) \(walks)")
+            }
+        }
+        XCTAssertGreaterThan(caught, 0, "deneme hatayı yinelemiyor")
+    }
+
+    /// Köşedeki bakkala gidip gelmek kısa da olsa silinmez.
+    func testShortErrandIsKept() {
+        for seed in seeds {
+            for (far, stop, told) in [(110.0, 0.0, true), (110, 120, true), (70, 400, true), (110, 0, false), (110, 120, false)] {
+                var s = Simulator(seed: seed)
+                if told { s.motion(.stationary) }
+                s.go(600)
+                let n = far / 1.35
+                if told { s.motion(.walking, delay: 3) } else { s.send(.regionExit(t: s.t)) }
+                s.go(n, vx: 1.35)
+                if stop > 0 { if told { s.motion(.stationary) }; s.go(stop); if told { s.motion(.walking) } }
+                s.go(n, vx: -1.35)
+                if told { s.motion(.stationary) }
+                s.go(600)
+                XCTAssertEqual(s.track.distance, 2 * far, accuracy: 0.3 * 2 * far, "tohum \(seed) \(far) \(stop) \(told)")
+            }
+        }
+    }
 }

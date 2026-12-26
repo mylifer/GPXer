@@ -103,6 +103,24 @@ struct Simulator {
         }
     }
 
+    /// Telefon evde dururken GPS'in konumu (vx, vy) hızıyla kayar; kaymayı hız
+    /// olarak da bildirir, sıçramadığı için yürüyüş gibi görünür.
+    mutating func drift(_ seconds: Double, vx: Double, vy: Double = 0, acc: ClosedRange<Double> = 6...18) {
+        for _ in 0..<Int(seconds) {
+            t += 1; slid = (slid.x + vx, slid.y + vy)
+            if t >= nextTick { nextTick = t + 60; send(.tick(t: t, battery: nil)) }
+            if engine.mode(at: t) == .sleep {
+                if wifi, t >= nextWifi { nextWifi = t + 20; send(.fix(network(x, y))) }
+                continue
+            }
+            gpsOn += 1
+            let px = x + slid.x + rng.normal() * 1.5, py = y + slid.y + rng.normal() * 1.5
+            send(.fix(Fix(t: t, lat: Self.lat0 + py / Self.ky, lon: Self.lon0 + px / Self.kx, acc: Double.random(in: acc, using: &rng),
+                          alt: alt, altAcc: 9, speed: max(0, hypot(vx, vy) + rng.normal() * 0.2), speedAcc: 0.9)))
+        }
+    }
+    private var slid = (x: 0.0, y: 0.0)
+
     private mutating func network(_ x: Double, _ y: Double) -> Fix {
         let px = x + spot.x + rng.normal(), py = y + spot.y + rng.normal()
         return Fix(t: t, lat: Self.lat0 + py / Self.ky, lon: Self.lon0 + px / Self.kx, acc: Double.random(in: 10...40, using: &rng), alt: nil, altAcc: nil, speed: nil, speedAcc: nil)

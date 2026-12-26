@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.13.2
+- Evde dururken haritada beliren, yüz metre kadar gidip geri dönen çizgi artık
+  silinir ve kilometreye sayılmaz. Bugünün ve geçmiş günlerin izleri de düzelir.
+  Çizgi kayma sürerken kısa süre görünebilir, konum yerine dönünce kaybolur.
+
 0.13.1
 - Yollarım ve Rekorlar: süre ve tarih satırda kesilmez.
 - Rekorlar: çok uzak bir ülkeye gittiyseniz harita okyanusa değil, işaretlerin

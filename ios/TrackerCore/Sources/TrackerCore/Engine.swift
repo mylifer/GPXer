@@ -72,6 +72,28 @@ public struct Engine: Sendable {
     private var nextCoarseWake = -Double.infinity
     private var early: [Fix] = []
 
+    /// Algılayıcının gördüğü hareketle en çok alınabilecek yol (m, birikir) ve
+    /// son kez içerideyken değeri.
+    private var reach = 0.0
+    private var reachInside = 0.0
+    /// Algılayıcı çalışıyor mu (izin yoksa hiç haber gelmez).
+    private var senses = false
+    /// Süren kısa çıkış: kayma olduğu anlaşılırsa öncesine dönülür.
+    private var outing: Outing?
+
+    private struct Outing: Sendable {
+        let segments: [Segment], out: Compressor, startSegment: Bool, pendingGap: GapReason?
+        let anchor: (lat: Double, lon: Double, acc: Double), weight: Double, since: Double, first: Bool
+        let walkWakes: Int, nextWalkWake: Double
+        let left: Double, reach: Double
+        var path = 0.0
+        var last: (lat: Double, lon: Double)
+        /// Uydunun kesin hız bildirdiği ölçümler: gerçekten gidiliyordur.
+        var sure = 0, seen = 0
+        /// Uzakta duruluyor sanılırken eski yerden gelmeye başlayan ölçümler.
+        var home: (since: Double, count: Int)?
+    }
+
     // moving
     private var pending: [Fix] = []
     /// Kesinleşen son ölçümler (yumuşatmanın geriye bakışı).
@@ -89,6 +111,7 @@ public struct Engine: Sendable {
 
     public mutating func handle(_ e: RawEvent) {
         if case .heart = e { return }
+        if now > 0, e.t > now { reach += Self.pace(motion) * min(e.t - now, 60) }
         now = max(now, e.t)
         switch e {
         case .fix(let f): fix(f)
@@ -144,6 +167,9 @@ public struct Engine: Sendable {
 
     private mutating func setMotion(_ kind: MotionKind, since: Double, t: Double) {
         let was = motion
+        // Algılayıcı geç haber verir: arada yürünen süre de sayılır.
+        if kind != .unknown { senses = true }
+        reach += max(0, Self.pace(kind) - Self.pace(was)) * min(max(0, t - max(since, motionChanged)), 60)
         motion = kind
         if was != kind { motionChanged = t }
         guard kind.isMoving else { if kind == .stationary { motionSince = nil }; return }
@@ -151,6 +177,17 @@ public struct Engine: Sendable {
         guard isResting else { return }
         movedSinceRest = true
         if kind == .walking { walkWake(t) } else { wake(until: t + cfg.probeTime) }
+    }
+
+    /// Bu hareketle saniyede en çok alınabilecek yol (m).
+    private static func pace(_ k: MotionKind) -> Double {
+        switch k {
+        case .walking: 1.7
+        case .running: 5
+        case .cycling: 12
+        case .automotive: 40
+        case .stationary, .unknown: 0
+        }
     }
 
     /// Evin içinde her yürüyüşte GPS açılmasın: sonuçsuz kaldıkça seyrekleşir.
@@ -199,15 +236,16 @@ public struct Engine: Sendable {
     }
 
     private mutating func asleep(_ f: Fix) {
-        guard let a = anchor else { return }
         lastSeenT = f.t
         // Uydu hızı varsa gerçekten gidiliyordur; bakmak için beklenmez.
         if (f.speed ?? 0) >= 2, (f.speedAcc ?? 99) <= 1.5 { return wake(until: f.t + 60) }
         if f.acc > cfg.maxAcc { return coarseWake(f) }
+        checkHome(f)
+        guard let a = anchor else { return }
         let d = meters(a.lat, a.lon, f.lat, f.lon)
         guard d > max(150, 4 * f.acc) else {
             // Hâlâ burada: ayrılış anı bundan önce olamaz.
-            if d <= max(25, f.acc) { lastInsideT = f.t }
+            if d <= max(25, f.acc) { lastInsideT = f.t; reachInside = reach }
             return
         }
         guard f.t >= nextCoarseWake else { return }
@@ -219,6 +257,7 @@ public struct Engine: Sendable {
 
     private mutating func restFix(_ f: Fix) {
         settleFirstAnchor(f)
+        checkHome(f)
         guard let a = anchor else {
             anchor = (f.lat, f.lon, f.acc)
             anchorWeight = weight(f)
@@ -239,6 +278,7 @@ public struct Engine: Sendable {
         guard d > radius || fast else {
             away.removeAll()
             lastInsideT = f.t
+            reachInside = reach
             // Çıpa, içerideki ölçümlerin doğruluk ağırlıklı ortalamasıdır.
             if d <= max(20, f.acc) {
                 let w = weight(f)
@@ -345,6 +385,12 @@ public struct Engine: Sendable {
         // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
         if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
         let gap = gapReason(from: (a.lat, a.lon, t), to: first)
+        if let o = outing, first.t - o.left > Self.outingTime { outing = nil }
+        if outing == nil, far < Self.outingReach {
+            outing = Outing(segments: segments, out: out, startSegment: startSegment, pendingGap: pendingGap, anchor: a, weight: anchorWeight,
+                            since: restSince ?? t, first: firstAnchor, walkWakes: walkWakes, nextWalkWake: nextWalkWake,
+                            left: t, reach: reachInside, last: (a.lat, a.lon))
+        }
         closeRest(at: min(t, first.t - 0.001))
         startMoving()
         if far > 500 { breakSegment(gap) }
@@ -354,6 +400,7 @@ public struct Engine: Sendable {
     private mutating func relocate() {
         let last = away.last!
         let w = away.filter { last.t - $0.t <= 120 }
+        outing = nil
         let a = anchor!, c = center(w)
         let leave = min(motionSince.map { max($0, restSince ?? 0) } ?? lastInsideT ?? w[0].t, w[0].t - 0.001)
         let reason = gapReason(from: (a.lat, a.lon, leave), to: w[0])
@@ -381,6 +428,58 @@ public struct Engine: Sendable {
         firstAnchor = false
         early.removeAll()
         awakeUntil = max(max(now, t), t + (motion == .automotive ? cfg.sleepAfterVehicle : cfg.sleepAfter))
+    }
+
+    /// Bundan uzağa gidildiyse ya da bu kadar sürdüyse kayma değildir.
+    private static let outingReach = 300.0, outingTime = 1800.0
+
+    private mutating func follow(_ f: Fix) {
+        guard var o = outing else { return }
+        guard !inFlight, f.t - o.left <= Self.outingTime, meters(o.anchor.lat, o.anchor.lon, f.lat, f.lon) <= Self.outingReach else { return outing = nil }
+        // Titreme yolu şişirmesin.
+        let d = meters(o.last.lat, o.last.lon, f.lat, f.lon)
+        if d >= max(10, f.acc) { o.path += d; o.last = (f.lat, f.lon) }
+        o.seen += 1
+        if f.acc <= 8, let v = f.speed, v >= 0.8, (f.speedAcc ?? 99) <= 0.5 { o.sure += 1 }
+        outing = o
+    }
+
+    /// Bina içinde konum yüz metre kayıp geri gelebilir; hızı da bildirildiği
+    /// için yürüyüş gibi görünür. Aynı yere dönülmüşse ve algılayıcı o yolu
+    /// alacak kadar hareket görmemişse hiç çıkılmamıştır: duruş sürer.
+    private mutating func undoFalseOuting() {
+        guard let o = outing, let c = anchor, meters(o.anchor.lat, o.anchor.lon, c.lat, c.lon) <= 60 else { return }
+        outing = nil
+        if isFalse(o, path: o.path) { undo(o) }
+    }
+
+    private func isFalse(_ o: Outing, path: Double) -> Bool { senses && path > reach - o.reach + 30 && o.sure * 3 < o.seen }
+
+    /// Kayan konum uzakta oturup sonra kendiliğinden eve dönebilir: ölçümler
+    /// iki dakika boyunca eski yerden geliyorsa uzaktaki duruş da yanlıştır.
+    private mutating func checkHome(_ f: Fix) {
+        guard var o = outing, let c = anchor else { return }
+        guard f.t - o.left <= Self.outingTime else { return outing = nil }
+        let far = meters(o.anchor.lat, o.anchor.lon, c.lat, c.lon), d = meters(o.anchor.lat, o.anchor.lon, f.lat, f.lon)
+        if far > 60, d <= 50, d < far / 2 {
+            o.home = (o.home?.since ?? f.t, (o.home?.count ?? 0) + 1)
+        } else { o.home = nil }
+        outing = o
+        guard let h = o.home, h.count >= 5, f.t - h.since >= 120 else { return }
+        outing = nil
+        guard isFalse(o, path: o.path + far) else { return }
+        undo(o)
+        away.removeAll()
+        lastInsideT = f.t
+    }
+
+    private mutating func undo(_ o: Outing) {
+        segments = o.segments; out = o.out; startSegment = o.startSegment; pendingGap = o.pendingGap
+        anchor = o.anchor; anchorWeight = o.weight; restSince = o.since; firstAnchor = o.first
+        // Aynı kayma GPS'i açık tutmasın.
+        walkWakes = o.walkWakes; nextWalkWake = max(o.nextWalkWake, now + 60)
+        awakeUntil = min(awakeUntil, now + 60)
+        reachInside = reach
     }
 
     /// Duruşun izdeki karşılığı: çıpada varış ve ayrılış noktası.
@@ -440,6 +539,7 @@ public struct Engine: Sendable {
 
     private mutating func accept(_ f: Fix) {
         lastFix = f
+        follow(f)
         pending.append(f)
         detectFlight(f)
         if !inFlight, let start = restStart() {
@@ -520,6 +620,8 @@ public struct Engine: Sendable {
         // Varış noktası: ağırlıklı orta; ilk ölçüm hâlâ yaklaşırken alınmış olabilir.
         beginRest(at: w[0].t, center: center(w), weight: w.reduce(0) { $0 + weight($1) })
         lastInsideT = w.last!.t
+        reachInside = reach
+        undoFalseOuting()
     }
 
     /// Hareket halindeyken sinyal kesildi: bir binaya girilmiş olabilir.
@@ -533,6 +635,8 @@ public struct Engine: Sendable {
         beginRest(at: last.t, center: (last.lat, last.lon, last.acc), weight: weight(last))
         awakeUntil = motion.isMoving ? now + cfg.probeTime : now
         movedSinceRest = motion.isMoving
+        reachInside = reach
+        undoFalseOuting()
     }
 
     // MARK: Çıktı

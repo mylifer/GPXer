@@ -14,6 +14,8 @@ Kod, arayüz, yorumlar ve sürüm notları **Türkçedir**.
   sonraki sürümde düzeltilir.
 - **Telefonda performans her şeyden önce gelir.** Bir kez telefonu kasmıştı,
   bir daha olmamalı. Kurallar: `ios/TASARIM.md`, "Hız".
+- Tasarım örnekleri çizim ya da tuval olarak değil, **HTML sayfası** olarak verilir:
+  telefonda ekran nasıl görünecekse (durum çubuğu, harita, kart, alt çubuk) birebir öyle.
 - Görsel yön: Apple'ın Arkadaş Bul düzeni, Flighty'nin pasaportu (yalnızca
   esin; marka ve görselleri kopyalanmaz). Tutarsız yazı boyutu ve "yapay zekâ
   işi" görünüm istenmez. Pasaport ekranı beğenildi.
@@ -95,6 +97,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.13.2** (derleme 32): 0.10.10'dan sonra da evde ~200 m'lik gidiş-dönüş
+  çizgisi kalıyordu (kullanıcının ekran görüntüsü). Uyanık GPS bina içinde kayıp geri
+  geliyor, hızı da bildirildiği için yürüyüş sanılıyor. `Engine.outing`: 300 m içinde
+  kalıp aynı yere dönen çıkışta algılayıcının gördüğü hareket (`reach`) o yola
+  yetmiyorsa çıkış geri alınır. Sınama: `testDriftAtHomeLeavesNoSpike`,
+  `testShortErrandIsKept`. Hareket izni kapalıysa çalışmaz; evde durmadan yürünürken
+  kayarsa ayırt edilemez. Sürerse o günün ham günlüğü istenir.
 - iPhone **0.13.1** (derleme 31): 0.13.0'ın kesilen satırları ve Rekorlar haritasının
   ortalanması. `testBasiliTut`'un takılması benzeticidendir (SimMetalHost çöküyor,
   eski sürümde de yinelendi); uygulamada araştırılmaz.
@@ -190,7 +199,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   rakım var mı, ilk okuma telefonu yoruyor mu?
 - Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
 - "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
-- 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
+- 0.13.2'de evde dururken çizgi bitti mi, kısa yürüyüşler (bakkal) silinmiyor mu? Pil?
+- "Günün Akışı" için beş HTML örnek verildi, seçim bekleniyor.
 - 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
 - 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
 - Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
