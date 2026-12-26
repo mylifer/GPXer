@@ -43,6 +43,19 @@ for ad, bas, sure, yol, iz in [("uzak", 1.57e9, 4e5, 9e4, [40.70, -74.02, 40.75,
     ad = f"GPXer-esitleme/kayitlar/{ad}.gpx"
     kayitlar[ad] = dict(id=ad, name=ad.split("/")[-1][:-4], start=bas, end=bas + sure, distance=yol, lines=[iz], districts=[])
     damga[ad] = "1|1"
+# Şehirler arası gidiş gelişler (Yollarım).
+for i, (a, b, saat) in enumerate([(0, 1, 5.2), (0, 2, 5.6), (0, 4, 2.4), (1, 5, 3.4), (2, 3, 6.1)] * 5):
+    a, b = yerler[a], yerler[b]
+    for don in (0, 1):
+        x, y = (b, a) if don else (a, b)
+        iz = []
+        for k in range(121):
+            t = k / 120
+            iz += [round(x[0] + (y[0] - x[0]) * t + 0.12 * math.sin(math.pi * t) * math.cos(9 * t), 5), round(x[1] + (y[1] - x[1]) * t + 0.1 * math.sin(7 * math.pi * t), 5)]
+        bas, ad = 1.5e9 + i * 9.7e6 + don * 2.6e5, f"GPXer-esitleme/kayitlar/sehir-{i}-{don}.gpx"
+        yol = 115000 * math.hypot(b[0] - a[0], (b[1] - a[1]) * 0.77)
+        kayitlar[ad] = dict(id=ad, name=f"{x[2].split(', ')[1]} – {y[2].split(', ')[1]}", start=bas, end=bas + (saat + r.uniform(-0.4, 0.9)) * 3600, distance=yol, lines=[iz], districts=sorted([a[2], b[2]]))
+        damga[ad] = "1|1"
 for i in range(int(sys.argv[2]) if len(sys.argv) > 2 else 0):
     a, ad, m = yerler[0], f"GPXer-esitleme/kayitlar/cok-{i}.gpx", i % 40
     iz = []

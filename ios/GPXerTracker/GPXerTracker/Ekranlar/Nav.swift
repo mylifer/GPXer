@@ -83,6 +83,17 @@ final class Nav {
         show()
     }
 
+    /// Haritadaki işarete dokununca açılan ekran, açık sekmenin üstüne gelir.
+    func push(_ r: Route) {
+        switch tab {
+        case .today: today.append(r)
+        case .history: history.append(r)
+        case .places: places.append(r)
+        case .passport: passport.append(r)
+        }
+        show()
+    }
+
     /// Boyu parmak değil uygulama değiştirdi.
     @ObservationIgnored private var asked = false
 

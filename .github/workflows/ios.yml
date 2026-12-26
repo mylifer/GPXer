@@ -311,6 +311,8 @@ jobs:
             ekran $T-sehirler -sekme 2 -ac sehirler
             ekran $T-sehir -sekme 2 -ac sehir -fotografGecmis YES
             ekran $T-ucuslar -sekme 2 -ac ucuslar
+            ekran $T-rekorlar -sekme 2 -ac rekorlar
+            ekran $T-yollar -sekme 2 -ac yollar
             ekran $T-ay -sekme 1 -ac ay -buyuk YES
             ekran $T-takvim -sekme 1 -ac takvim -takvimGun "$GUN" -buyuk YES
           else
@@ -319,6 +321,9 @@ jobs:
             ekran $T-burasi-buyuk -sekme 2 -ac burasi -buyuk YES
             ekran $T-kesif -sekme 2 -ac kesif
             ekran $T-sehir-buyuk -sekme 2 -ac sehir -buyuk YES
+            ekran $T-rekorlar-buyuk -sekme 2 -ac rekorlar -buyuk YES
+            ekran $T-yol -sekme 2 -ac yol
+            ekran $T-yollar-buyuk -sekme 2 -ac yollar -buyuk YES
             ekran $T-gun-buyuk -sekme 0 -gun "$GUN" -buyuk YES
             ekran $T-ay -sekme 1 -ac ay
             ekran $T-pasaport-buyuk -sekme 3 -buyuk YES -resim YES

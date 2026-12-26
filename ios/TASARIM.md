@@ -70,6 +70,8 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Arkadayken arşiv okunmaz, harita durur.
 - Sis (`FogRenderer`) harita karesi başına sınırlı iş yapar: uzaktan bakınca
   büyük kareler kullanılır. Süren bir çizim yoktur.
+- Bütün dosyaların okunmasını gerektiren bilgi (`Traces`) yalnızca onu gösteren
+  ekran açılınca, uygulama öndeyken, tek tek ve aralıklı okunur; bir kez.
 - Bilgisayar kaydının ayrıntısı yalnızca ekranı (ya da ayı) açılınca dosyadan
   okunur ve saklanır (`DetailCache`); açılışta ve taramada hesap yapılmaz.
   Grafikler en çok 120 noktadır.

@@ -214,6 +214,17 @@ final class Archive {
         return await Task.detached(priority: .utility) { DetailCache.days(id, stamp: stamp, from: folder, districts, airports) }.value
     }
 
+    /// Dosyanın boyutu ve değişme zamanı; değişince içindekiler yeniden okunur.
+    func stamp(_ id: String) -> String? { index.stamps[id] }
+
+    /// Kaydın durakları ve en yüksek yeri; dosyaya ulaşılamazsa nil. Saklamayı `Traces` yapar.
+    func trace(_ id: String) async -> Trace? {
+        let folder = Self.folder
+        return await Task.detached(priority: .utility) {
+            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }?.trace() }
+        }.value
+    }
+
     /// Çok günlük kayıtta o yere gelinen günler; dosyaya ulaşılamazsa nil.
     func days(_ id: String, at spot: Spot) async -> [String]? {
         let folder = Self.folder

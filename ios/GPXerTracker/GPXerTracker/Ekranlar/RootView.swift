@@ -32,7 +32,9 @@ enum Route: Hashable {
     /// Haritada basılı tutulan yer.
     case spot(Spot)
     case firsts, photos, photoDay(String)
-    case cities, city(String), explore, flights
+    case cities, city(String), explore, flights, bests, roads
+    /// İki şehir arasındaki yol (`Road.id`).
+    case road(String)
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -55,6 +57,9 @@ enum Route: Hashable {
         case .city(let n): CityView(name: n)
         case .explore: ExploreView()
         case .flights: FlightsView()
+        case .bests: BestsView()
+        case .roads: RoadsView()
+        case .road(let id): RoadView(id: id)
         }
     }
 
@@ -98,6 +103,9 @@ enum Route: Hashable {
         case "sehir": return [.city("İstanbul")]
         case "kesif": return [.explore]
         case "ucuslar": return [.flights]
+        case "rekorlar": return [.bests]
+        case "yollar": return [.roads]
+        case "yol": return [.road("Ankara|İstanbul")]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
         case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]

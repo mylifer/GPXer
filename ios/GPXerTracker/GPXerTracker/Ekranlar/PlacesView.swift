@@ -51,6 +51,8 @@ struct PlacesView: View {
                 NavigationLink(value: Route.explore) { ItemRow(icon: "cloud.fog.fill", color: .indigo, title: "Keşif Haritası", subtitle: "Gezdiğiniz yerler açılır, gerisi sisli") }
                 NavigationLink(value: Route.cities) { ItemRow(icon: "building.2.fill", color: .teal, title: "Şehirlerim", subtitle: "Her ildeki geçmişiniz") }
                 NavigationLink(value: Route.flights) { ItemRow(icon: "airplane", color: .pink, title: "Uçuşlarım", subtitle: "Bütün uçuşlar haritada") }
+                NavigationLink(value: Route.roads) { ItemRow(icon: "road.lanes", color: .blue, title: "Yollarım", subtitle: "Şehirler arasında kaç kez gittiniz") }
+                NavigationLink(value: Route.bests) { ItemRow(icon: "trophy.fill", color: .purple, title: "Rekorlar", subtitle: "En kuzey, en uzak, en yüksek") }
                 NavigationLink(value: Route.firsts) { ItemRow(icon: "flag.fill", color: .green, title: "İlkler", subtitle: "İlk kez gittiğiniz yerler") }
             } footer: { Text("Haritada herhangi bir yere basılı tutunca oradan geçtiğiniz günler çıkar.") }
             if list.isEmpty {
