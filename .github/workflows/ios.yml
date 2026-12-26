@@ -51,8 +51,22 @@ jobs:
           path: uygulama.tgz
           retention-days: 1
 
+  # Benzetici işleri derlemeyi bekler: ondan önce bütün Mac'leri kaplarlarsa
+  # derlemeye sıra gelmez ve hepsi kilitlenir. Derleme makinesini alınca başlarlar.
+  sira:
+    name: Derleme sırası
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Derlemenin başlamasını bekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          until gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" --jq '.jobs[] | select(.name == "Derleme") | .status' | grep -qE "in_progress|completed"; do sleep 10; done
+
   deneme:
     name: Kayıt ve veri (benzetici)
+    needs: sira
     if: ${{ !contains(github.event.head_commit.message, 'denemeler:') }}
     runs-on: macos-26-intel
     timeout-minutes: 40
@@ -206,6 +220,7 @@ jobs:
 
   ekranlar:
     name: Ekranlar ${{ matrix.tema }} (benzetici)
+    needs: sira
     if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -326,6 +341,7 @@ jobs:
   # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.
   ada:
     name: Dynamic Island (benzetici)
+    needs: sira
     runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
@@ -368,6 +384,7 @@ jobs:
 
   parmak:
     name: Kartı çekme (benzetici)
+    needs: sira
     if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
     runs-on: macos-26-intel
     timeout-minutes: 60
