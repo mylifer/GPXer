@@ -4,7 +4,7 @@ import TrackerCore
 
 /// GPXer klasörü: bilgisayarda da seçilen tek ortak klasör. Günler buraya
 /// yazılır; eşitleme (`PhoneSync`) ve arşiv (`Archive`) de bunu kullanır.
-/// Süren gün hareket ettikçe birkaç dakikada bir, bitmediği işaretlenerek
+/// Süren gün hareket ettikçe aralıklı olarak, bitmediği işaretlenerek
 /// yazılır; bunu bilmeyen eski masaüstüne yalnızca biten günler gider.
 @MainActor @Observable
 final class Transfer {

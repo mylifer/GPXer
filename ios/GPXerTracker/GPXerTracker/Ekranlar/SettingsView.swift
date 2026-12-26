@@ -136,7 +136,7 @@ private struct FolderSettings: View {
 
     private var today: String {
         if let d = transfer.todaySent { return "Bugünün son gönderimi: \(d.formatted(date: .omitted, time: .shortened))." }
-        return PhoneSync.shared.desktopLive ? "Süren gün yolda birkaç dakikada bir gönderilir." : "Süren günün de gitmesi için bilgisayardaki GPXer'ı güncelleyin."
+        return PhoneSync.shared.desktopLive ? "Süren gün yolda 15 dakikada bir, bir yere varınca hemen gönderilir." : "Süren günün de gitmesi için bilgisayardaki GPXer'ı güncelleyin."
     }
 
     private var sync: String {

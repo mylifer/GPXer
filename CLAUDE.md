@@ -98,6 +98,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.6** (derleme 43): kullanıcı ısınmayı "hareket halinde, arka planda 1 saat
+  yol gidince" hissettiğini söyledi. O saatlerin günlüğünde işlemci yalnızca %1,2, ısı 2,
+  saniyede bir GPS ölçümü, pil saatte ~%25 (telefonun bütün kullanımı). İşlemci değil;
+  arkadayken Canlı Etkinlik 30 sn → 2 dk, iCloud'a gönderim 2-5 dk → 15 dk yapıldı.
+  Isı 2 olunca `Recorder.hot`: GPS 10 m doğruluk, basınç ölçer kapalı, kart 5 dk, gönderim
+  30 dk. Isı her değişince günlüğe "ısı N: …" yazılır. İşe yaradığı **doğrulanmadı**; asıl
+  payın GPS'in kendisinde (ya da yanında açık navigasyonda) olması mümkün.
 - iPhone **0.17.5** (derleme 42): ısınma ve sık kapanma sürüyor, neden **bulunmadı**.
   Kullanıcının günlüğü (0.17.2 öncesi): öndeyken 220-737 MB, hiç açılmayan saatlerde bile
   235-340 MB tutuluyor; hiç ekran açmayan süreç 50 MB. iOS'un arkada kapattığı sanılıyor.
@@ -255,7 +262,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
-- 0.17.2'de ısınma ve kasma bitti mi? Ayarlar'da "Telefona Yükü" ne yazıyor?
+- 0.17.6'da uzun yolda ısınma azaldı mı? Bir günlük ham kayıt ("ısı", "sistem:", "takılma").
 - Bugün'de akışın yeri ve gün/ay geçişi rahat mı? Konum Kaydı anahtarının sona inmesi sorun mu?
 - Şehirlerim'deki yüzdeler inandırıcı mı, çok mu düşük kalıyor?
 - Açılış canlandırması akıcı mı, nokta haritadaki yere tam konuyor mu?

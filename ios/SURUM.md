@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.6
+- Uzun yolda ısınmaya karşı: uygulama arkadayken canlı kart 2 dakikada bir (30 saniyeydi),
+  süren gün bilgisayara 15 dakikada bir (2-5 dakikaydı) gider; varınca yine hemen gönderilir.
+- Telefon çok ısınırsa kayıt kendiliğinden hafifler: GPS doğruluğu biraz düşer, basınç ölçer
+  durur, kart ve gönderim seyrekleşir. Soğuyunca eski hâline döner.
+
 0.17.5
 - Isınma ve kapanma için: uygulama arkaya geçince boşalan belleği telefona geri verir.
 - iOS'un tuttuğu kapanma, takılma ve aşırı işlemci raporları ham günlüğe yazılır; en çok

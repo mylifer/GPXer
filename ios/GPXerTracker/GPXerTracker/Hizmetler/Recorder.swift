@@ -37,6 +37,7 @@ final class Recorder: NSObject {
     @ObservationIgnored private var background: CLBackgroundActivitySession?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var appliedMode: GpsMode?
+    @ObservationIgnored private var appliedHot = false
     @ObservationIgnored private var fence: (lat: Double, lon: Double)?
     @ObservationIgnored private var altimeterOn = false
     @ObservationIgnored private var lastTick = 0.0
@@ -82,6 +83,9 @@ final class Recorder: NSObject {
             engine = savedEngine()
         }
         updateWarnings()
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.heatChanged() }
+        }
         openedLocked = !UIApplication.shared.isProtectedDataAvailable
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.unlocked() }
@@ -266,6 +270,18 @@ final class Recorder: NSObject {
         apply()
     }
 
+    /// Telefon ısındı: iOS bu durumda bütün uygulamaları yavaşlatır, biz de yükü azaltırız.
+    private var hot: Bool {
+        let s = ProcessInfo.processInfo.thermalState
+        return s == .serious || s == .critical
+    }
+
+    private func heatChanged() {
+        let state = UIDevice.current.batteryState
+        jot("ısı \(ProcessInfo.processInfo.thermalState.rawValue): \(sceneActive ? "önde" : "arkada"), \(mode.rawValue), \(state == .charging || state == .full ? "şarjda" : "pilde"), \(LoadMeter.shared.now)")
+        apply()
+    }
+
     /// Uygulamanın kendi hali hakkında ham günlüğe not (konum içermez).
     func jot(_ text: String) {
         guard recording else { return }
@@ -305,9 +321,11 @@ final class Recorder: NSObject {
         let engineWants = engine.mode(at: now)
         // Rota izlenirken konum hep bilinmelidir: GPS uyumaz.
         let want = guide != nil && engineWants == .sleep ? .foot : engineWants
-        if want != appliedMode {
+        let hot = hot
+        if want != appliedMode || hot != appliedHot {
             appliedMode = want
-            setAltimeter(want != .sleep)
+            appliedHot = hot
+            setAltimeter(want != .sleep && !hot)
             switch want {
             case .sleep:
                 // Tamamen durdurulmaz: durdurulan konum arka planda yeniden
@@ -320,7 +338,7 @@ final class Recorder: NSObject {
                 manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
                 manager.distanceFilter = kCLDistanceFilterNone
             case .probe, .foot, .vehicle:
-                manager.desiredAccuracy = kCLLocationAccuracyBest
+                manager.desiredAccuracy = hot ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
                 manager.distanceFilter = kCLDistanceFilterNone
             }
             schedule(every: want == .sleep ? 60 : 15)
@@ -379,7 +397,7 @@ final class Recorder: NSObject {
     private var pace: Double {
         if resting, lastFix != nil { return 60 }
         let i = ProcessInfo.processInfo
-        if i.thermalState == .serious || i.thermalState == .critical || i.isLowPowerModeEnabled { return 30 }
+        if hot || i.isLowPowerModeEnabled { return 30 }
         return Nav.shared.detent == .large ? 15 : 5
     }
 
@@ -481,13 +499,14 @@ extension Recorder {
         WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
     }
 
-    /// Kilit ekranındaki gün: durum değişince hemen, yolda yarım dakikada bir
-    /// yenilenir. Açık değilken hiçbir şey hesaplanmaz; hesap arka planda yapılır.
+    /// Kilit ekranındaki gün: durum değişince hemen; yolda uygulama öndeyken yarım
+    /// dakikada, arkadayken iki, telefon ısındıysa beş dakikada bir yenilenir.
+    /// Açık değilken hiçbir şey hesaplanmaz; hesap arka planda yapılır.
     /// - Parameter again: beklemeden yenile (sıradan gün yeni öğrenildi)
     @discardableResult
     func live(start: Bool = false, again: Bool = false) -> Task<Void, Never>? {
         guard recording, LiveTrip.enabled else { return nil }
-        let status = statusText, every = resting ? 600.0 : 30, t = now
+        let status = statusText, every = resting ? 600.0 : hot ? 300 : sceneActive ? 30 : 120, t = now
         guard start || again || status != liveStatus || t - lastLive >= every else { return nil }
         lastLive = t
         liveStatus = status
@@ -542,11 +561,11 @@ extension Recorder {
         Backup.shared.auto()
     }
 
-    /// Süren günü bilgisayara: yolda 5 dakikada bir (şarjdayken 2, düşük güçte
-    /// 30), varınca hemen. Dururken iz değişmediği için yazılmaz.
+    /// Süren günü bilgisayara: yolda 15 dakikada bir (uygulama öndeyken 5, düşük
+    /// güçte ya da telefon ısındıysa 30), varınca hemen. Her yazış bütün günü
+    /// mobil internetten yeniden yükletir. Dururken iz değişmediği için yazılmaz.
     private func sendToday() {
-        let state = UIDevice.current.batteryState, charging = state == .charging || state == .full
-        let every: Double = resting || !recording ? 60 : ProcessInfo.processInfo.isLowPowerModeEnabled ? 1800 : charging ? 120 : 300
+        let every: Double = resting || !recording ? 60 : hot || ProcessInfo.processInfo.isLowPowerModeEnabled ? 1800 : sceneActive ? 300 : 900
         Transfer.shared.sendToday(moving: recording && !resting, every: every) { from, to in
             GPX.clip(AppData.shared.edits(from: from, to: to).apply(engine.snapshot()), from: from, to: to)
         }

@@ -99,6 +99,9 @@ final class LoadMeter {
         if m > 150 { Recorder.shared.jot("arkaya geçti: \(m) MB, sonra \(left) MB") }
     }
 
+    /// Şu anki hal: süreç açıldığından beri işlemci süresi ve bellek.
+    var now: String { let u = Self.usage(); return "işlemci \(Int(u.cpu)) sn, bellek \(Int(u.memory)) MB" }
+
     private static func relieve() {
         URLCache.shared.removeAllCachedResponses()
         malloc_zone_pressure_relief(nil, 0)
