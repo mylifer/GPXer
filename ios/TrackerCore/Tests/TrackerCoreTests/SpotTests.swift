@@ -34,6 +34,9 @@ import Testing
         let v = SpotVisit.list(s, days: [d], lines: [:], records: r, timeZone: utc)
         #expect(v.map(\.day) == ["2026-05-02", "2020-06-01", "2019-05-02"])
         #expect(v[0].origin == .phone && v[0].seconds == 1800 && v[1].until == "2020-06-20" && v[2].origin == .record("eski"))
+        // Gece yarısını geçen kısa yol tek gündür.
+        let night = [record("gece", "2020-06-01T23:30:00Z", "2020-06-02T00:30:00Z", here)]
+        #expect(SpotVisit.list(s, days: [], lines: [:], records: night, timeZone: utc) == [SpotVisit(day: "2020-06-01", origin: .record("gece"))])
         // Dosya okununca gezinin günleri tek tek gelir.
         let e = SpotVisit.list(s, days: [d], lines: [:], records: r, exact: ["gezi": ["2020-06-03", "2020-06-07"]], timeZone: utc)
         #expect(e.map(\.day) == ["2026-05-02", "2020-06-07", "2020-06-03", "2019-05-02"] && e.allSatisfy { $0.until == nil })

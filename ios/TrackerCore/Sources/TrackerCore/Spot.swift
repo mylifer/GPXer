@@ -62,18 +62,16 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
     public static func list(_ spot: Spot, days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], photos: [PhotoDay] = [], exact: [String: [String]] = [:], timeZone: TimeZone = .current) -> [SpotVisit] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        func name(_ t: Double) -> String { DayIndex.name(Date(timeIntervalSince1970: t), cal) }
         var found: [String: SpotVisit] = [:], spans: [SpotVisit] = []
         for d in days {
             let s = d.stays.filter { spot.contains($0.lat, $0.lon) }.reduce(0) { $0 + $1.to - $1.from }
             if s > 0 || (lines[d.day] ?? []).contains(where: spot.touches) { found[d.day] = SpotVisit(day: d.day, seconds: s, origin: .phone) }
         }
         for r in records {
-            guard let start = r.start, r.lines.contains(where: spot.touches) else { continue }
-            let a = name(start), b = r.end.map(name) ?? a
-            if let days = a == b ? [a] : exact[r.id] {
+            guard let s = First.span(r, cal), r.lines.contains(where: spot.touches) else { continue }
+            if let days = s.until == nil ? [s.day] : exact[r.id] {
                 for d in days where found[d] == nil { found[d] = SpotVisit(day: d, origin: .record(r.id)) }
-            } else { spans.append(SpotVisit(day: a, until: b, origin: .record(r.id))) }
+            } else { spans.append(SpotVisit(day: s.day, until: s.until, origin: .record(r.id))) }
         }
         for p in photos where found[p.day] == nil && p.stops.contains(where: { spot.contains($0.lat, $0.lon) }) { found[p.day] = SpotVisit(day: p.day, origin: .photo) }
         return (Array(found.values) + spans).sorted { ($0.day, $0.id) > ($1.day, $1.id) }
@@ -124,11 +122,12 @@ public struct First: Identifiable, Equatable, Sendable {
         return out.values.sorted { ($1.day, $0.name) < ($0.day, $1.name) }
     }
 
-    /// Kaydın ilk ve (birden çok günse) son günü; tarihsizse nil.
+    /// Kaydın ilk ve (birden çok günse) son günü; tarihsizse nil. Gece yarısını
+    /// geçen kısa kayıt başladığı günündür.
     public static func span(_ r: ArchiveRecord, _ cal: Calendar) -> (day: String, until: String?)? {
         guard let s = r.start else { return nil }
         let a = DayIndex.name(Date(timeIntervalSince1970: s), cal), b = DayIndex.name(Date(timeIntervalSince1970: r.end ?? s), cal)
-        return (a, b > a ? b : nil)
+        return (a, b > a && (r.end ?? s) - s >= 43_200 ? b : nil)
     }
 
     /// İlçeler: "İlçe, İl".
