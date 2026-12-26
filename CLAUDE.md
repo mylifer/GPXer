@@ -97,6 +97,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.16.0** (derleme 36): il ve ilçe ilerlemesi (kullanıcının isteği:
+  "İstanbul'un %20'si", uygulamayı yormadan). Hesap Keşif Haritası'nınkiyle aynı ve
+  ortak (`Exploring`): ekran açılınca, arka planda, aynı anda bir kez; son yüzdeler
+  `ilerleme.json`'da saklanır. Linux'ta 2.500 kayıt için ~0,15 sn. Payda ilin bütün
+  yüzölçümüdür (orman ve göl dahil).
 - iPhone **0.15.0** (derleme 35): açılış canlandırması (`Splash.swift`); beş HTML
   örnekten "4 Konan nokta" seçildi. Ayrı pencere, yalnızca soğuk açılışta, Core
   Animation ile. Face ID açıksa kilit geçilince oynar. Benzeticide `-acilisAn 1.08`
@@ -207,6 +212,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Şehirlerim'deki yüzdeler inandırıcı mı, çok mu düşük kalıyor?
 - Açılış canlandırması akıcı mı, nokta haritadaki yere tam konuyor mu?
 - Yollarım'da sayılar ve süreler inandırıcı mı? Rekorlar'da yanlış yer ya da
   rakım var mı, ilk okuma telefonu yoruyor mu?

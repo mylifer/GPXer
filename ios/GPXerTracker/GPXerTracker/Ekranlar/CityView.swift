@@ -20,10 +20,15 @@ struct CitiesView: View {
         List {
             if let cities {
                 if cities.isEmpty { ContentUnavailableView(History.shared.loading || Archive.shared.progress != nil ? "Okunuyor…" : "Henüz şehir yok", systemImage: "building.2").bareRow() }
+                if let s = Exploring.shared.shares, !cities.isEmpty {
+                    Section {
+                        FactGrid(facts: [Fact(label: "Gidilen İl", value: "\(cities.count) / \(max(cities.count, s.wards.count))"), Fact(label: "Gezilen Alan", value: Explored.Share.km2(s.provinces.reduce(0) { $0 + $1.area }))])
+                    } footer: { Text("Yüzde, ilin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır.") }
+                }
                 Section {
                     ForEach(cities) { c in
                         NavigationLink(value: Route.city(c.name)) {
-                            ItemRow(icon: "building.2.fill", color: .teal, title: c.name, subtitle: "\(c.visits.count) gidiş · \(c.districts.count) ilçe", value: "\(c.days) gün")
+                            ShareRow(icon: "building.2.fill", title: c.name, subtitle: "\(c.districts.count)\((Exploring.shared.shares?.wards[c.name]).map { " / \($0)" } ?? "") ilçe · \(c.days) gün", share: Exploring.shared.province(c.name))
                         }
                     }
                 }
@@ -39,6 +44,7 @@ struct CitiesView: View {
             let c = await City.collect()
             if !Task.isCancelled { cities = c }
         }
+        .task(id: Exploring.key) { await Exploring.shared.load() }
     }
 
     private var scene: MapScene {
@@ -77,10 +83,26 @@ struct CityView: View {
         .sheet(item: $open) { PhotoSheet(photo: $0) }
         .task { Archive.shared.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
         .task(id: City.key) { LongRecords.shared.load(); await load() }
+        .task(id: Exploring.key) { await Exploring.shared.load() }
         .task(id: "\(PhotoLife.shared.edition)|\(sums?.area != nil)") { await loadPhotos() }
     }
 
     @ViewBuilder private func page(_ c: City, _ s: Sums) -> some View {
+        if let p = Exploring.shared.province(name) {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(p.percent) gezildi").font(.title3.weight(.semibold))
+                        Spacer()
+                        Text("\(Explored.Share.km2(p.area)) / \(Explored.Share.km2(p.whole))").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .monospacedDigit()
+                    ProgressView(value: p.part).tint(.teal).accessibilityHidden(true)
+                }
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
+            }
+        }
         Section { FactGrid(facts: facts(c, s)) } footer: { if LongRecords.shared.busy { Text("Uzun kayıtların günlerine bakılıyor…") } }
         if !photos.isEmpty {
             Section("Fotoğraflar") { PhotoStrip(photos: photos) { open = $0 }.bareRow() }
@@ -96,9 +118,20 @@ struct CityView: View {
             ForEach(c.visits) { VisitRow(visit: $0) }
         } header: { SectionHead(title: "Gidişler", detail: "\(c.visits.count)") }
         Section {
-            ForEach(c.districts.sorted(by: Self.order), id: \.self) { Label(Self.short($0), systemImage: "checkmark") }
+            ForEach(wards(c)) { w in ShareRow(title: Self.short(w.id), share: w.share) }
             ForEach(s.missing, id: \.self) { Text(Self.short($0)).foregroundStyle(.secondary) }
         } header: { SectionHead(title: "İlçeler", detail: "\(c.districts.count) / \(c.districts.count + s.missing.count)") }
+    }
+
+    private struct Ward: Identifiable { let id: String; let share: Explored.Share? }
+
+    /// Gidilen ilçeler, çok gezilenden aza.
+    private func wards(_ c: City) -> [Ward] {
+        let all = Dictionary((Exploring.shared.shares?.districts ?? []).filter { c.districts.contains($0.name) }.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        return c.districts.map { Ward(id: $0, share: all[$0]) }.sorted {
+            let a = $0.share?.part ?? 0, b = $1.share?.part ?? 0
+            return a == b ? Self.order($0.id, $1.id) : a > b
+        }
     }
 
     private func facts(_ c: City, _ s: Sums) -> [Fact] {

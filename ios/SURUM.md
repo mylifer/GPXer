@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.16.0
+- Şehirlerim (Yerler'de) artık her ilin yüzde kaçını gezdiğinizi çubukla gösterir.
+  İle dokununca ilçelerin yüzdeleri de çıkar.
+- Keşif Haritası ve Şehirlerim yüzdeleri saklar: ekran beklemeden açılır, yalnızca
+  kayıtlarınız değişince yeniden hesaplanır.
+
 0.15.0
 - Açılış canlandırması: simge çizilir, mavi noktası uçup haritada bulunduğunuz
   yere konar. Yalnızca uygulama sıfırdan açılırken oynar, arkadan dönerken beklemezsiniz.

@@ -31,6 +31,8 @@ import Testing
         // 0,1° boylam 18-19 kare, 0,1° enlem 23-24 kare.
         #expect((17...20).contains(s[0].seen) && (400...460).contains(s[0].total))
         #expect(abs(s[0].area / Double(s[0].seen) - 0.219) < 0.01)
+        // 0,1° × 0,1°: 11,1 km × 8,5 km.
+        #expect(abs(s[0].whole - 94.8) < 4)
         let p = Explored.provinces(s, d)
         #expect(p.map(\.name) == ["X"] && p[0].seen == s[0].seen && abs(p[0].total - 2 * s[0].total) <= 2)
         // Uçuş yalnızca iki ucunu açar, fotoğraf bir kareyi.

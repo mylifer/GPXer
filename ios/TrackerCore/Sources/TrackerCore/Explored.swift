@@ -55,7 +55,7 @@ public struct Explored: Sendable {
     }
 
     /// Bir bölgenin gezilen payı.
-    public struct Share: Identifiable, Equatable, Sendable {
+    public struct Share: Identifiable, Codable, Equatable, Sendable {
         public var name: String
         public var seen: Int
         public var total: Int
@@ -63,6 +63,8 @@ public struct Explored: Sendable {
         public var area: Double
         public var id: String { name }
         public var part: Double { min(1, Double(seen) / Double(max(1, total))) }
+        /// Bölgenin tamamı, km²
+        public var whole: Double { part > 0 ? area / part : 0 }
     }
 
     /// Gezilen ilçelerin payları, büyükten küçüğe.

@@ -81,6 +81,30 @@ struct ItemRow: View {
     }
 }
 
+/// Gezilen payın yazılışı ve çubuğu.
+extension Explored.Share {
+    /// Az da olsa gezilen yer %0 görünmez.
+    var percent: String { max(part, 0.001).formatted(.percent.precision(.fractionLength(part < 0.0995 ? 1 : 0)).locale(Locale(identifier: "tr"))) }
+    static func km2(_ a: Double) -> String { a.formatted(.number.precision(.fractionLength(a < 10 ? 1 : 0))) + " km²" }
+}
+
+/// Altında ilerleme çubuğu olan satır.
+struct ShareRow: View {
+    var icon: String?
+    var color = Color.teal
+    let title: String
+    var subtitle: String?
+    let share: Explored.Share?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ItemRow(icon: icon, color: color, title: title, subtitle: subtitle, value: share?.percent)
+            ProgressView(value: share?.part ?? 0).tint(color).accessibilityHidden(true)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 extension EnvironmentValues {
     /// Paylaşılan resim çizilirken: canlandırma beklenmez.
     @Entry var still = false

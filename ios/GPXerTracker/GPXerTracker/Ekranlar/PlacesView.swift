@@ -49,7 +49,7 @@ struct PlacesView: View {
             Section {
                 if let h = Recorder.shared.here { NavigationLink(value: Route.spot(Spot(lat: h.lat, lon: h.lon))) { ItemRow(icon: "clock.arrow.circlepath", color: .orange, title: "Buraya Ne Zaman Geldim?", subtitle: "Şu an bulunduğunuz yer") } }
                 NavigationLink(value: Route.explore) { ItemRow(icon: "cloud.fog.fill", color: .indigo, title: "Keşif Haritası", subtitle: "Gezdiğiniz yerler açılır, gerisi sisli") }
-                NavigationLink(value: Route.cities) { ItemRow(icon: "building.2.fill", color: .teal, title: "Şehirlerim", subtitle: "Her ildeki geçmişiniz") }
+                NavigationLink(value: Route.cities) { ItemRow(icon: "building.2.fill", color: .teal, title: "Şehirlerim", subtitle: "Her ilin ne kadarını gezdiniz") }
                 NavigationLink(value: Route.flights) { ItemRow(icon: "airplane", color: .pink, title: "Uçuşlarım", subtitle: "Bütün uçuşlar haritada") }
                 NavigationLink(value: Route.roads) { ItemRow(icon: "road.lanes", color: .blue, title: "Yollarım", subtitle: "Şehirler arasında kaç kez gittiniz") }
                 NavigationLink(value: Route.bests) { ItemRow(icon: "trophy.fill", color: .purple, title: "Rekorlar", subtitle: "En kuzey, en uzak, en yüksek") }
