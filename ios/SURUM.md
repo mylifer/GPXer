@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.0
+- Rakım ve hız grafiklerinde parmakla gezilir: dokunulan yerin değeri ve oradan geçilen
+  saat grafiğin üstünde yazar.
+- Bugün'ün üstü sadeleşti: tek satırda gün ve tarihi, önceki/sonraki okları ve menü.
+  Tarihe dokununca takvim açılır, oradan ay da seçilir. Not, Fotoğraflar ve Paylaş menüdedir.
+- Süren gün, izi henüz okunmamışken gönderilmeye çalışılırsa 5-15 dakika beklemez.
+
 0.17.6
 - Uzun yolda ısınmaya karşı: uygulama arkadayken canlı kart 2 dakikada bir (30 saniyeydi),
   süren gün bilgisayara 15 dakikada bir (2-5 dakikaydı) gider; varınca yine hemen gönderilir.

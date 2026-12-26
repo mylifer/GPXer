@@ -98,6 +98,14 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.0** (derleme 44): kullanıcı iki şey istedi: rakım ve hız grafiğinde
+  parmakla gezip saatini görmek (`ProfileChart`; `TrackDetail.Sample.t`, `rule` 2:
+  bilgisayar kayıtlarının ayrıntısı ekranı açılınca bir kez yeniden okunur) ve üstteki
+  tarih seçicinin sadeleşmesi (`DayBar` yerine tek satırlık `DayHead`; içteki ekranın
+  düğmeleri `headMenu` ile menüye girer). Benzeticide iki temada görüldü; parmakla
+  gezinme yalnızca `-grafikSec YES` ile denendi, gerçek dokunuşla değil. 0.17.6'nın
+  "Kayıt ve veri" işi süren gün 3 dk'da yazılmadığı için kaldı: iz okunmadan yakılan
+  sıra (`Transfer.sendToday`) sanıldı ve düzeltildi, o işle **doğrulanmalı**.
 - iPhone **0.17.6** (derleme 43): kullanıcı ısınmayı "hareket halinde, arka planda 1 saat
   yol gidince" hissettiğini söyledi. O saatlerin günlüğünde işlemci yalnızca %1,2, ısı 2,
   saniyede bir GPS ölçümü, pil saatte ~%25 (telefonun bütün kullanımı). İşlemci değil;
@@ -262,6 +270,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.18.0'da grafikte parmakla gezmek rahat mı, liste kaydırmayı bozuyor mu? Yeni başlık iyi mi?
 - 0.17.6'da uzun yolda ısınma azaldı mı? Bir günlük ham kayıt ("ısı", "sistem:", "takılma").
 - Bugün'de akışın yeri ve gün/ay geçişi rahat mı? Konum Kaydı anahtarının sona inmesi sorun mu?
 - Şehirlerim'deki yüzdeler inandırıcı mı, çok mu düşük kalıyor?

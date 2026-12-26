@@ -117,7 +117,7 @@ private struct ProfileChart: View {
             if let i = picked, points.indices.contains(i) {
                 let p = points[i]
                 RuleMark(x: .value("Yol", p.km), yStart: .value("Taban", floor), yEnd: .value("Tavan", top))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { tip(p) }
                 PointMark(x: .value("Yol", p.km), y: .value(unit, p.value)).foregroundStyle(color).symbolSize(70)

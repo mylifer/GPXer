@@ -138,11 +138,10 @@ private struct DayPicker: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                Segments(title: "Görünüm", selection: $months, options: [(false, "Gün"), (true, "Ay")]).padding(.horizontal, 16)
+            Group {
                 if months { MonthGrid { nav.month = $0; dismiss() } } else {
                     DayCalendar(marked: Recorded.days.union(PhotoLife.shared.names), day: .init(get: { nav.day ?? LogStore.dayName(Date()) }, set: { nav.look(at: $0); dismiss() }))
-                        .frame(height: 400)
+                        .frame(height: 470)
                         .padding(.horizontal, 16)
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
@@ -151,10 +150,12 @@ private struct DayPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+                ToolbarItem(placement: .principal) { Segments(title: "Görünüm", selection: $months, options: [(false, "Gün"), (true, "Ay")]).frame(width: 140) }
                 ToolbarItem(placement: .confirmationAction) { Button("Bugün") { nav.backToToday(); dismiss() } }
             }
         }
-        .presentationDetents([.height(550)])
+        .presentationDetents([.height(570)])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 }
 
@@ -175,8 +176,7 @@ private struct MonthGrid: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            .padding(16)
         }
         .overlay { if years.isEmpty { ContentUnavailableView("Henüz kayıt yok", systemImage: "calendar") } }
     }
