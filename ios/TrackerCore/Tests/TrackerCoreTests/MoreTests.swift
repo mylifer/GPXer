@@ -191,6 +191,10 @@ final class MoreTests: XCTestCase {
         XCTAssertEqual(c.name(lat: 39.9, lon: 32.8), "TR")
         XCTAssertEqual(c.name(lat: 48.85, lon: 2.35), "FR")
         XCTAssertNil(c.name(lat: 35, lon: -40))
+        // Bozuk nokta uygulamayı kapatmaz.
+        for bad in ["[[[[29]]]]", "[[[[]]]]", "[[[[29,\"a\"]]]]"] {
+            XCTAssertThrowsError(try Districts(geojson: Data("{\"features\":[{\"properties\":{\"cc\":\"TR\"},\"geometry\":{\"coordinates\":\(bad)}}]}".utf8)))
+        }
         let il = try Districts(geojson: Data(contentsOf: DayTests.repo.appending(path: "src/assets/geo/tr-iller.geojson")))
         XCTAssertEqual(il.all.count, 81)
         XCTAssertEqual(il.name(lat: 39.92, lon: 32.85), "Ankara")

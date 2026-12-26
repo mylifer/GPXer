@@ -16,17 +16,28 @@ public struct Districts: Sendable {
     private struct File: Decodable {
         struct Feature: Decodable {
             struct Props: Decodable { let name: String?; let il: String?; let cc: String? }
-            struct Geometry: Decodable { let coordinates: [[[[Double]]]] }
+            struct Geometry: Decodable { let coordinates: [[[Point]]] }
             let properties: Props
             let geometry: Geometry
         }
         let features: [Feature]
     }
 
+    /// Boylam, enlem. Eksik sayı uygulamayı kapatmaz, dosya okunamamış sayılır;
+    /// her nokta için ayrı dizi de kurulmaz.
+    private struct Point: Decodable {
+        let x, y: Double
+        init(from d: Decoder) throws {
+            var c = try d.unkeyedContainer()
+            x = try c.decode(Double.self)
+            y = try c.decode(Double.self)
+        }
+    }
+
     public init(geojson: Data) throws {
         all = try JSONDecoder().decode(File.self, from: geojson).features.map { f in
             var b = (w: Double.infinity, s: Double.infinity, e: -Double.infinity, n: -Double.infinity)
-            let polys = f.geometry.coordinates.map { $0.map { $0.map { ($0[0], $0[1]) } } }
+            let polys = f.geometry.coordinates.map { $0.filter { !$0.isEmpty }.map { $0.map { ($0.x, $0.y) } } }.filter { !$0.isEmpty }
             for p in polys { for (x, y) in p.first ?? [] { b = (min(b.w, x), min(b.s, y), max(b.e, x), max(b.n, y)) } }
             return District(key: f.properties.cc ?? [f.properties.name, f.properties.il].compactMap { $0 }.joined(separator: ", "), box: b, polys: polys)
         }

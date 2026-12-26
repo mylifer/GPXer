@@ -98,14 +98,20 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.1** (derleme 45): 0.18.0'ın tam denemesinde uygulama bir kez, ülke
+  sınırları (`ulkeler.geojson`) okunurken kapandı (`Districts.init`). Dosya sağlam, Linux'ta
+  60 eşzamanlı okumada yinelenmedi, neden **bulunmadı**; eksik nokta artık kapatmaz, okuma
+  bir kez yinelenir.
 - iPhone **0.18.0** (derleme 44): kullanıcı iki şey istedi: rakım ve hız grafiğinde
   parmakla gezip saatini görmek (`ProfileChart`; `TrackDetail.Sample.t`, `rule` 2:
   bilgisayar kayıtlarının ayrıntısı ekranı açılınca bir kez yeniden okunur) ve üstteki
   tarih seçicinin sadeleşmesi (`DayBar` yerine tek satırlık `DayHead`; içteki ekranın
   düğmeleri `headMenu` ile menüye girer). Benzeticide iki temada görüldü; parmakla
   gezinme yalnızca `-grafikSec YES` ile denendi, gerçek dokunuşla değil. 0.17.6'nın
-  "Kayıt ve veri" işi süren gün 3 dk'da yazılmadığı için kaldı: iz okunmadan yakılan
-  sıra (`Transfer.sendToday`) sanıldı ve düzeltildi, o işle **doğrulanmalı**.
+  "Kayıt ve veri" işi süren gün 3 dk'da yazılmadığı için kalmıştı: iz okunmadan yakılan
+  sıra (`Transfer.sendToday`) düzeltilince geçti. TestFlight işi "No simulator runtime
+  version" derse makinenin eksiğidir: `rerun-failed-jobs`. Yükleme sırada kalırsa süren
+  `iPhone` işi yer tutuyordur (aynı anda az sayıda Mac).
 - iPhone **0.17.6** (derleme 43): kullanıcı ısınmayı "hareket halinde, arka planda 1 saat
   yol gidince" hissettiğini söyledi. O saatlerin günlüğünde işlemci yalnızca %1,2, ısı 2,
   saniyede bir GPS ölçümü, pil saatte ~%25 (telefonun bütün kullanımı). İşlemci değil;

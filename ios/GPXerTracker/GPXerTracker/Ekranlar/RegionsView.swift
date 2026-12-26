@@ -102,7 +102,8 @@ final class Regions {
 
     private nonisolated static func read(_ name: String) -> Districts? {
         guard let u = Bundle.main.url(forResource: name, withExtension: "geojson"), let d = try? Data(contentsOf: u) else { return nil }
-        return try? Districts(geojson: d)
+        // Bir kez, benzeticide, sağlam dosya okunurken nedensiz kalmıştı: yeniden denenir.
+        return (try? Districts(geojson: d)) ?? (try? Districts(geojson: d))
     }
 
     nonisolated static func country(_ code: String) -> String { Locale(identifier: "tr").localizedString(forRegionCode: code) ?? code }

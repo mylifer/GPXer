@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.1
+- Gezilen Bölgeler ve Keşif Haritası açılırken, ülke sınırları okunurken seyrek görülen
+  kapanmaya karşı önlem.
+
 0.18.0
 - Rakım ve hız grafiklerinde parmakla gezilir: dokunulan yerin değeri ve oradan geçilen
   saat grafiğin üstünde yazar.
