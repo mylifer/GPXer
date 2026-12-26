@@ -17,7 +17,7 @@ ac || {
 date -u "+benzetici açık %T"
 cd "$GITHUB_WORKSPACE"
 i=0
-until gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n uygulama 2>/dev/null; do
+until gh run download "$KAYNAK" -R "$GITHUB_REPOSITORY" -n uygulama 2>/dev/null; do
   i=$((i + 1))
   S=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" --jq '.jobs[] | select(.name == "Derleme") | .conclusion // ""' || true)
   case "$S" in failure | cancelled | timed_out | skipped) echo "derleme olmadı: $S"; exit 1 ;; esac
