@@ -645,22 +645,47 @@ public struct Engine: Sendable {
         var n = 0
         let around = passed + pending
         while n < pending.count, pending[n].t <= t {
-            let f = smoothed(passed.count + n, in: around)
-            emit(TrackPoint(t: f.t, lat: f.lat, lon: f.lon, ele: elevation.value(at: f.t) ?? f.alt, acc: f.acc, motion: f.motion, role: .move))
+            let i = passed.count + n
             n += 1
+            if isStray(i, in: around) { continue }
+            let f = smoothed(i, in: around)
+            emit(TrackPoint(t: f.t, lat: f.lat, lon: f.lon, ele: elevation.value(at: f.t) ?? f.alt, acc: f.acc, motion: f.motion, role: .move))
         }
-        passed = Array(around[..<(passed.count + n)].suffix(12))
+        passed = Array(around[..<(passed.count + n)].suffix(60))
         pending.removeFirst(n)
+    }
+
+    /// Kaba konum (Wi-Fi, baz, yüksek binalar): hemen öncesinde ve sonrasında
+    /// ondan çok daha kesin ölçüm varsa çizgi onlardan geçer, bu atılır.
+    private func isStray(_ i: Int, in a: [Fix]) -> Bool {
+        let f = a[i]
+        guard f.acc > 20, !inFlight else { return false }
+        guard let b = a[..<i].last(where: { $0.acc <= f.acc / 2 }), let c = a[(i + 1)...].first(where: { $0.acc <= f.acc / 2 }) else { return false }
+        // Arası uzunsa yol dönmüş olabilir: kaba da olsa kalır.
+        return c.t - b.t <= 12 || c.t - b.t <= 60 && meters(b, c) <= 60
+    }
+
+    /// O sıradaki hız (m/sn); kaba konum bildirmez, komşularınkine bakılır.
+    private func speed(_ i: Int, in a: [Fix]) -> Double {
+        if let v = a[i].speed { return v }
+        let near = a[max(0, i - 15)...min(a.count - 1, i + 15)].compactMap(\.speed).sorted()
+        if !near.isEmpty { return near[near.count / 2] }
+        return switch a[i].motion {
+        case .automotive: 14
+        case .cycling: 5
+        default: 2
+        }
     }
 
     /// Yavaş harekette saniyelik titreme adımdan büyüktür ve yolu uzatır.
     /// Nokta, iki yanındaki en çok ~4 m'lik yolun ortalamasına çekilir;
-    /// hızlandıkça pencere kapanır, araçta ham nokta kalır.
+    /// hızlandıkça pencere kapanır, araçta ham nokta kalır. Konum kabaysa
+    /// pencere belirsizliği kadar genişler, kesin ölçümler ağır basar.
     private func smoothed(_ i: Int, in a: [Fix]) -> Fix {
         var f = a[i]
-        let v = f.speed ?? 2
+        let v = speed(i, in: a), rough = f.acc > 15 && !inFlight ? f.acc : 0
         // Uçlarda pencere simetrik daralır: baş ve son nokta yerinde kalır.
-        let h = min(4 / max(v, 0.5), f.t - a[0].t, a[a.count - 1].t - f.t)
+        let h = min((4 + rough) / max(v, 0.5), 20, f.t - a[0].t, a[a.count - 1].t - f.t)
         guard h >= 1 else { return f }
         var lo = i, hi = i
         while lo > 0, f.t - a[lo - 1].t <= h { lo -= 1 }
