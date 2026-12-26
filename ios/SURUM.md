@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.15.0
+- Açılış canlandırması: simge çizilir, mavi noktası uçup haritada bulunduğunuz
+  yere konar. Yalnızca uygulama sıfırdan açılırken oynar, arkadan dönerken beklemezsiniz.
+
 0.14.1
 - Yeni uygulama simgesi: Meridyen. iPhone, Apple Watch ve masaüstünde aynı.
 - Günün Akışı'nda en alttaki saatin yarım görünmesi düzeldi.

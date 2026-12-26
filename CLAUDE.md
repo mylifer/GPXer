@@ -97,11 +97,14 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.15.0** (derleme 35): açılış canlandırması (`Splash.swift`); beş HTML
+  örnekten "4 Konan nokta" seçildi. Ayrı pencere, yalnızca soğuk açılışta, Core
+  Animation ile. Face ID açıksa kilit geçilince oynar. Benzeticide `-acilisAn 1.08`
+  o anda dondurur (`acilis-*` ekranları).
 - iPhone **0.14.1** (derleme 34): yeni simge "Meridyen, gece" (kullanıcı 12 sade
   adaydan seçti; süslü üç boyutluları beğenmedi, **sade ama modern** istiyor). Kaynağı
   `assets/icon.svg`; telefon ve saatte aynı şekil köşesiz zeminde, tek renkli hâli
-  `icon-tek-renk.png`. Açılış için bu simgeden beş canlandırma HTML olarak verilecek,
-  seçim bekleniyor.
+  `icon-tek-renk.png`. Açılış canlandırması 0.15.0'da.
 - iPhone **0.14.0** (derleme 33): Günün Akışı saat cetveli oldu (beş HTML örnekten
   "2 Cetvel" seçildi): `DayRuler` (çekirdek), `DayRulerView`. Yazısı sığmayan kısa
   yolculuğun çubuğuna dokunulur. Bugün sekmesindeki son dört satır eski biçimde.
@@ -204,6 +207,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Açılış canlandırması akıcı mı, nokta haritadaki yere tam konuyor mu?
 - Yollarım'da sayılar ve süreler inandırıcı mı? Rekorlar'da yanlış yer ya da
   rakım var mı, ilk okuma telefonu yoruyor mu?
 - Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
