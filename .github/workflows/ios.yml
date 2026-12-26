@@ -255,6 +255,8 @@ jobs:
               [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
               sinirli 30 xcrun simctl terminate "$UDID" $ID || true
             done
+            # Üç açılışa da yanıt vermeyen benzetici düzelmiyor (saati bile donuyor): süre dolmadan durur.
+            echo "benzetici takıldı, işi yeniden çalıştır"; exit 1
           }
           ekran() {
             AD=$1; shift
