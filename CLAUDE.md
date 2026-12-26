@@ -94,17 +94,18 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ## Son durum (26 Aralık 2026)
 
-- Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
+- Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.14.1** (derleme 34): yeni simge "Meridyen, gece" (kullanıcı 12 sade
+  adaydan seçti; süslü üç boyutluları beğenmedi, **sade ama modern** istiyor). Kaynağı
+  `assets/icon.svg`; telefon ve saatte aynı şekil köşesiz zeminde, tek renkli hâli
+  `icon-tek-renk.png`. Açılış için bu simgeden beş canlandırma HTML olarak verilecek,
+  seçim bekleniyor.
 - iPhone **0.14.0** (derleme 33): Günün Akışı saat cetveli oldu (beş HTML örnekten
   "2 Cetvel" seçildi): `DayRuler` (çekirdek), `DayRulerView`. Yazısı sığmayan kısa
   yolculuğun çubuğuna dokunulur. Bugün sekmesindeki son dört satır eski biçimde.
-  Benzeticide iki temada da düzgün; kesilen son saat yazısı düzeltildi, sonraki
-  sürümde çıkar.
-- **İkon:** kullanıcı yeni ikon istiyor. Üç tur aday verildi (son tur Blender ile 20
-  üç boyutlu ikon, HTML sayfası), seçim bekleniyor. Seçilen; iPhone, saat ve
-  masaüstüne birlikte konur (`assets/icon.*`, iki `AppIcon.appiconset`, `src-tauri/icons`).
+  Benzeticide iki temada da düzgün; kesilen son saat yazısı 0.14.1'de düzeltildi.
 - iPhone **0.13.2** (derleme 32): 0.10.10'dan sonra da evde ~200 m'lik gidiş-dönüş
   çizgisi kalıyordu (kullanıcının ekran görüntüsü). Uyanık GPS bina içinde kayıp geri
   geliyor, hızı da bildirildiği için yürüyüş sanılıyor. `Engine.outing`: 300 m içinde

@@ -1,15 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1f6f5c"/>
-      <stop offset="1" stop-color="#0e3b4f"/>
+    <linearGradient id="zemin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#262b38"/>
+      <stop offset="1" stop-color="#0b0d13"/>
     </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
-  <path d="M150 700 L330 470 L440 590 L600 330 L870 700 Z" fill="#ffffff" fill-opacity="0.12"/>
-  <path d="M230 760 C 330 600, 420 720, 500 560 S 690 380, 790 300"
-        fill="none" stroke="#ffb347" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="230" cy="760" r="54" fill="#ffffff"/>
-  <circle cx="790" cy="300" r="70" fill="#ffffff"/>
-  <circle cx="790" cy="300" r="30" fill="#e8553d"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#zemin)"/>
+  <g transform="translate(64 64) scale(.875)">
+  <mask id="bosluk" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="#fff"/>
+    <circle cx="748.4" cy="327.3" r="118" fill="#000"/>
+  </mask>
+  <g mask="url(#bosluk)" fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round">
+    <circle cx="512" cy="512" r="300"/>
+    <path d="M247 653C400 760 700 620 748.4 327.3"/>
+  </g>
+  <circle cx="748.4" cy="327.3" r="82" fill="#3d9dff"/>
+  </g>
 </svg>

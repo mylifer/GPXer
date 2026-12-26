@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.14.1
+- Yeni uygulama simgesi: Meridyen. iPhone, Apple Watch ve masaüstünde aynı.
+- Günün Akışı'nda en alttaki saatin yarım görünmesi düzeldi.
+
 0.14.0
 - Gün ayrıntısında Günün Akışı artık saat cetveli: solda saatler, uzun süren uzun
   görünür, renk nasıl gittiğinizi gösterir. Satıra dokununca tam saatler ve
