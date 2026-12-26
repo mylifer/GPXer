@@ -17,10 +17,14 @@ olc() { # ad, açılıştan sonra bekleme, açılış seçenekleri…
   A=$(sn "$PID"); T=$(python3 -c "import time; print(time.time())")
   sleep 30
   B=$(sn "$PID"); PAY=$(python3 -c "import sys, time; a, b, t = sys.argv[1:]; print('%.1f' % ((float(b) - float(a)) / (time.time() - float(t)) * 100) if a and b else 'kapandı')" "$A" "$B" "$T")
-  echo "YUK $S $AD %$PAY (açılıştan beri $B sn)"
+  echo "YUK $S $AD %$PAY (açılıştan beri $B sn) $(sinirli 60 sudo -n footprint "$PID" 2>/dev/null | grep -m1 -i "footprint:")"
+  # Belleğin en büyük kalemleri.
+  case "$AD" in yolda | duruyor | arkada) sinirli 90 sudo -n footprint "$PID" 2>/dev/null | sed -n 5,20p | cut -c1-120 ;; esac
   # Yük varsa ana iş parçacığının neyle uğraştığı.
   case "$PAY" in kapandı | [0-9].*) ;; *)
-    sinirli 60 sample "$PID" 5 -mayDie -file ornek.txt > /dev/null 2>&1
+    rm -f ornek.txt
+    sinirli 90 sudo -n sample "$PID" 5 -mayDie -file "$PWD/ornek.txt" 2>&1 | tail -3 | cut -c1-200
+    sudo -n chmod a+r ornek.txt 2>/dev/null
     grep -A45 "Sort by top of stack" ornek.txt | cut -c1-150 | sed "s/^/  /"
     grep -E "GPXerTracker\)" ornek.txt | sed 's/^[ +!:|]*//' | sort -rn | awk '!v[$2]++' | head -25 | cut -c1-190 | sed "s/^/  > /" ;;
   esac
