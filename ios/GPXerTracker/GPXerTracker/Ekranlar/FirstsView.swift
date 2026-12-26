@@ -39,22 +39,27 @@ struct FirstsView: View {
         .navigationTitle("İlkler")
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
-        .task { regions.load(); archive.refreshIfOld() }
-        .task(id: "\(archive.edition)|\(history.days.count)|\(regions.countries != nil)") { await load() }
+        .task { regions.load(); archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
+        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(history.days.count)|\(regions.countries != nil)") { await load() }
     }
 
     private func row(_ f: First) -> some View {
         let parts = f.name.components(separatedBy: ", "), when = f.until == nil ? SpotView.date(f.day) : SpotView.span(f.day, f.until)
+        // Yalnızca fotoğraftan bilinen ilkin kaydı yoktur.
+        let mark = f.origin == .photo ? "camera" : nil
         return switch level {
-        case .country: ItemRow(icon: "globe.europe.africa.fill", color: .orange, title: Regions.country(f.name), subtitle: when)
-        case .province: ItemRow(icon: "map.fill", color: .green, title: f.name, subtitle: when)
-        case .district: ItemRow(icon: "mappin", color: .blue, title: parts[0], subtitle: when, value: parts.count > 1 ? parts[1] : nil)
+        case .country: ItemRow(icon: "globe.europe.africa.fill", color: .orange, title: Regions.country(f.name), subtitle: when, mark: mark)
+        case .province: ItemRow(icon: "map.fill", color: .green, title: f.name, subtitle: when, mark: mark)
+        case .district: ItemRow(icon: "mappin", color: .blue, title: parts[0], subtitle: when, value: parts.count > 1 ? parts[1] : nil, mark: mark)
         }
     }
 
     private func route(_ f: First) -> Route {
-        guard case .record(let id) = f.origin else { return .day(f.day) }
-        return f.until == nil ? Route.on(f.day, record: id) : .record(id)
+        switch f.origin {
+        case .phone: .day(f.day)
+        case .photo: .photoDay(f.day)
+        case .record(let id): f.until == nil ? Route.on(f.day, record: id) : .record(id)
+        }
     }
 
     private var scene: MapScene {
@@ -65,11 +70,12 @@ struct FirstsView: View {
     }
 
     private func load() async {
-        let days = history.days, records = archive.records, lines = history.lines, countries = regions.countries
+        let days = history.days, records = archive.records, lines = history.lines, countries = regions.countries, photos = await PhotoLife.shared.gaps()
         let r = await Task.detached(priority: .userInitiated) { () -> Sums in
-            let districts = First.districts(days: days, records: records), provinces = First.provinces(districts)
+            let districts = First.districts(days: days, records: records, photos: photos), provinces = First.provinces(districts)
             var abroad: [First] = []
             if let t = provinces.last { abroad.append(First(name: "TR", day: t.day, until: t.until, origin: t.origin)) }
+            for p in photos { abroad += p.countries.map { First(name: $0, day: p.day, origin: .photo) } }
             if let countries {
                 let cal = Calendar.current
                 func look(_ l: [[Double]], _ stays: [DaySummary.Stay], _ f: (String) -> First) {

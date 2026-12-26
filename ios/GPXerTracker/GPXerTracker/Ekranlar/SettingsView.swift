@@ -48,6 +48,7 @@ struct SettingsView: View {
                     link("GPXer Klasörü", "folder.fill", .blue, Transfer.shared.folderName ?? "Seçilmedi", Transfer.shared.error != nil) { FolderSettings() }
                     link("Yedek", "externaldrive.fill", .gray, Backup.shared.isOn ? "Açık" : "Kapalı", Backup.shared.error != nil) { BackupSettings() }
                     link("Ad Verilen Yerler", "mappin", .orange, AppData.shared.places.count.formatted()) { PlaceSettings() }
+                    Toggle(isOn: .init(get: { PhotoLife.shared.enabled }, set: { on in Task { await PhotoLife.shared.turn(on) } })) { SettingLabel("Fotoğraflardan Geçmiş", "photo.fill", .pink) }
                 }
                 Section {
                     Toggle(isOn: .init(get: { lock }, set: { on in

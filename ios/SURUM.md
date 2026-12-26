@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.11.1
+- Fotoğraflardan geçmiş: kaydınızın olmadığı eski günlerde nerede olduğunuz,
+  fotoğraflarınızın çekildiği yerlerden bulunur. Geçmiş > Fotoğraflardan'dan
+  açılır; Takvim'de, "Buraya ne zaman geldim?"de ve İlkler'de de görünür.
+  Fotoğraflar telefondan çıkmaz, Pasaport'taki kilometreler değişmez.
+
 0.11.0
 - Buraya ne zaman geldim: haritada herhangi bir yere basılı tutun; oradan
   geçtiğiniz bütün günler, ilk ve son gelişiniz çıkar. Bilgisayardaki eski

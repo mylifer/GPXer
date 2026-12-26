@@ -31,7 +31,7 @@ enum Route: Hashable {
     case part([String], String)
     /// Haritada basılı tutulan yer.
     case spot(Spot)
-    case firsts
+    case firsts, photos, photoDay(String)
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -48,6 +48,8 @@ enum Route: Hashable {
         // Haritada başka yere basılınca ekran o yer için baştan kurulur.
         case .spot(let s): SpotView(spot: s).id(s)
         case .firsts: FirstsView()
+        case .photos: PhotosView()
+        case .photoDay(let d): PhotoDayView(day: d)
         }
     }
 
@@ -86,6 +88,7 @@ enum Route: Hashable {
         case "bolge": return [.regions]
         case "burasi": return [.spot(Spot(lat: 41.037, lon: 28.985))]
         case "ilkler": return [.firsts]
+        case "foto": return [.photos]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
         case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]

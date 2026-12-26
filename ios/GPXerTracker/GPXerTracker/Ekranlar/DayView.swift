@@ -245,7 +245,7 @@ struct PhotoThumb: View {
     }
 }
 
-private struct PhotoSheet: View {
+struct PhotoSheet: View {
     let photo: DayPhoto
     @State private var image: UIImage?
 

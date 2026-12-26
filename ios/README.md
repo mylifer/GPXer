@@ -14,6 +14,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Görünüm | Arkada tek harita, önünde yarım ya da tam boyda duran ve aşağı çekilince gezinme çubuğuna dek küçülen kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
 | Ayrıntılar | Gün, kayıt ve ay ekranlarında ortalama ve en yüksek hız, hareket süresi, tempo, tırmanış, iniş, en yüksek ve en alçak rakım, nabız; yol boyunca rakım ve hız grafiği. Uçuş ve durulan süre hıza katılmaz. |
 | Buraya ne zaman geldim? | Haritada basılı tutulan yerin (100 m, 500 m ya da 2 km) içinden geçilen günler: ilk ve son geliş, gün sayısı, telefonun günlerinde durulan süre. Aylar süren kayıtta hangi gün gelindiği dosyası okunarak bulunur; okunana dek kaydın tarih aralığı yazar. |
+| Fotoğraflardan geçmiş | Açılırsa, kaydı olmayan günlerde fotoğraf çekilen yerler gösterilir (`PhotoDay`, `PhotoLife`). Yalnızca yer ve saat okunur, resimler açılmaz; aynı gün yetişilemeyecek kadar uzaktaki (başkasından gelen) fotoğraf atılır, yanlış gün elle çıkarılır. Kilometrelere katılmaz. |
 | İlkler | Ülke, il ve ilçelere ilk gidişler, yıl yıl. |
 | Pasaport | Haftanın, ayın, yılın ve bütün zamanların renkli kartları: izlerin haritası, illerin ve ülkelerin damgaları, gezilen iller, en uzun gün, ulaşım, yerler. Resimler kullanıcının verisinden çizilir. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Resim olarak paylaşılır. |
 | Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |

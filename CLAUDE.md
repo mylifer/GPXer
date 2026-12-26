@@ -93,9 +93,12 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.11.1** (derleme 26): fotoğraflardan geçmiş (`PhotoDay` çekirdekte,
+  `PhotoLife` ve `PhotosView`). Kullanıcı açmadıkça çalışmaz, yalnızca ilgili ekran
+  açılınca bakar, toplamlara katılmaz.
 - iPhone **0.11.0** (derleme 25): kullanıcı geçmiş özelliklerinden üçünü seçti:
   "Buraya ne zaman geldim?" (`Spot`, `SpotView`; haritada basılı tutunca), "İlkler"
-  (`First`, `FirstsView`) ve sırada fotoğraflardan geçmiş. Yol tarifi türü
+  (`First`, `FirstsView`) ve 0.11.1'deki fotoğraflardan geçmiş. Yol tarifi türü
   özellikler (arabam nerede, kaçta varırım) istenmiyor.
 - iPhone **0.10.10** (derleme 24): 0.10.6'dan beri uykuda gelen ağ konumları
   (`hidesMark`) GPS'i sık uyandırıyor ve evde dururken zikzak çizdiriyordu
@@ -154,6 +157,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
 - 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
 - 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
 - 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?

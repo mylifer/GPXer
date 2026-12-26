@@ -17,6 +17,8 @@ struct MapScene {
         /// Uçuş: dünyanın eğriliğini izler.
         var arc = false
         var alpha: CGFloat = 1
+        /// İz değil, tek tek yerler: her parça bir noktadır.
+        var dots = false
         /// Açık renk kenar: uydu görüntüsünde de okunur.
         var edge = true
 
@@ -26,7 +28,12 @@ struct MapScene {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
             #endif
-            return !dashed && !arc && (parts.count > 60 || parts.reduce(0) { $0 + $1.count } > 20_000)
+            return !dashed && !arc && (dots || parts.count > 60 || parts.reduce(0) { $0 + $1.count } > 20_000)
+        }
+
+        /// Yerler nokta nokta: iki metrelik çizgi, yuvarlak uçlarıyla nokta görünür.
+        static func dots(_ id: String, _ at: [(lat: Double, lon: Double)], color: UIColor) -> Line {
+            Line(id: id, parts: at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }, color: color, width: 9, dots: true)
         }
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.

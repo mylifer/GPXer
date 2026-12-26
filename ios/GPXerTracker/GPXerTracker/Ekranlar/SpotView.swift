@@ -45,8 +45,8 @@ struct SpotView: View {
         .navigationTitle(sums?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
-        .task(id: "\(spot.radius)|\(archive.edition)|\(history.days.count)|\(AppData.shared.districts != nil)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)") { await load() }
-        .task { archive.refreshIfOld() }
+        .task(id: "\(spot.radius)|\(archive.edition)|\(PhotoLife.shared.edition)|\(history.days.count)|\(AppData.shared.districts != nil)|\(AppData.shared.places.count)|\(Regions.shared.countries != nil)") { await load() }
+        .task { archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
     }
 
     @ViewBuilder private func page(_ s: Sums) -> some View {
@@ -77,7 +77,9 @@ struct SpotView: View {
         case .record(let id):
             let r = ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: Self.span(v.day, v.until), subtitle: names[id] ?? "Kayıt", mark: "desktopcomputer")
             NavigationLink(value: v.until == nil ? Route.on(v.day, record: id) : .record(id)) { r }
-        default:
+        case .photo:
+            NavigationLink(value: Route.photoDay(v.day)) { ItemRow(icon: "photo.fill", color: .pink, title: Self.span(v.day, nil), subtitle: "Fotoğraflardan", mark: "camera") }
+        case .phone:
             NavigationLink(value: Route.day(v.day)) {
                 ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: v.seconds > 0 ? "Burada durdunuz" : "Yakınından geçtiniz", value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
             }
@@ -117,10 +119,10 @@ struct SpotView: View {
 
     private func load() async {
         let spot = spot, days = history.days, lines = history.lines, records = archive.records
-        let name = await title()
+        let name = await title(), photos = await PhotoLife.shared.gaps()
         func work(_ exact: [String: [String]]) async -> Sums {
             await Task.detached(priority: .userInitiated) {
-                let list = SpotVisit.list(spot, days: days, lines: lines, records: records, exact: exact)
+                let list = SpotVisit.list(spot, days: days, lines: lines, records: records, photos: photos, exact: exact)
                 var s = Sums(spot: spot, name: name)
                 for v in list {
                     let y = String(v.day.prefix(4))
@@ -134,7 +136,8 @@ struct SpotView: View {
                 for v in list {
                     switch v.origin {
                     case .record(let id): used.insert(id)
-                    default: s.lines += lines[v.day] ?? []
+                    case .photo: break
+                    case .phone: s.lines += lines[v.day] ?? []
                     }
                 }
                 for r in records where used.contains(r.id) { s.names[r.id] = r.name; s.lines += r.lines }

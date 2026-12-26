@@ -106,6 +106,7 @@ struct HistoryView: View {
                 if searching { SearchResults(query: query) } else {
                     if mixed { Section { Segments(title: "Kaynak", selection: $nav.source, options: Nav.Source.allCases.map { ($0, $0.rawValue) }).bareRow() } }
                     Section { NavigationLink(value: Route.journeys) { ItemRow(icon: "suitcase.fill", color: .orange, title: "Geziler", value: AppData.shared.journeys.isEmpty ? nil : "\(AppData.shared.journeys.count)") } } footer: { ArchiveStatus() }
+                    Section { NavigationLink(value: Route.photos) { ItemRow(icon: "photo.fill", color: .pink, title: "Fotoğraflardan", subtitle: "Kaydı olmayan günler") } }
                     // Bağlanmış ama iz gelmiyorsa üstte; hiç bağlanmamışsa öneri olarak sonda.
                     if source != .phone, !archive.hidden, archive.folderName != nil { computer }
                     ForEach(shown.months, id: \.id) { m in

@@ -59,7 +59,7 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
     /// - Parameters:
     ///   - lines: telefonun günleri → sade çizgiler
     ///   - exact: çok günlük kayıt → dosyasından bulunan günler
-    public static func list(_ spot: Spot, days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], exact: [String: [String]] = [:], timeZone: TimeZone = .current) -> [SpotVisit] {
+    public static func list(_ spot: Spot, days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], photos: [PhotoDay] = [], exact: [String: [String]] = [:], timeZone: TimeZone = .current) -> [SpotVisit] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         func name(_ t: Double) -> String { DayIndex.name(Date(timeIntervalSince1970: t), cal) }
@@ -75,6 +75,7 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
                 for d in days where found[d] == nil { found[d] = SpotVisit(day: d, origin: .record(r.id)) }
             } else { spans.append(SpotVisit(day: a, until: b, origin: .record(r.id))) }
         }
+        for p in photos where found[p.day] == nil && p.stops.contains(where: { spot.contains($0.lat, $0.lon) }) { found[p.day] = SpotVisit(day: p.day, origin: .photo) }
         return (Array(found.values) + spans).sorted { ($0.day, $0.id) > ($1.day, $1.id) }
     }
 }
@@ -131,10 +132,11 @@ public struct First: Identifiable, Equatable, Sendable {
     }
 
     /// İlçeler: "İlçe, İl".
-    public static func districts(days: [DaySummary], records: [ArchiveRecord], timeZone: TimeZone = .current) -> [First] {
+    public static func districts(days: [DaySummary], records: [ArchiveRecord], photos: [PhotoDay] = [], timeZone: TimeZone = .current) -> [First] {
         var cal = Calendar(identifier: .gregorian), all: [First] = []
         cal.timeZone = timeZone
         for d in days { all += d.districts.map { First(name: $0, day: d.day, origin: .phone) } }
+        for p in photos { all += p.districts.map { First(name: $0, day: p.day, origin: .photo) } }
         for r in records {
             guard !r.districts.isEmpty, let s = span(r, cal) else { continue }
             all += r.districts.map { First(name: $0, day: s.day, until: s.until, origin: .record(r.id)) }
