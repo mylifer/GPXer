@@ -11,7 +11,7 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 | Nerede | Biçim |
 | --- | --- |
-| Sekme başlığı | gezinme çubuğunun büyük başlığı |
+| Sekme başlığı | gezinme çubuğunun büyük başlığı (Bugün'de aynı boyda `DayHead`) |
 | İç ekran başlığı | gezinme çubuğunun küçük başlığı |
 | Dönemin ana sayısı (ekranda bir tane) | `largeTitle`, kalın |
 | Ölçü değeri | `title3`, yarı kalın |
@@ -94,12 +94,15 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
   kalır. Çubuk boyundayken içerik çizilmez. Sekmeye dokununca kart açılır.
 - Haritanın sol üstünde Ayarlar, sağ üstünde harita düğmeleri durur. Uygulamanın
   bütün ayarları `SettingsView`'dadır.
+- Rakım ve hız grafiğinde parmakla gezilir (`ProfileChart`): değer ve geçilen saat,
+  çizginin üstünde bunun için boş duran yerde yazar; satırın boyu değişmez.
 - Hız, süre, rakım ve nabız gün, kayıt ve ay ekranlarında aynı parçalarla
   gösterilir (`Details.swift`). Ölçülemeyen değer yazılmaz.
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
 - Bugün sekmesi günün tamamını gösterir, ayrıntı için başka ekrana girilmez:
   şu anki durum, Günün Akışı, kart, ayrıntılar. Geçmiş gün ve süren gün aynı
-  ekrandır (`DayView`). Başlığın altındaki `DayBar` başka güne ve aya geçirir.
+  ekrandır (`DayView`). Başlık tek satırdır (`DayHead`): gün ya da ay (dokununca
+  takvim), önceki/sonraki, menü. İçteki ekranın düğmeleri `headMenu` ile o menüye girer.
 - Kayıt sürekli açık kalan bir ayardır: düğme değil, "Konum Kaydı" anahtarıdır.
   Açıkken Bugün'ün sonunda, kapalıyken en üstte durur; kapatırken onay istenir.
 - Düğme ve menü adlarında her sözcük büyük harfle başlar ("Tümünü Gör");

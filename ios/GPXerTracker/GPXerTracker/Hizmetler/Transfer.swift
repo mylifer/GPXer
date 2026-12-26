@@ -111,9 +111,10 @@ final class Transfer {
         // Saat dilimi değişince bugünün adı daha önce bitmiş olabilir.
         guard store.loaded, log.days[name] == nil else { return }
         let s = log.span(name, from: r.from, to: r.to), day = track(s.from, s.to)
+        // İz henüz okunmadıysa sıra yanmaz, bir dakika sonra yine bakılır.
+        guard !day.isEmpty else { lastToday = now - max(0, every - 60); return }
         lastToday = now
         todayChanged = moving
-        guard !day.isEmpty else { return }
         busy = true
         dirty = []
         let started = generation, fixes = AppData.shared.fixes, airports = AppData.shared.airports

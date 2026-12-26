@@ -105,11 +105,12 @@ struct PhotoDayView: View {
         .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .sheet(item: $open) { PhotoSheet(photo: $0) }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("Diğer", systemImage: "ellipsis") { Button("Bu Günü Çıkar", systemImage: "minus.circle", role: .destructive) { PhotoLife.shared.remove(day); if !embedded { dismiss() } } }
-            }
+            if !embedded { ToolbarItem(placement: .topBarTrailing) { Menu("Diğer", systemImage: "ellipsis") { remove } } }
         }
+        .headMenu(day) { remove }
     }
+
+    private var remove: some View { Button("Bu Günü Çıkar", systemImage: "minus.circle", role: .destructive) { PhotoLife.shared.remove(day); if !embedded { dismiss() } } }
 
     private func page(_ d: PhotoDay) -> some View {
         List {

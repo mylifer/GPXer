@@ -60,11 +60,13 @@ public struct TrackMetrics: Codable, Equatable, Sendable {
 
 /// Bir izin ayrıntıları: gün gün ölçüler ve çizilecek kısa kesit.
 public struct TrackDetail: Codable, Equatable, Sendable {
-    /// Kesitin bir noktası: baştan beri yol (km), rakım (m), hız (km/sa).
+    /// Kesitin bir noktası: baştan beri yol (km), rakım (m), hız (km/sa),
+    /// oradan geçilen an (sn; tarihsiz izde yok).
     public struct Sample: Codable, Equatable, Sendable {
         public var km: Double
         public var ele: Double?
         public var speed: Double?
+        public var t: Double?
     }
 
     /// Yerel gün → ölçüler; tarihsiz izde anahtar boştur.
@@ -75,7 +77,7 @@ public struct TrackDetail: Codable, Equatable, Sendable {
     public var total: TrackMetrics { days.values.reduce(into: TrackMetrics()) { $0 += $1 } }
 
     /// Hesap değişince artırılır: saklanan ayrıntılar yeniden çıkarılır.
-    public static let rule = 1
+    public static let rule = 2
     static let samples = 120
     /// Bundan yavaş (1,8 km/sa) hareket sayılmaz; masaüstündeki eşik.
     static let slow = 0.5
@@ -116,7 +118,7 @@ public struct TrackDetail: Codable, Equatable, Sendable {
         // Yüksekliği bilmeyen cihazlar her noktaya 0 yazar.
         let flat = !pieces.contains { $0.points.contains { ($0.ele ?? 0) != 0 } }
 
-        var steps: [(at: Double, d: Double, dt: Double, ele: Double?)] = [], path = 0.0
+        var steps: [Step] = [], path = 0.0
         for piece in pieces where !piece.air {
             let p = piece.points
             var level: Double?, kept = p[0], leave = p[0]
@@ -132,7 +134,7 @@ public struct TrackDetail: Codable, Equatable, Sendable {
                         if e - l >= Self.climb { now.gain += e - l; level = e } else if l - e >= Self.climb { now.loss += l - e; level = e }
                     } else { level = e }
                 }
-                if i == 0 { steps.append((path, 0, 0, e)); continue }
+                if i == 0 { steps.append(Step(at: path, d: 0, dt: 0, ele: e, t: x.t)); continue }
                 // Durulan yerdeki titreme hareket sayılmasın: 15 m'lik adımlarla bakılır.
                 let d = meters(kept.lat, kept.lon, x.lat, x.lon)
                 if d < 5 { leave = x }
@@ -147,7 +149,7 @@ public struct TrackDetail: Codable, Equatable, Sendable {
                     now.meters += step
                     now.moving += dt
                 }
-                steps.append((path, step, dt, e))
+                steps.append(Step(at: path, d: step, dt: dt, ele: e, t: x.t))
                 kept = x; leave = x
             }
             for (v, t) in Self.peaks(p, cal, skip: plane) {
@@ -192,12 +194,15 @@ public struct TrackDetail: Codable, Equatable, Sendable {
         return out
     }
 
-    private static func sampled(_ s: [(at: Double, d: Double, dt: Double, ele: Double?)], length: Double) -> [Sample] {
+    private struct Step { let at, d, dt: Double; let ele, t: Double? }
+
+    private static func sampled(_ s: [Step], length: Double) -> [Sample] {
         guard length > 100 else { return [] }
         let step = length / Double(samples)
         var out: [Sample] = [], i = 0
         for k in 0..<samples {
             let end = k == samples - 1 ? .infinity : Double(k + 1) * step
+            let from = i
             var d = 0.0, dt = 0.0, sum = 0.0, n = 0.0, at = 0.0, count = 0.0
             while i < s.count, s[i].at <= end {
                 d += s[i].d; dt += s[i].dt; at += s[i].at; count += 1
@@ -205,7 +210,9 @@ public struct TrackDetail: Codable, Equatable, Sendable {
                 i += 1
             }
             guard count > 0 else { continue }
-            out.append(Sample(km: (at / count / 10).rounded() / 100, ele: n > 0 ? (sum / n).rounded() : nil, speed: dt > 0 ? (d / dt * 36).rounded() / 10 : nil))
+            // Parçanın yolca ortasındaki adımın saati: arada durulduysa ortalama saat hiçbir yere denk gelmezdi.
+            let mid = at / count, t = s[from..<i].min { abs($0.at - mid) < abs($1.at - mid) }?.t
+            out.append(Sample(km: (at / count / 10).rounded() / 100, ele: n > 0 ? (sum / n).rounded() : nil, speed: dt > 0 ? (d / dt * 36).rounded() / 10 : nil, t: t?.rounded()))
         }
         return out
     }

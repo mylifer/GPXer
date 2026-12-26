@@ -25,11 +25,12 @@ enum DetailCache {
 
     /// Çok günlük kaydın gün gün ilçeleri ve uçuşları.
     static func days(_ id: String, stamp: String, from source: PickedFolder?, _ districts: Districts?, _ airports: Airports?) -> RecordDays? {
-        read(id, name: id + "#gunler1-\(districts != nil)", stamp: stamp, from: source) { $0.days(districts: districts, airports: airports) }
+        // Grafiklerin kuralı değişince aylar süren dosyalar yeniden okunmasın: kendi sayısı adındadır.
+        read(id, name: id + "#gunler1-\(districts != nil)", stamp: stamp, from: source, rule: 1) { $0.days(districts: districts, airports: airports) }
     }
 
-    private static func read<T: Codable>(_ id: String, name: String, stamp: String, from source: PickedFolder?, _ make: (GPXReader) -> T?) -> T? {
-        let key = "\(TrackDetail.rule)|\(TimeZone.current.identifier)|\(name)|\(stamp)", at = file(name)
+    private static func read<T: Codable>(_ id: String, name: String, stamp: String, from source: PickedFolder?, rule: Int = TrackDetail.rule, _ make: (GPXReader) -> T?) -> T? {
+        let key = "\(rule)|\(TimeZone.current.identifier)|\(name)|\(stamp)", at = file(name)
         if let d = try? Data(contentsOf: at), let s = try? JSONDecoder().decode(Saved<T>.self, from: d), s.key == key { return s.detail }
         return autoreleasepool {
             guard let data = try? source?.use({ try Coordinated.read($0.appending(path: id)) }), let g = GPXReader(data: data), let out = make(g) else { return nil }

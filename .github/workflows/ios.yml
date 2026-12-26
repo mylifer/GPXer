@@ -298,6 +298,9 @@ jobs:
           ekran $T-bugun -sekme 0
           ekran $T-dun -sekme 0 -bak "$GUN"
           ekran $T-bak-ay -sekme 0 -bakAy "${GUN%-*}"
+          ekran $T-grafik -sekme 0 -bak "$GUN" -buyuk YES -grafikSec YES
+          ekran $T-gunsec -sekme 0 -bak "$GUN" -gunSec YES
+          ekran $T-aysec -sekme 0 -bakAy "${GUN%-*}" -gunSec YES
           ekran $T-gecmis -sekme 1
           ekran $T-pasaport -sekme 3
           ekran $T-kapali -sekme 1 -kapali YES

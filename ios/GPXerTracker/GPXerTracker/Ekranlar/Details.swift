@@ -86,26 +86,79 @@ struct ProfileSections: View {
     let profile: [TrackDetail.Sample]
 
     var body: some View {
-        let heights = profile.compactMap { s in s.ele.map { (km: s.km, value: $0) } }, speeds = profile.compactMap { s in s.speed.map { (km: s.km, value: $0) } }
+        let heights = profile.compactMap { s in s.ele.map { ProfileChart.Point(km: s.km, value: $0, t: s.t) } }, speeds = profile.compactMap { s in s.speed.map { ProfileChart.Point(km: s.km, value: $0, t: s.t) } }
         if heights.count > 10, let lo = heights.map(\.value).min(), let hi = heights.map(\.value).max() {
             let pad = max(5, (hi - lo) * 0.1)
-            Section("Rakım") { chart(heights, floor: lo - pad, top: hi + pad, unit: "m", color: .green) }
+            Section("Rakım") { ProfileChart(points: heights, floor: lo - pad, top: hi + pad, unit: "m", color: .green) }
         }
-        if speeds.count > 10, let hi = speeds.map(\.value).max() { Section("Hız") { chart(speeds, floor: 0, top: hi * 1.1, unit: "km/sa", color: .blue) } }
+        if speeds.count > 10, let hi = speeds.map(\.value).max() { Section("Hız") { ProfileChart(points: speeds, floor: 0, top: hi * 1.1, unit: "km/sa", color: .blue) } }
     }
+}
 
-    private func chart(_ list: [(km: Double, value: Double)], floor: Double, top: Double, unit: String, color: Color) -> some View {
-        Chart(list, id: \.km) { s in
-            AreaMark(x: .value("Yol", s.km), yStart: .value("Taban", floor), yEnd: .value(unit, s.value)).foregroundStyle(color.opacity(0.18))
-            LineMark(x: .value("Yol", s.km), y: .value(unit, s.value)).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
+/// Parmakla gezilen grafik: dokunulan yerin değeri ve oradan geçilen saat,
+/// çizginin üstünde bunun için boş duran yerde yazar.
+private struct ProfileChart: View {
+    struct Point { let km: Double; let value: Double; let t: Double? }
+    let points: [Point]
+    let floor: Double
+    let top: Double
+    let unit: String
+    let color: Color
+    /// Seçili nokta. Parmak oynadıkça değil, nokta değişince yenilenir.
+    @State private var picked: Int?
+
+    var body: some View {
+        Chart {
+            ForEach(points.indices, id: \.self) { i in
+                let p = points[i]
+                AreaMark(x: .value("Yol", p.km), yStart: .value("Taban", floor), yEnd: .value(unit, p.value)).foregroundStyle(color.opacity(0.18))
+                LineMark(x: .value("Yol", p.km), y: .value(unit, p.value)).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
+            }
+            if let i = picked, points.indices.contains(i) {
+                let p = points[i]
+                RuleMark(x: .value("Yol", p.km), yStart: .value("Taban", floor), yEnd: .value("Tavan", top))
+                    .foregroundStyle(.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { tip(p) }
+                PointMark(x: .value("Yol", p.km), y: .value(unit, p.value)).foregroundStyle(color).symbolSize(70)
+            }
         }
-        .chartYScale(domain: floor...top)
-        .chartXScale(domain: 0...max(0.1, list.last?.km ?? 0.1))
+        .chartXSelection(value: Binding(get: { picked.flatMap { points.indices.contains($0) ? points[$0].km : nil } }, set: { pick($0) }))
+        .chartYScale(domain: floor...top, range: .plotDimension(startPadding: 0, endPadding: 36))
+        .chartXScale(domain: 0...max(0.1, points.last?.km ?? 0.1))
         .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text("\(Int(n)) \(unit)") } } } }
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let n = v.as(Double.self) { Text("\(n.formatted(.number.precision(.fractionLength(0...1)))) km") } } } }
-        .frame(height: 140)
+        .frame(height: 176)
         .padding(.vertical, 6)
         .accessibilityLabel("Yol boyunca \(unit == "m" ? "rakım" : "hız")")
+        .id("grafik-" + unit)
+        // Benzetici denemesi: `-grafikSec YES` ortadaki noktayı seçer.
+        .onAppear { if UserDefaults.standard.bool(forKey: "grafikSec") { picked = points.count / 2 } }
+    }
+
+    private func pick(_ km: Double?) {
+        let i = km.flatMap { k in points.indices.min { abs(points[$0].km - k) < abs(points[$1].km - k) } }
+        if i != picked { picked = i }
+    }
+
+    private func tip(_ p: Point) -> some View {
+        HStack(spacing: 6) {
+            Text("\(p.value.formatted(.number.precision(.fractionLength(0)))) \(unit)").fontWeight(.semibold)
+            Text(when(p)).foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .monospacedDigit()
+        .fixedSize()
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color(.tertiarySystemFill), in: .capsule)
+    }
+
+    /// Geçilen saat; iz bir günden uzunsa günüyle. Tarihsiz izde kaçıncı kilometre olduğu.
+    private func when(_ p: Point) -> String {
+        guard let t = p.t else { return Fmt.distance(p.km * 1000) }
+        guard let a = points.first(where: { $0.t != nil })?.t, let b = points.last(where: { $0.t != nil })?.t, LogStore.dayName(Date(timeIntervalSince1970: a)) != LogStore.dayName(Date(timeIntervalSince1970: b)) else { return Fmt.clock(t) }
+        return Fmt.short(t) + " " + Fmt.clock(t)
     }
 }
 

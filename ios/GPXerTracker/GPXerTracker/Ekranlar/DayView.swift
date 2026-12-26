@@ -8,6 +8,7 @@ struct DayView: View {
     private let fixed: String
     private let live: Bool
     @Environment(Recorder.self) private var recorder
+    @Environment(\.embedded) private var embedded
     /// Geçmiş günün düzeltilmemiş izi.
     @State private var raw: [Segment]?
     @State private var flow: Flow?
@@ -81,24 +82,32 @@ struct DayView: View {
         }
         .task(id: detail != nil) {
             // Benzetici denemesi: `-akis YES` akışı gösterir.
-            guard detail != nil, UserDefaults.standard.bool(forKey: "akis") else { return }
+            // `-grafikSec YES` rakım grafiğine iner, ortasını seçer.
+            let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec")
+            guard detail != nil, chart || d.bool(forKey: "akis") else { return }
             try? await Task.sleep(for: .seconds(1))
-            scroll.scrollTo("akis", anchor: UnitPoint(x: 0.5, y: 0.25))
+            scroll.scrollTo(chart ? "grafik-m" : "akis", anchor: UnitPoint(x: 0.5, y: 0.25))
         } }
         .screenList()
         .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if live {
-                    Button("Not Ekle", systemImage: "square.and.pencil") {
-                        guard let h = recorder.here else { return }
-                        note = UserNote(t: Date().timeIntervalSince1970, lat: h.lat, lon: h.lon, text: "")
-                    }
-                    .disabled(!recorder.recording)
+            if !embedded {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    photoButton
+                    shareMenu
                 }
-                Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } }
-                shareMenu
             }
+        }
+        .headMenu("\(day)|\(flow == nil)|\(recorder.recording)|\(data.places.contains(where: \.private))") {
+            if live {
+                Button("Not Ekle", systemImage: "square.and.pencil") {
+                    guard let h = recorder.here else { return }
+                    note = UserNote(t: Date().timeIntervalSince1970, lat: h.lat, lon: h.lon, text: "")
+                }
+                .disabled(!recorder.recording)
+            }
+            photoButton
+            shareMenu
         }
         .modifier(DayStage(day: day, live: live, items: items, track: track, notes: notes, photos: photos, tick: { tick() }) { id in
             if let n = notes.first(where: { "not-" + $0.id == id }) { note = n }
@@ -219,6 +228,8 @@ struct DayView: View {
     }
 
     // MARK: Paylaşma ve fotoğraf
+
+    private var photoButton: some View { Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } } }
 
     private var shareMenu: some View {
         Menu("Paylaş", systemImage: "square.and.arrow.up") {

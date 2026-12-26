@@ -85,10 +85,12 @@ import Testing
         #expect(s.count == TrackDetail.samples)
         #expect(near(s.last?.km, 160, 2) && near(s.last?.ele, 300, 3) && near(s[60].speed, 28.8, 0.5))
         #expect(zip(s, s.dropFirst()).allSatisfy { $0.km < $1.km })
+        // Her nokta oradan geçilen anı bilir: saniyede 8 m.
+        #expect(s.allSatisfy { near($0.t, $0.km * 1000 / 8, 30) })
         // Tarihsiz izde hız yoktur, rakım vardır.
         let u = gpx(p.map { (nil, $0.x, $0.ele) }).detail(timeZone: utc)
         #expect(u.total.averageSpeed == nil && u.total.maxSpeed == nil && near(u.total.maxEle, 300, 1))
-        #expect(u.profile.allSatisfy { $0.speed == nil && $0.ele != nil })
+        #expect(u.profile.allSatisfy { $0.speed == nil && $0.t == nil && $0.ele != nil })
     }
 
     @Test func flightIsLeftOut() {
