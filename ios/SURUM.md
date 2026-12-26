@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.2
+- Isınma ve kasma için: siz yoldayken yalnızca haritadaki iz uzar, listeyi ve grafikleri
+  artık her 5 saniyede baştan kurmaz (en çok 20 saniyede bir). Dururken ekran neredeyse
+  hiç yenilenmez.
+- Telefon ısındıysa ya da Düşük Güç Modu açıksa ekran kendiliğinden daha seyrek yenilenir.
+- Ayarlar'da uygulamanın ekran açıkken telefona yükü de yazar.
+
 0.17.1
 - Günün Akışı'nda şu an süren yolculuk, yeni başlamış olsa da adı ve yoluyla görünür.
 

@@ -98,6 +98,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.2** (derleme 39): kullanıcı "telefon çok ısınıyor ve kasıyor" dedi.
+  Çekirdek hesaplar ucuz çıktı (en ağırı 2 ms); 0.17.0'dan beri Bugün'ün bütün listesi
+  5 sn'de iki kez baştan kuruluyordu, ayrıldı (`DayStage`, `tick`, `Recorder.pace`).
+  Nedenin bu olduğu telefonda doğrulanmadı. Sürerse Ayarlar'daki "Ekran Açıkken" ve
+  "Arka Planda" yükü sorulur.
 - iPhone **0.17.1** (derleme 38): süren kısa yolculuğun yazısı (`DayRuler`: son satır
   hep yazılır). 0.17.0'ın ekranları (Bugün, Dün, Ay, şehir yüzdeleri, açık temada
   açılış) benzeticide görüldü, düzgün; koyu tema işi yavaşlayan benzeticide takıldı.
@@ -221,6 +226,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.17.2'de ısınma ve kasma bitti mi? Ayarlar'da "Telefona Yükü" ne yazıyor?
 - Bugün'de akışın yeri ve gün/ay geçişi rahat mı? Konum Kaydı anahtarının sona inmesi sorun mu?
 - Şehirlerim'deki yüzdeler inandırıcı mı, çok mu düşük kalıyor?
 - Açılış canlandırması akıcı mı, nokta haritadaki yere tam konuyor mu?

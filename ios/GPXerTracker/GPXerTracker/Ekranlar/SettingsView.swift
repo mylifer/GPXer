@@ -57,6 +57,7 @@ struct SettingsView: View {
                     })) { SettingLabel("Face ID ile Kilitle", "faceid", .green) }
                 } header: { Text("Gizlilik") } footer: { Text("Kilit yalnızca ekranı örter; kayıt sürer.") }
                 Section {
+                    LabeledContent("Ekran Açıkken", value: LoadMeter.shared.frontSummary)
                     LabeledContent("Arka Planda", value: LoadMeter.shared.summary)
                     LabeledContent("Telefonun Isısı", value: LoadMeter.shared.heat)
                 } header: { Text("Telefona Yükü, Son 24 Saat") } footer: { Text("Arka planda işlemci %5'in altındaysa telefondaki yavaşlamanın nedeni büyük olasılıkla bu uygulama değildir.") }

@@ -74,6 +74,11 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Uzun listede her öğe tek görünümdür (`HistoryRow`); `ForEach` içinde `if`
   bütün satırları birden kurdurur. Süzme ve aylara bölme arka plandadır.
 - Arkadayken arşiv okunmaz, harita durur.
+- Süren günde listeyi kuran görünüm `recorder.drawn`'ı okumaz: onu yalnızca haritanın
+  parçası (`DayStage`) okur, liste en çok 20 saniyede bir yenilenir (`DayView.tick`).
+  Yenileme aralığı `Recorder.pace`'tedir; dururken ve telefon ısınınca seyrekleşir.
+- Yük benzeticide ölçülür: gönderi notuna `denemeler: yuk ESKİ_İŞ_NUMARASI` yazılınca
+  `deneme/yuk.sh` işlemci payını eski sürümle yan yana verir.
 - Sis (`FogRenderer`) harita karesi başına sınırlı iş yapar: uzaktan bakınca
   büyük kareler kullanılır. Süren bir çizim yoktur.
 - Bütün dosyaların okunmasını gerektiren bilgi (`Traces`) yalnızca onu gösteren

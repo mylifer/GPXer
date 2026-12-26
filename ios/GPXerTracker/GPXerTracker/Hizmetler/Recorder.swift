@@ -322,7 +322,7 @@ final class Recorder: NSObject {
         updateFence()
         // Aynı değer yeniden yazılmaz: her yazış, uygulama arkadayken de ekranı baştan kurdurur.
         if mode != want { mode = want }
-        if resting != engine.isResting { resting = engine.isResting }
+        if resting != engine.isResting { resting = engine.isResting; refresh(force: true) }
         if motion != engine.motion { motion = engine.motion }
         publish()
         live()
@@ -368,9 +368,18 @@ final class Recorder: NSObject {
     /// Bugünün izi düzeltildi ya da düzeltme geri alındı.
     func redraw() { refresh(force: true) }
 
+    /// İki yenileme arası (sn). Dururken iz değişmez; kart haritayı örtüyorsa ya
+    /// da telefon ısındıysa seyrekleşir.
+    private var pace: Double {
+        if resting, lastFix != nil { return 60 }
+        let i = ProcessInfo.processInfo
+        if i.thermalState == .serious || i.thermalState == .critical || i.isLowPowerModeEnabled { return 30 }
+        return Nav.shared.detent == .large ? 15 : 5
+    }
+
     /// Ekrandaki izi yeniler (yalnızca ekran açıkken).
     private func refresh(force: Bool = false) {
-        guard sceneActive, force || now - lastRefresh >= 5 else { return }
+        guard sceneActive, force || now - lastRefresh >= pace else { return }
         lastRefresh = now
         lastFix = engine.lastFix
         let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970

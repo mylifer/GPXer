@@ -22,6 +22,7 @@ struct DayView: View {
     @State private var photo: DayPhoto?
     @State private var share: Shared?
     @State private var error: String?
+    @State private var work = Work()
 
     private struct Shared: Identifiable { let id = UUID(); let urls: [URL] }
 
@@ -99,8 +100,11 @@ struct DayView: View {
                 shareMenu
             }
         }
-        .stage(scene(items, track))
-        .task(id: key) { await collect() }
+        .modifier(DayStage(day: day, live: live, items: items, track: track, notes: notes, photos: photos, tick: { tick() }) { id in
+            if let n = notes.first(where: { "not-" + $0.id == id }) { note = n }
+            if let p = photos.first(where: { "foto-" + $0.id == id }) { photo = p }
+        })
+        .task(id: key) { work.at = .now; await collect() }
         .onChange(of: edits.map(\.id)) { if live { recorder.redraw() } }
         .sheet(item: $naming) { PlaceSheet(place: $0) }
         .sheet(item: $moving) { i in MoveStaySheet(item: i) { data.add($0) } }
@@ -113,8 +117,20 @@ struct DayView: View {
     /// Bunlardan biri değişince akış yeniden çıkarılır.
     private var key: String {
         let f = "\(data.fixes.count)|\(data.fixes.last?.from ?? 0)|\(data.fixes.last?.mode.rawValue ?? "")|\(data.learned.count)"
-        return live ? "\(day)|\(recorder.drawn)|\(recorder.recording)|\(Nav.shared.low)|\(f)" : "\(edits.map(\.id))|\(f)"
+        return live ? "\(day)|\(recorder.recording)|\(recorder.resting)|\(Nav.shared.low)|\(edits.map(\.id))|\(f)" : "\(edits.map(\.id))|\(f)"
     }
+
+    /// Süren günün izi uzadı. Harita birkaç saniyede bir uzar, liste seyrek
+    /// yenilenir: her seferinde bütün sayfayı kurmak telefonu ısıtıyordu.
+    private func tick() {
+        guard live, flow == nil || Date.now.timeIntervalSince(work.at) >= 20 else { return }
+        work.at = .now
+        work.task?.cancel()
+        work.task = Task { await collect() }
+    }
+
+    /// Ekranı yenilemeyen bilgiler.
+    private final class Work { var at = Date.distantPast; var task: Task<Void, Never>? }
 
     /// Akış ve ayrıntılar arka planda çıkarılır; ekran çizilirken hesap yapılmaz.
     private func collect() async {
@@ -145,62 +161,6 @@ struct DayView: View {
     private func card(_ items: [DayItem]) -> some View {
         let t = DayTotals(items), d = LogStore.date(day) ?? Date()
         return DayCard(title: d.formatted(.dateTime.day().month(.wide).weekday(.wide)), distance: Fmt.distance(t.meters), facts: Array(t.metrics.dropFirst()), strip: DayStrip(items, day: d))
-    }
-
-    // MARK: Harita
-
-    private func scene(_ items: [DayItem], _ track: [Segment]?) -> MapScene {
-        let names = data.places.map { "\($0.name)\($0.lat)\($0.lon)" }
-        let look = items.map { "\(Int($0.from))\($0.kind)\($0.start.lat)\($0.start.lon)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(names)"
-        var s = MapScene(key: "gun-\(day)-\(look.hashValue)", fitKey: "gun-\(day)-\(track != nil)")
-        if live {
-            s.key = "canli-\(recorder.drawn)-\(recorder.showsRaw)-\(recorder.guide?.id.uuidString ?? "")-\(look.hashValue)"
-            s.fitKey = "canli"
-            s.user = true
-            s.fit = .user
-            if let g = recorder.guide {
-                s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], color: .systemOrange, width: 9, alpha: 0.75))
-            }
-        } else if track == nil { s.fit = .none }
-        // Süren günde bitmiş parçalar yeniden çizilmez, yalnızca izin sonu uzar.
-        let track = track ?? []
-        for i in live ? Array(items.dropLast()) : items {
-            switch i.kind {
-            case .trip(let m):
-                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: lines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
-            case .gap:
-                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [ends(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
-            case .stay:
-                s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
-            }
-        }
-        if live {
-            var color = UIColor.systemBlue
-            if case .trip(let m) = items.last?.kind { color = UIColor(m.color) }
-            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(color.hash)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, color: color))
-            if recorder.showsRaw {
-                // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
-                let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }
-                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, color: .systemRed, width: 5, alpha: 0.6, edge: false))
-            }
-        }
-        s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }
-        s.pins += photos.map { .init(id: "foto-\($0.id)", lat: $0.lat, lon: $0.lon, mark: .photo($0)) }
-        s.onTap = { id in
-            if let n = notes.first(where: { "not-" + $0.id == id }) { note = n }
-            if let p = photos.first(where: { "foto-" + $0.id == id }) { photo = p }
-        }
-        return s
-    }
-
-    private func ends(_ i: DayItem) -> [CLLocationCoordinate2D] {
-        [.init(latitude: i.start.lat, longitude: i.start.lon), .init(latitude: i.end.lat, longitude: i.end.lon)]
-    }
-
-    /// Uçuş boşluğunda aradaki nokta yoktur: uçlar birleştirilir.
-    private func lines(_ i: DayItem, _ track: [Segment]) -> [[CLLocationCoordinate2D]] {
-        let l = track.lines(from: i.from, to: i.to)
-        return l.isEmpty ? [ends(i)] : l
     }
 
     // MARK: Satırlar
@@ -240,7 +200,7 @@ struct DayView: View {
                 Button("Kendiliğinden Bul", systemImage: "wand.and.stars") { data.setMode(nil, from: i.from, to: i.to, track: track) }
                 Button("Haritada Göster", systemImage: "scope") { focus(i, track) }
                 Button("Bu Rotayı İzle", systemImage: "arrow.triangle.turn.up.right.diamond") {
-                    recorder.startGuide(name: m.title + " · " + times(i), line: lines(i, track).joined().map { ($0.latitude, $0.longitude) })
+                    recorder.startGuide(name: m.title + " · " + times(i), line: dayLines(i, track).joined().map { ($0.latitude, $0.longitude) })
                 }
                 Button("Yolculuğu Sil", systemImage: "trash", role: .destructive) { edit(i.from, i.to) }
             }
@@ -252,7 +212,7 @@ struct DayView: View {
     private func times(_ i: DayItem, last: Bool = false) -> String { "\(Fmt.clock(i.from)) – \(last && day == LogStore.dayName(Date()) ? "şimdi" : Fmt.clock(i.to))" }
 
     private func focus(_ i: DayItem, _ track: [Segment]) {
-        let r = lines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
+        let r = dayLines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
         MapStage.shared.focus(r)
         // Tam boydaki kart haritayı örter.
         Nav.shared.show()
@@ -289,6 +249,77 @@ struct DayView: View {
         }
         photos = p
         photoState = p.isEmpty ? "Bu güne ait fotoğraf yok." : "\(p.count) fotoğraf haritada."
+    }
+}
+
+private func dayEnds(_ i: DayItem) -> [CLLocationCoordinate2D] {
+    [.init(latitude: i.start.lat, longitude: i.start.lon), .init(latitude: i.end.lat, longitude: i.end.lon)]
+}
+
+/// Uçuş boşluğunda aradaki nokta yoktur: uçlar birleştirilir.
+private func dayLines(_ i: DayItem, _ track: [Segment]) -> [[CLLocationCoordinate2D]] {
+    let l = track.lines(from: i.from, to: i.to)
+    return l.isEmpty ? [dayEnds(i)] : l
+}
+
+/// Günün haritası. Süren günde birkaç saniyede bir yenilenir; ayrı durur ki
+/// liste onunla birlikte yeniden kurulmasın.
+private struct DayStage: ViewModifier {
+    let day: String
+    let live: Bool
+    let items: [DayItem]
+    let track: [Segment]?
+    let notes: [UserNote]
+    let photos: [DayPhoto]
+    /// İz uzadı.
+    let tick: () -> Void
+    let tap: (String) -> Void
+    @Environment(Recorder.self) private var recorder
+    private var data: AppData { .shared }
+
+    func body(content: Content) -> some View {
+        content.stage(scene).onChange(of: live ? recorder.drawn : 0) { tick() }
+    }
+
+    private var scene: MapScene {
+        let names = data.places.map { "\($0.name)\($0.lat)\($0.lon)" }
+        let look = items.map { "\(Int($0.from))\($0.kind)\($0.start.lat)\($0.start.lon)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(names)"
+        var s = MapScene(key: "gun-\(day)-\(look.hashValue)", fitKey: "gun-\(day)-\(track != nil)")
+        if live {
+            s.key = "canli-\(recorder.drawn)-\(recorder.showsRaw)-\(recorder.guide?.id.uuidString ?? "")-\(look.hashValue)"
+            s.fitKey = "canli"
+            s.user = true
+            s.fit = .user
+            if let g = recorder.guide {
+                s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], color: .systemOrange, width: 9, alpha: 0.75))
+            }
+        } else if track == nil { s.fit = .none }
+        // Süren günde bitmiş parçalar yeniden çizilmez, yalnızca izin sonu uzar.
+        let track = track ?? []
+        for i in live ? Array(items.dropLast()) : items {
+            switch i.kind {
+            case .trip(let m):
+                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: dayLines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
+            case .gap:
+                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [dayEnds(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
+            case .stay:
+                s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
+            }
+        }
+        if live {
+            var color = UIColor.systemBlue
+            if case .trip(let m) = items.last?.kind { color = UIColor(m.color) }
+            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(color.hash)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, color: color))
+            if recorder.showsRaw {
+                // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
+                let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }
+                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, color: .systemRed, width: 5, alpha: 0.6, edge: false))
+            }
+        }
+        s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }
+        s.pins += photos.map { .init(id: "foto-\($0.id)", lat: $0.lat, lon: $0.lon, mark: .photo($0)) }
+        s.onTap = tap
+        return s
     }
 }
 

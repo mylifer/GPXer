@@ -17,6 +17,9 @@ final class LoadMeter {
         var memory = 0.0
         /// `ProcessInfo.ThermalState`: 0 olağan … 3 kritik.
         var heat = 0
+        /// Ekran açıkken geçen süre ve işlemci süresi (sn); eski kayıtlarda yok.
+        var front: Double?
+        var frontCPU: Double?
     }
 
     private(set) var hours: [Hour] = []
@@ -39,10 +42,16 @@ final class LoadMeter {
             hours.removeAll { $0.hour <= hour - 24 }
         }
         let i = hours.count - 1
-        // Ekran açıkken harcanan ayrı tutulur: burada arka plan ölçülür.
-        if let l = last, !active, !l.active, now - l.t < 600 {
-            hours[i].seconds += now - l.t
-            hours[i].cpu += max(0, cpu - l.cpu)
+        // Ekran açıkken harcanan ayrı tutulur.
+        if let l = last, active == l.active, now - l.t < 600 {
+            let used = max(0, cpu - l.cpu)
+            if active {
+                hours[i].front = (hours[i].front ?? 0) + now - l.t
+                hours[i].frontCPU = (hours[i].frontCPU ?? 0) + used
+            } else {
+                hours[i].seconds += now - l.t
+                hours[i].cpu += used
+            }
         }
         hours[i].memory = max(hours[i].memory, memory)
         hours[i].heat = max(hours[i].heat, ProcessInfo.processInfo.thermalState.rawValue)
@@ -51,7 +60,7 @@ final class LoadMeter {
     }
 
     private static func text(_ h: Hour) -> String {
-        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB, ısı \(h.heat)"
+        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, önde \(Int(h.front ?? 0)) sn, işlemci \(((h.frontCPU ?? 0) * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB, ısı \(h.heat)"
     }
 
     /// "İşlemcinin %0,8'i · 64 MB"
@@ -59,6 +68,12 @@ final class LoadMeter {
         let s = hours.reduce(0) { $0 + $1.seconds }, c = hours.reduce(0) { $0 + $1.cpu }, m = hours.map(\.memory).max() ?? 0
         guard s > 60 else { return "Ölçülüyor…" }
         return "İşlemcinin %\((c / s * 100).formatted(.number.precision(.fractionLength(1)))) · \(Int(m)) MB"
+    }
+
+    /// Ekran açıkken: "İşlemcinin %6,1'i"
+    var frontSummary: String {
+        let s = hours.reduce(0) { $0 + ($1.front ?? 0) }, c = hours.reduce(0) { $0 + ($1.frontCPU ?? 0) }
+        return s > 50 ? "İşlemcinin %\((c / s * 100).formatted(.number.precision(.fractionLength(1))))" : "Ölçülüyor…"
     }
 
     var heat: String {

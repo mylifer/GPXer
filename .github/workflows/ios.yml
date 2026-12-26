@@ -221,7 +221,7 @@ jobs:
   ekranlar:
     name: Ekranlar ${{ matrix.tema }} (benzetici)
     needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
+    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') && !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
     runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
@@ -352,10 +352,32 @@ jobs:
           path: ios/GPXerTracker/out
           if-no-files-found: ignore
 
+  # Telefonu ısıtır mı: işlemci payı, eski sürümlerle yan yana. Gönderi notu:
+  # "denemeler: yuk" ya da "denemeler: yuk ESKİ_İŞ_NUMARASI…".
+  yuk:
+    name: Yük (benzetici)
+    needs: sira
+    if: "${{ contains(github.event.head_commit.message, 'denemeler: yuk') }}"
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Benzeticiyi ve uygulamayı hazırla
+        run: ios/deneme/araclar/hazirla.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Yükü ölç
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOT: ${{ github.event.head_commit.message }}
+        run: |
+          ios/deneme/yuk.sh $(printf '%s\n' "$NOT" | sed -n 's/^denemeler: *yuk//p' | head -1 | tr -cd '0-9 ')
+
   # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.
   ada:
     name: Dynamic Island (benzetici)
     needs: sira
+    if: "${{ !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
     runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
@@ -399,7 +421,7 @@ jobs:
   parmak:
     name: Kartı çekme (benzetici)
     needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') }}"
+    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') && !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
