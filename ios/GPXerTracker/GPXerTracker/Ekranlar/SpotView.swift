@@ -89,9 +89,13 @@ struct SpotView: View {
     nonisolated static func size(_ r: Double) -> String { r < 1000 ? "\(Int(r)) m" : "\(Int(r / 1000)) km" }
     nonisolated static func date(_ day: String) -> String { LogStore.date(day)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? day }
 
-    /// "12 Mayıs 2019" ya da "4 Haz 2019 – 2 Eyl 2019 arası"
+    /// "12 Mayıs 2019", "22 – 25 Ara 2026", "4 Haz – 2 Eyl 2019" ya da "30 Ara 2019 – 2 Oca 2020":
+    /// ortak ay ve yıl bir kez yazılır, dar satıra sığar.
     nonisolated static func span(_ day: String, _ until: String?) -> String {
-        until.map { "\(date(day)) – \(date($0))" } ?? LogStore.date(day).map(Fmt.day) ?? day
+        guard let until else { return LogStore.date(day).map(Fmt.day) ?? day }
+        guard let a = LogStore.date(day), day.prefix(4) == until.prefix(4) else { return "\(date(day)) – \(date(until))" }
+        let first = day.prefix(7) == until.prefix(7) ? a.formatted(.dateTime.day()) : a.formatted(.dateTime.day().month(.abbreviated))
+        return "\(first) – \(date(until))"
     }
 
     // MARK: Harita
