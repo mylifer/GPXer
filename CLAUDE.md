@@ -95,6 +95,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.13.0** (derleme 30): kullanıcının üçüncü seçimi (4, 6): Rekorlar
+  (`Bests`, `BestsView`) ve Yollarım (`Road`, `RoadsView`). Saat ve rakım için
+  dosyalar bir kez okunur (`Trace`, `Traces`): Yollarım yalnızca birden çok ile
+  değen uzun kayıtları, Rekorlar hepsini okur. Hesap değişirse `Trace.rule` artar.
 - iPhone **0.12.2** (derleme 29): aynı denetim. Ağır ekranlar `History.past`
   (geçmiş gün değişince), ötekiler `History.edition` ile yenilenir; harita anahtarları
   ad ve konumu da içerir (`MapStage`, `DayView`). `Engine.forget` süzgeçte bekleyen
@@ -179,6 +183,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Yollarım'da sayılar ve süreler inandırıcı mı? Rekorlar'da yanlış yer ya da
+  rakım var mı, ilk okuma telefonu yoruyor mu?
 - Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
 - "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
 - 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
@@ -194,7 +200,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
 
-- Yıl özeti, kendiliğinden geziler, hayatım haritada, geçmişte bugün, nerede kaç
-  gece, boş günleri elle doldurma (önerildi, seçilmedi).
+- Yıl özeti, kendiliğinden geziler, hayatım haritada, yaşadığım yerler, yılları
+  karşılaştırma, harita posteri, geçmişte bugün, boş günleri elle doldurma
+  (önerildi, seçilmedi).
   Yol tarifi türü özellikler istenmiyor.
 - Nisan 2027'den önce Xcode 27 / iOS 27 SDK'ya geçiş (Apple zorunlu tutuyor).

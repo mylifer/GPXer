@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.13.0
+- Yollarım (Yerler'de): şehirler arasında kaç kez gidip geldiğiniz, ilki ne zaman,
+  en hızlısı ne kadar sürdü. Yola dokununca bütün yolculuklar yıl yıl çıkar.
+- Rekorlar (Yerler'de): gittiğiniz en kuzey, en güney, en doğu ve en batı nokta,
+  evden en uzak yer, çıktığınız en yüksek rakım, arka arkaya en çok yola
+  çıktığınız günler. Haritadaki işarete dokununca o gün açılır.
+- Saat ve rakım bilgisayar kayıtlarının içinden bir kez okunur. İlk açılışta
+  sayılar bir süre artabilir; kaç dosya kaldığı ekranda yazar.
+
 0.12.2
 - Bir yerin adını ya da bir günü düzeltince harita, Pasaport ve Yerler ekranları
   hemen yenilenir.
