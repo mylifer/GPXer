@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.2
+- Ara sokaklarda köşeler artık kesilmez: çizgi, telefonun saniyelik ölçümlerini çok daha
+  yakından izler (3 metrelik pay 0,7 metreye indi). Eski günler de yeniden çizilir.
+- Geçmiş, ay ve kayıt haritalarındaki çizgiler de köşeleri daha düzgün döner.
+
 0.18.1
 - Gezilen Bölgeler ve Keşif Haritası açılırken, ülke sınırları okunurken seyrek görülen
   kapanmaya karşı önlem.

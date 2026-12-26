@@ -171,12 +171,15 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         let pieces = Clean.pieces(segments).flatMap { piece in
             piece.points.split { p in p.t.map { $0 < a || $0 >= b } ?? true }.map { Clean.Piece(points: Array($0), air: piece.air) }
         }
-        return pieces.isEmpty ? nil : DayPart(detail: TrackDetail(pieces: pieces, timeZone: timeZone), lines: pieces.map { Self.outline($0.points) })
+        return pieces.isEmpty ? nil : DayPart(detail: TrackDetail(pieces: pieces, timeZone: timeZone), lines: pieces.map { Self.outline($0.points, Self.fine) })
     }
 
+    /// Tek kaydın ekranında çizginin payı (m): köşeler kesilmez.
+    static let fine = 2.0
+
     /// Haritada çizilecek sade çizgi: [enlem, boylam, enlem, boylam…].
-    private static func outline(_ s: [Point]) -> [Double] {
-        Simplify.line(s.map { ($0.lat, $0.lon) }, tolerance: 12).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] }
+    static func outline(_ s: [Point], _ tolerance: Double = 12) -> [Double] {
+        Simplify.line(s.map { ($0.lat, $0.lon) }, tolerance: tolerance).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] }
     }
 
     /// `id`: arşiv klasöründeki göreli yol.

@@ -280,7 +280,7 @@ struct RecordView: View {
             detail = await Archive.shared.detail(id)
             loaded = true
         }
-        .stage(MapScene(key: "kayit-" + id, lines: [.init(id: "kayit-" + id, parts: record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
+        .stage(MapScene(key: "kayit-\(detail?.lines != nil)-" + id, lines: [.init(id: "kayit-\(detail?.lines != nil)-" + id, parts: detail?.lines ?? record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
     }
 
     @ViewBuilder private func details(_ r: ArchiveRecord) -> some View {

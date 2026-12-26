@@ -98,6 +98,15 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.2** (derleme 46): kullanıcı "ara sokaklarda köşeleri kesiyor, düz çizgiyle
+  dönüyor" dedi ve ham günlük gönderdi. Telefon her saniye ±8 m'lik düzgün konum vermiş;
+  köşeyi biz kesiyorduk. Motorun payı araçta 3 m'ydi (`Engine.detail` artık 0,7), Geçmiş ve
+  ay haritalarınınki 12 m'ydi (`simpleLines` artık 4; kaydın kendi ekranı `TrackDetail.lines`
+  ile 2). Kaba yazılıp düzgün ilerleyen ölçüm yumuşatılmaz ve atılmaz (`Engine.jitter`).
+  Onun gününde nokta sayısı 1,6 kat, yol uzunluğu %0,2 arttı, zikzak dönmedi (`CornerTests`).
+  Bilgisayar kayıtları çok kayıtlı haritalarda 12 m'de kaldı: değişirse bütün dosyalar
+  yeniden okunur. Çizginin yolun üstüne oturması ölçülmedi (yol verisi yok); GPS'in kendi
+  hatası ±8 m sürer.
 - iPhone **0.18.1** (derleme 45): 0.18.0'ın tam denemesinde uygulama bir kez, ülke
   sınırları (`ulkeler.geojson`) okunurken kapandı (`Districts.init`). Dosya sağlam, Linux'ta
   60 eşzamanlı okumada yinelenmedi, neden **bulunmadı**; eksik nokta artık kapatmaz, okuma
@@ -276,6 +285,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?
 - 0.18.0'da grafikte parmakla gezmek rahat mı, liste kaydırmayı bozuyor mu? Yeni başlık iyi mi?
 - 0.17.6'da uzun yolda ısınma azaldı mı? Bir günlük ham kayıt ("ısı", "sistem:", "takılma").
 - Bugün'de akışın yeri ve gün/ay geçişi rahat mı? Konum Kaydı anahtarının sona inmesi sorun mu?

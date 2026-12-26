@@ -770,6 +770,8 @@ public struct Engine: Sendable {
     private func isStray(_ i: Int, in a: [Fix]) -> Bool {
         let f = a[i]
         guard f.acc > 20, !inFlight, !f.guessed else { return false }
+        // Belirsizliği yüksek yazılsa da düzgün ilerleyen ölçüm atılmaz: köşe onunla döner.
+        if f.acc <= 35, f.speed != nil, jitter(i, in: a) < 2 { return false }
         guard let c = a[(i + 1)...].first(where: { $0.acc <= f.acc / 2 }) else { return false }
         // Sinyal yeni geri geldi: çizgi ilk kesin ölçümle başlar, yanlış kuyruk kalmaz.
         if startSegment, pendingGap != nil, c.t - f.t <= 40 { return true }
@@ -790,15 +792,28 @@ public struct Engine: Sendable {
         }
     }
 
+    /// Ölçümlerin saniyeden saniyeye titremesi (m): noktanın, iki komşusunun
+    /// ortasına uzaklığı; çevredekilerin ortancası. Viraj bunu büyütmez, zikzak büyütür.
+    private func jitter(_ i: Int, in a: [Fix]) -> Double {
+        var d: [Double] = []
+        for k in max(1, i - 4)...max(1, i + 4) where k < a.count - 1 && a[k + 1].t - a[k - 1].t <= 6 {
+            let m = center([a[k - 1], a[k + 1]])
+            d.append(meters(a[k].lat, a[k].lon, m.lat, m.lon))
+        }
+        d.sort()
+        return d.count < 3 ? .infinity : d[d.count / 2]
+    }
+
     /// Yavaş harekette saniyelik titreme adımdan büyüktür ve yolu uzatır.
     /// Nokta, iki yanındaki en çok ~4 m'lik yolun ortalamasına çekilir;
-    /// hızlandıkça pencere kapanır, araçta ham nokta kalır. Konum kabaysa
-    /// pencere belirsizliği kadar genişler, kesin ölçümler ağır basar.
+    /// hızlandıkça pencere kapanır, araçta ham nokta kalır. Konum kaba ve
+    /// titrekse pencere belirsizliği kadar genişler, kesin ölçümler ağır basar;
+    /// kaba yazılıp düzgün ilerliyorsa genişlemez, yoksa köşeler kesilir.
     private func smoothed(_ i: Int, in a: [Fix]) -> Fix {
         var f = a[i]
         // Tahmin zaten düzgündür.
         if f.guessed { return f }
-        let v = speed(i, in: a), rough = f.acc > 15 && !inFlight ? f.acc : 0
+        let v = speed(i, in: a), shake = f.acc > 15 && !inFlight ? jitter(i, in: a) : 0, rough = shake < 1.5 ? 0 : min(f.acc, 4 * shake)
         // Uçlarda pencere simetrik daralır: baş ve son nokta yerinde kalır.
         let h = min((4 + rough) / max(v, 0.5), 20, f.t - a[0].t, a[a.count - 1].t - f.t)
         guard h >= 1 else { return f }
@@ -812,6 +827,10 @@ public struct Engine: Sendable {
         return f
     }
 
+    /// Çizgi ölçümlerden en çok bu kadar sapabilir (m). Araçta 3 iken ara
+    /// sokaklarda köşeler iki üç noktayla kesiliyordu.
+    private static let detail = 0.7
+
     private mutating func emit(_ p: TrackPoint) {
         if startSegment {
             finish()
@@ -819,7 +838,7 @@ public struct Engine: Sendable {
             pendingGap = nil
             startSegment = false
         }
-        let done = out.push(p, tolerance: inFlight ? 100 : p.motion == .automotive ? 3 : 1.5, maxGap: inFlight ? 30 : 10)
+        let done = out.push(p, tolerance: inFlight ? 100 : Self.detail, maxGap: inFlight ? 30 : 10)
         segments[segments.count - 1].points += done
     }
 

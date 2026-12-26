@@ -30,7 +30,8 @@ public struct CurrentTrip: Equatable, Sendable {
 
 extension [Segment] {
     /// Haritada bütün günleri birden çizmek için sade çizgiler (bkz. `ArchiveRecord.lines`).
-    public func simpleLines(tolerance: Double = 12) -> [[Double]] {
+    /// 12 m'lik pay ara sokaklarda köşeleri belirgin kesiyordu; 4 m nokta sayısını iki katına çıkarmaz.
+    public func simpleLines(tolerance: Double = 4) -> [[Double]] {
         compactMap { s in
             guard s.points.count > 1 else { return nil }
             return Simplify.line(s.points.map { ($0.lat, $0.lon) }, tolerance: tolerance).flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] }

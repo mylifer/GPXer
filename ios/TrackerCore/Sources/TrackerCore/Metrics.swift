@@ -73,11 +73,14 @@ public struct TrackDetail: Codable, Equatable, Sendable {
     public private(set) var days: [String: TrackMetrics] = [:]
     /// En çok `samples` nokta: uzun iz de telefonda anında çizilir.
     public private(set) var profile: [Sample] = []
+    /// Kaydın kendi ekranında çizilen ayrıntılı çizgi (bkz. `ArchiveRecord.lines`);
+    /// aylar süren dosyada boştur, sade çizgi kalır.
+    public var lines: [[Double]]?
 
     public var total: TrackMetrics { days.values.reduce(into: TrackMetrics()) { $0 += $1 } }
 
     /// Hesap değişince artırılır: saklanan ayrıntılar yeniden çıkarılır.
-    public static let rule = 2
+    public static let rule = 3
     static let samples = 120
     /// Bundan yavaş (1,8 km/sa) hareket sayılmaz; masaüstündeki eşik.
     static let slow = 0.5
@@ -219,5 +222,11 @@ public struct TrackDetail: Codable, Equatable, Sendable {
 }
 
 extension GPXReader {
-    public func detail(timeZone: TimeZone = .current) -> TrackDetail { TrackDetail(pieces: Clean.pieces(segments), timeZone: timeZone) }
+    public func detail(timeZone: TimeZone = .current) -> TrackDetail {
+        let pieces = Clean.pieces(segments)
+        var d = TrackDetail(pieces: pieces, timeZone: timeZone)
+        let l = pieces.map { Self.outline($0.points, Self.fine) }.filter { $0.count >= 4 }
+        if !l.isEmpty, l.reduce(0, { $0 + $1.count }) <= 60_000 { d.lines = l }
+        return d
+    }
 }
