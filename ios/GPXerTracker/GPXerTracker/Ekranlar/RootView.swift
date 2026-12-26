@@ -174,7 +174,12 @@ struct RootView: View {
 
     private var panel: some View {
         // Kart küçükken seçili sekmeye yeniden dokunmak da kartı açar.
-        TabView(selection: Binding(get: { nav.tab }, set: { nav.tab = $0; if nav.folded { nav.show() } })) {
+        TabView(selection: Binding(get: { nav.tab }, set: { t in
+            // Bugün'deyken Bugün'e dokunmak başka günden bugüne döndürür.
+            if t == .today, nav.tab == .today, !nav.folded, nav.today.isEmpty { nav.backToToday() }
+            nav.tab = t
+            if nav.folded { nav.show() }
+        })) {
             Tab(AppTab.today.title, systemImage: AppTab.today.icon, value: AppTab.today) { page(TodayView()) }
             Tab(AppTab.history.title, systemImage: AppTab.history.icon, value: AppTab.history) { page(HistoryView()) }
             Tab(AppTab.places.title, systemImage: AppTab.places.icon, value: AppTab.places) { page(PlacesTab()) }

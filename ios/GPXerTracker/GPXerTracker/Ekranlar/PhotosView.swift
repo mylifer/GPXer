@@ -96,17 +96,17 @@ struct PhotoDayView: View {
     @State private var photos: [DayPhoto] = []
     @State private var open: DayPhoto?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.embedded) private var embedded
 
     var body: some View {
         Group {
             if let d = PhotoLife.shared.day(day) { page(d) } else { ContentUnavailableView("Gün bulunamadı", systemImage: "photo") }
         }
-        .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .sheet(item: $open) { PhotoSheet(photo: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("Diğer", systemImage: "ellipsis") { Button("Bu Günü Çıkar", systemImage: "minus.circle", role: .destructive) { PhotoLife.shared.remove(day); dismiss() } }
+                Menu("Diğer", systemImage: "ellipsis") { Button("Bu Günü Çıkar", systemImage: "minus.circle", role: .destructive) { PhotoLife.shared.remove(day); if !embedded { dismiss() } } }
             }
         }
     }

@@ -275,8 +275,7 @@ struct RecordView: View {
             }
         }
         .screenList()
-        .navigationTitle(record.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(record.name)
         .task(id: "\(id)|\(record.distance)|\(record.end ?? 0)") {
             detail = await Archive.shared.detail(id)
             loaded = true
@@ -354,8 +353,7 @@ struct RecordDayView: View {
             Section("Kaydın Tamamı") { ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } } }
         }
         .screenList()
-        .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .task(id: key) {
             var out: [DayPart] = []
             for id in ids { if let p = await Archive.shared.part(id, day: day) { out.append(p) } }

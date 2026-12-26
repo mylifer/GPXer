@@ -2,13 +2,18 @@ import MapKit
 import SwiftUI
 import TrackerCore
 
-/// Bir gün: haritada izi, kartta okunur akışı.
+/// Bir gün: haritada izi, kartta okunur akışı. `DayView()` süren gündür: Bugün
+/// sekmesinde durur, iz kayıtla birlikte büyür.
 struct DayView: View {
-    let day: String
+    private let fixed: String
+    private let live: Bool
     @Environment(Recorder.self) private var recorder
-    /// Düzeltilmemiş iz; düzeltmeler gösterirken uygulanır.
+    /// Geçmiş günün düzeltilmemiş izi.
     @State private var raw: [Segment]?
+    @State private var flow: Flow?
     @State private var detail: DayDetail?
+    /// Süren günün ayrıntıları her yenilemede çıkarılmaz.
+    @State private var detailed: (count: Int, at: Date)?
     @State private var moving: DayItem?
     @State private var naming: NamedPlace?
     @State private var note: UserNote?
@@ -20,22 +25,31 @@ struct DayView: View {
 
     private struct Shared: Identifiable { let id = UUID(); let urls: [URL] }
 
+    private struct Flow: Sendable { var track: [Segment]; var items: [DayItem] }
+
+    init(day: String) { fixed = day; live = false }
+    init() { fixed = ""; live = true }
+
+    private var day: String { live ? LogStore.dayName(Date()) : fixed }
     private var range: (from: Double, to: Double) { LogStore.date(day).map(LogStore.dayRange) ?? (0, 0) }
     private var data: AppData { .shared }
     private var edits: [TrackEdit] { data.edits(from: range.from, to: range.to) }
-    private var track: [Segment]? { raw.map { edits.apply($0) } }
-    private func flow(_ t: [Segment]) -> [DayItem] { DayFlow.items(t, fixes: data.fixes, learned: data.learned, airports: data.airports) }
     private var notes: [UserNote] { data.notes(from: range.from, to: range.to) }
 
     var body: some View {
-        let track = track, items = flow(track ?? [])
+        let track = flow?.track, items = flow?.items ?? []
         ScrollViewReader { scroll in List {
-            if track == nil { ProgressView().frame(maxWidth: .infinity).bareRow() } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash").bareRow() }
+            if live { LiveHead() }
+            if flow == nil { if !live { ProgressView().frame(maxWidth: .infinity).bareRow() } } else if items.isEmpty { ContentUnavailableView(live ? "Bugün henüz iz yok" : "Bu günde iz yok", systemImage: "mappin.slash").bareRow() }
             if !items.isEmpty {
-                Section { card(items).bareRow() } footer: { if !photoState.isEmpty { Text(photoState) } }
-                if let d = detail { Section("Ayrıntılar") { FactGrid(facts: d.facts) } }
-                Section("Günün Akışı") { DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow().id("akis") }
+                let t = DayTotals(items), sum: String? = t.seconds > 0 ? Fmt.distance(t.meters) + " · " + Fmt.duration(t.seconds) : nil
+                Section {
+                    DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow().id("akis")
+                } header: { SectionHead(title: "Günün Akışı", detail: sum) } footer: { if !photoState.isEmpty { Text(photoState) } }
+                // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
+                if !live || t.seconds > 0 { Section { card(items).bareRow() } }
                 if let d = detail {
+                    Section("Ayrıntılar") { FactGrid(facts: d.facts) }
                     if !d.modes.isEmpty { Section("Ulaşım") { ForEach(d.modes, id: \.mode) { m in ItemRow(mode: m.mode, meters: m.meters, seconds: m.seconds, max: m.max) } } }
                     ProfileSections(profile: d.profile)
                 }
@@ -62,6 +76,7 @@ struct DayView: View {
                     if Transfer.shared.folderName != nil { Button("Bilgisayara Yeniden Gönder") { Transfer.shared.resend(day) } }
                 } footer: { Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; bilgisayarda eski kopya da kalır, birini silin.") }
             }
+            if live { OnThisDay(); if recorder.recording { RecordingSwitch() } }
         }
         .task(id: detail != nil) {
             // Benzetici denemesi: `-akis YES` akışı gösterir.
@@ -70,32 +85,61 @@ struct DayView: View {
             scroll.scrollTo("akis", anchor: UnitPoint(x: 0.5, y: 0.25))
         } }
         .screenList()
-        .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if live {
+                    Button("Not Ekle", systemImage: "square.and.pencil") {
+                        guard let h = recorder.here else { return }
+                        note = UserNote(t: Date().timeIntervalSince1970, lat: h.lat, lon: h.lon, text: "")
+                    }
+                    .disabled(!recorder.recording)
+                }
                 Button("Fotoğraflar", systemImage: "photo") { Task { await loadPhotos() } }
                 shareMenu
             }
         }
         .stage(scene(items, track))
-        .task {
-            guard let d = LogStore.date(day) else { return }
-            raw = await Task.detached { LogStore.track(localDay: d) }.value
-        }
-        // İz ya da türler değişince arka planda çıkarılır; ekran çizilirken hesap yapılmaz.
-        .task(id: "\(raw != nil)|\(edits.map(\.id))|\(data.fixes.count)|\(data.fixes.last?.mode.rawValue ?? "")") {
-            guard let track, !track.isEmpty else { return }
-            let items = flow(track)
-            let d = await Task.detached(priority: .userInitiated) { DayDetail(track, items: items) }.value
-            if !Task.isCancelled { detail = d }
-        }
+        .task(id: key) { await collect() }
+        .onChange(of: edits.map(\.id)) { if live { recorder.redraw() } }
         .sheet(item: $naming) { PlaceSheet(place: $0) }
         .sheet(item: $moving) { i in MoveStaySheet(item: i) { data.add($0) } }
         .sheet(item: $note) { NoteSheet(note: $0) }
         .sheet(item: $photo) { PhotoSheet(photo: $0) }
         .sheet(item: $share) { ShareSheet(items: $0.urls) }
         .alert("Paylaşılamadı", isPresented: .init(get: { error != nil }, set: { if !$0 { error = nil } })) {} message: { Text(error ?? "") }
+    }
+
+    /// Bunlardan biri değişince akış yeniden çıkarılır.
+    private var key: String {
+        let f = "\(data.fixes.count)|\(data.fixes.last?.from ?? 0)|\(data.fixes.last?.mode.rawValue ?? "")|\(data.learned.count)"
+        return live ? "\(day)|\(recorder.drawn)|\(recorder.recording)|\(Nav.shared.low)|\(f)" : "\(edits.map(\.id))|\(f)"
+    }
+
+    /// Akış ve ayrıntılar arka planda çıkarılır; ekran çizilirken hesap yapılmaz.
+    private func collect() async {
+        // Kart çubuğa dek küçükken akış görünmez; haritada izin sonu yine uzar.
+        if live, Nav.shared.low, flow != nil { return }
+        if live, recorder.drawn == 0, recorder.recording { return }
+        // Kayıt kapalıyken açılan uygulamada bugünün izi günlükten okunur.
+        let stored = !live || recorder.drawn == 0
+        if stored, raw == nil {
+            guard let d = LogStore.date(day) else { return }
+            raw = await Task.detached { LogStore.track(localDay: d) }.value
+        }
+        let base = stored ? raw ?? [] : recorder.today, edits = edits, fixes = data.fixes, learned = data.learned, airports = data.airports
+        let f = await Task.detached(priority: .userInitiated) { () -> Flow in
+            let t = edits.apply(base)
+            return Flow(track: t, items: DayFlow.items(t, fixes: fixes, learned: learned, airports: airports))
+        }.value
+        guard !Task.isCancelled else { return }
+        flow = f
+        guard !f.track.isEmpty else { detail = nil; return }
+        if live, detail != nil, let d = detailed, d.count == f.items.count, Date().timeIntervalSince(d.at) < 300 { return }
+        let d = await Task.detached(priority: .utility) { DayDetail(f.track, items: f.items) }.value
+        guard !Task.isCancelled else { return }
+        detail = d
+        detailed = (f.items.count, Date())
     }
 
     private func card(_ items: [DayItem]) -> some View {
@@ -109,8 +153,18 @@ struct DayView: View {
         let names = data.places.map { "\($0.name)\($0.lat)\($0.lon)" }
         let look = items.map { "\(Int($0.from))\($0.kind)\($0.start.lat)\($0.start.lon)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(names)"
         var s = MapScene(key: "gun-\(day)-\(look.hashValue)", fitKey: "gun-\(day)-\(track != nil)")
-        guard let track else { s.fit = .none; return s }
-        for i in items {
+        if live {
+            s.key = "canli-\(recorder.drawn)-\(recorder.showsRaw)-\(recorder.guide?.id.uuidString ?? "")-\(look.hashValue)"
+            s.fitKey = "canli"
+            s.user = true
+            s.fit = .user
+            if let g = recorder.guide {
+                s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], color: .systemOrange, width: 9, alpha: 0.75))
+            }
+        } else if track == nil { s.fit = .none }
+        // Süren günde bitmiş parçalar yeniden çizilmez, yalnızca izin sonu uzar.
+        let track = track ?? []
+        for i in live ? Array(items.dropLast()) : items {
             switch i.kind {
             case .trip(let m):
                 s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: lines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
@@ -118,6 +172,16 @@ struct DayView: View {
                 s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [ends(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
             case .stay:
                 s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
+            }
+        }
+        if live {
+            var color = UIColor.systemBlue
+            if case .trip(let m) = items.last?.kind { color = UIColor(m.color) }
+            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(color.hash)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, color: color))
+            if recorder.showsRaw {
+                // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
+                let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }
+                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, color: .systemRed, width: 5, alpha: 0.6, edge: false))
             }
         }
         s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }
@@ -206,11 +270,11 @@ struct DayView: View {
                 if let d = LogStore.date(day) { share = Shared(urls: LogStore.rawFiles(localDay: d)) }
             }
         }
-        .disabled(track == nil)
+        .disabled(flow == nil)
     }
 
     private func export(hidden: Bool) {
-        guard let track, let d = LogStore.date(day) else { return }
+        guard let track = flow?.track, let d = LogStore.date(day) else { return }
         do {
             let t = hidden ? Privacy.strip(track, places: data.places) : track, n = hidden ? Privacy.strip(notes, places: data.places) : notes
             share = Shared(urls: [try LogStore.shareFile(day: d, track: t, notes: n, suffix: hidden ? "-gizli" : "")])
@@ -219,7 +283,7 @@ struct DayView: View {
 
     private func loadPhotos() async {
         photoState = "Fotoğraflar aranıyor…"
-        guard let p = await DayPhotos.load(from: range.from, to: range.to, track: track ?? []) else {
+        guard let p = await DayPhotos.load(from: range.from, to: range.to, track: flow?.track ?? []) else {
             photoState = "Fotoğraf izni kapalı; iPhone Ayarları'ndan açabilirsiniz."
             return
         }

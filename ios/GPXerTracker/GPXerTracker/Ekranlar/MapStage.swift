@@ -118,13 +118,22 @@ final class MapStage {
 
     private init() {}
 
-    func claim(_ id: UUID, _ s: MapScene) { owner = id; scene = s }
-    func update(_ id: UUID, _ s: MapScene) { if owner == id { scene = s } }
+    /// `focus` ile bakılan yer: ekran yeni bir yer isteyene dek, çizgiler yenilenirken korunur.
+    @ObservationIgnored private var focused: String?
+
+    func claim(_ id: UUID, _ s: MapScene) { owner = id; focused = nil; scene = s }
+    func update(_ id: UUID, _ s: MapScene) {
+        guard owner == id else { return }
+        var s = s
+        if s.fitKey == focused { s.fit = scene.fit; s.fitKey = scene.fitKey } else { focused = nil }
+        scene = s
+    }
     func goToUser() { locate += 1 }
 
     /// Tek yere (yolculuk, duruş) yakınlaşır.
     func focus(_ r: MKMapRect) {
         var s = scene
+        if focused == nil { focused = s.fitKey }
         s.fit = .box(r)
         s.fitKey = UUID().uuidString
         scene = s

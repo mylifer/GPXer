@@ -1,5 +1,13 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.0
+- Bugün açılınca günün bütün akışı, ayrıntıları ve notları doğrudan kartta; başka
+  ekrana girmeniz gerekmez. Satıra dokununca düzeltme menüsü açılır.
+- Başlığın altından geçiş: oklarla önceki güne, "Ay" ile önceki aya. Tarihe
+  dokununca takvim açılır. Bugün sekmesine yeniden dokununca bugüne dönersiniz.
+- Konum Kaydı anahtarı açıkken sayfanın sonunda, kapalıyken en üstte durur.
+- Bugünün izi haritada yürüyüş, araç gibi türüne göre renklenir.
+
 0.16.0
 - Şehirlerim (Yerler'de) artık her ilin yüzde kaçını gezdiğinizi çubukla gösterir.
   İle dokununca ilçelerin yüzdeleri de çıkar.

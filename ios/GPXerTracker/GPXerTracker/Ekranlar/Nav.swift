@@ -46,6 +46,11 @@ final class Nav {
     var places = Route.launch(.places)
     var passport = Route.launch(.passport)
 
+    /// Bugün sekmesinde bakılan gün; nil: bugün.
+    var day = UserDefaults.standard.string(forKey: "bak")
+    /// Bugün sekmesinde bakılan ay ("2026-11"); nil: gün görünür.
+    var month = UserDefaults.standard.string(forKey: "bakAy")
+
     var query = UserDefaults.standard.string(forKey: "ara") ?? ""
     var source = Source.all
     /// 0: bütün yıllar.
@@ -60,6 +65,14 @@ final class Nav {
     private static func name(_ d: PresentationDetent) -> String { d == peek ? "çubuk" : d == edge ? "eşik" : d == half ? "yarım" : "tam" }
 
     private init() {}
+
+    /// Bugün sekmesinde o günü gösterir.
+    func look(at d: String) {
+        month = nil
+        day = d >= LogStore.dayName(Date()) ? nil : d
+    }
+
+    func backToToday() { month = nil; day = nil }
 
     /// Kartı yarım boyda açar.
     func show() {

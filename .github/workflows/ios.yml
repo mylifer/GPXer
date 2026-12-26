@@ -296,6 +296,8 @@ jobs:
           ekran $T-acilis-simge -sekme 0 -acilisAn 0.8
           ekran $T-acilis-ucan -sekme 0 -acilisAn 1.08
           ekran $T-bugun -sekme 0
+          ekran $T-dun -sekme 0 -bak "$GUN"
+          ekran $T-bak-ay -sekme 0 -bakAy "${GUN%-*}"
           ekran $T-gecmis -sekme 1
           ekran $T-pasaport -sekme 3
           ekran $T-kapali -sekme 1 -kapali YES

@@ -51,7 +51,7 @@ struct CalendarView: View {
 }
 
 /// Kaydı olan günleri noktayla gösteren takvim; ay ve yıl başlığa dokunup seçilir.
-private struct DayCalendar: UIViewRepresentable {
+struct DayCalendar: UIViewRepresentable {
     let marked: Set<String>
     @Binding var day: String
 

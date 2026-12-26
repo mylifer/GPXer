@@ -365,6 +365,9 @@ final class Recorder: NSObject {
         warnings = w
     }
 
+    /// Bugünün izi düzeltildi ya da düzeltme geri alındı.
+    func redraw() { refresh(force: true) }
+
     /// Ekrandaki izi yeniler (yalnızca ekran açıkken).
     private func refresh(force: Bool = false) {
         guard sceneActive, force || now - lastRefresh >= 5 else { return }

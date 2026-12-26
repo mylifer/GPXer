@@ -24,7 +24,7 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 - Bütün listeler sistemin gruplu listesidir (`screenList()`); elle çerçeve,
   gölge ve renk geçişi yoktur. Renkli kart Pasaport'tadır; öteki ekranlarda
-  yalnızca en üstte **bir** tane olur (günün kartı, Gezilen Bölgeler).
+  yalnızca **bir** tane olur (günün kartı, Gezilen Bölgeler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
 - Gün ekranında Günün Akışı satır listesi değil, saat cetvelidir (`DayRulerView`,
@@ -92,8 +92,11 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Hız, süre, rakım ve nabız gün, kayıt ve ay ekranlarında aynı parçalarla
   gösterilir (`Details.swift`). Ölçülemeyen değer yazılmaz.
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.
-- Kayıt sürekli açık kalan bir ayardır: düğme değil, Bugün'ün ilk bölümündeki
-  "Konum Kaydı" anahtarıdır; kapatırken onay istenir.
+- Bugün sekmesi günün tamamını gösterir, ayrıntı için başka ekrana girilmez:
+  şu anki durum, Günün Akışı, kart, ayrıntılar. Geçmiş gün ve süren gün aynı
+  ekrandır (`DayView`). Başlığın altındaki `DayBar` başka güne ve aya geçirir.
+- Kayıt sürekli açık kalan bir ayardır: düğme değil, "Konum Kaydı" anahtarıdır.
+  Açıkken Bugün'ün sonunda, kapalıyken en üstte durur; kapatırken onay istenir.
 - Düğme ve menü adlarında her sözcük büyük harfle başlar ("Tümünü Gör");
   cümlelerde başlamaz.
 

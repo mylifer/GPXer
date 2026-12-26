@@ -108,6 +108,22 @@ struct ShareRow: View {
 extension EnvironmentValues {
     /// Paylaşılan resim çizilirken: canlandırma beklenmez.
     @Entry var still = false
+    /// Ekran Bugün sekmesinin içinde: başlığı ve geçişi sekme verir.
+    @Entry var embedded = false
+}
+
+/// Açılan ekranın küçük başlığı; Bugün sekmesinin içindeyken yazılmaz.
+private struct ScreenTitle: ViewModifier {
+    let title: String
+    @Environment(\.embedded) private var embedded
+
+    func body(content: Content) -> some View {
+        if embedded { content } else { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) }
+    }
+}
+
+extension View {
+    func screenTitle(_ t: String) -> some View { modifier(ScreenTitle(title: t)) }
 }
 
 /// Rakamları açılışta sıfırdan, sonra eskisinden yenisine dönerek gelen yazı.

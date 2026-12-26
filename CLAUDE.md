@@ -97,6 +97,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.0** (derleme 37): Bugün kartı günün tamamını gösterir ve `DayBar` ile
+  gün/ay değiştirir (kullanıcının isteği: "ekstra detaya girmemem lazım, düne ve bir
+  önceki aya dönebileyim"). `DayView()` süren gün, `DayView(day:)` geçmiş gün; akış
+  arka planda çıkarılır (`collect`). Seçim `Nav.day` ve `Nav.month`. Benzeticide
+  `-bak GÜN` ve `-bakAy AY`.
 - iPhone **0.16.0** (derleme 36): il ve ilçe ilerlemesi (kullanıcının isteği:
   "İstanbul'un %20'si", uygulamayı yormadan). Hesap Keşif Haritası'nınkiyle aynı ve
   ortak (`Exploring`): ekran açılınca, arka planda, aynı anda bir kez; son yüzdeler
@@ -212,6 +217,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Bugün'de akışın yeri ve gün/ay geçişi rahat mı? Konum Kaydı anahtarının sona inmesi sorun mu?
 - Şehirlerim'deki yüzdeler inandırıcı mı, çok mu düşük kalıyor?
 - Açılış canlandırması akıcı mı, nokta haritadaki yere tam konuyor mu?
 - Yollarım'da sayılar ve süreler inandırıcı mı? Rekorlar'da yanlış yer ya da

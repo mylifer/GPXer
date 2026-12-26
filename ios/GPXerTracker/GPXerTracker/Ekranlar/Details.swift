@@ -156,6 +156,7 @@ extension ItemRow {
 struct MonthView: View {
     @State private var month: Date
     @State private var sums: Sums?
+    @Environment(\.embedded) private var embedded
     private var history: History { .shared }
     private var archive: Archive { .shared }
 
@@ -188,12 +189,13 @@ struct MonthView: View {
             } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
         }
         .screenList()
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTitle(title)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Önceki Ay", systemImage: "chevron.left") { step(-1) }
-                Button("Sonraki Ay", systemImage: "chevron.right") { step(1) }.disabled(next > Date())
+            if !embedded {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Önceki Ay", systemImage: "chevron.left") { step(-1) }
+                    Button("Sonraki Ay", systemImage: "chevron.right") { step(1) }.disabled(next > Date())
+                }
             }
         }
         .stage(scene)
@@ -218,6 +220,12 @@ struct MonthView: View {
             Section {
                 ForEach(modes, id: \.key) { m, t in ItemRow(mode: m, meters: t.meters, seconds: t.seconds) }
             } header: { Text("Ulaşım") } footer: { if s.sources.values.contains(where: { $0 != .phone }) { Text("iPhone ile kaydedilen günler.") } }
+        }
+        Section("Günler") {
+            ForEach(s.pass.daily.sorted { $0.key > $1.key }, id: \.key) { d, m in
+                let row = ItemRow(title: LogStore.date(d).map(Fmt.day) ?? d, value: Fmt.distance(m))
+                if embedded { Button { Nav.shared.look(at: d) } label: { row }.buttonStyle(.plain) } else { NavigationLink(value: Route.opening(d) ?? .day(d)) { row } }
+            }
         }
     }
 
