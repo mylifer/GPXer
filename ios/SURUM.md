@@ -2,7 +2,8 @@ Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
 0.17.3
 - Daha düzgün iz: yoldayken araya giren kaba konumlar çizgiyi artık yana atmaz, yolu
-  da şişirmez. Eski günler de yeniden hesaplanır.
+  da şişirmez. Sinyal kesilip geri gelince boşluğun ucunda yanlış kuyruk kalmaz.
+  Eski günler de yeniden hesaplanır.
 
 0.17.2
 - Isınma ve kasma için: siz yoldayken yalnızca haritadaki iz uzar, listeyi ve grafikleri

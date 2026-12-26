@@ -660,7 +660,10 @@ public struct Engine: Sendable {
     private func isStray(_ i: Int, in a: [Fix]) -> Bool {
         let f = a[i]
         guard f.acc > 20, !inFlight else { return false }
-        guard let b = a[..<i].last(where: { $0.acc <= f.acc / 2 }), let c = a[(i + 1)...].first(where: { $0.acc <= f.acc / 2 }) else { return false }
+        guard let c = a[(i + 1)...].first(where: { $0.acc <= f.acc / 2 }) else { return false }
+        // Sinyal yeni geri geldi: çizgi ilk kesin ölçümle başlar, yanlış kuyruk kalmaz.
+        if startSegment, pendingGap != nil, c.t - f.t <= 40 { return true }
+        guard let b = a[..<i].last(where: { $0.acc <= f.acc / 2 }) else { return false }
         // Arası uzunsa yol dönmüş olabilir: kaba da olsa kalır.
         return c.t - b.t <= 12 || c.t - b.t <= 60 && meters(b, c) <= 60
     }

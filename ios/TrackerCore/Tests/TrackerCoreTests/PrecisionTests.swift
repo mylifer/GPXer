@@ -65,4 +65,19 @@ struct PrecisionTests {
             }
         }
     }
+
+    /// Sinyal kesilip gelince ilk kaba konum çizgiye yanlış bir kuyruk eklemez.
+    @Test func noTailAfterLostSignal() {
+        var e = Engine(), t = 1_700_000_000.0, x = 0.0
+        func fix(_ y: Double, _ acc: Double, _ v: Double?) { e.handle(.fix(Fix(t: t, lat: 41 + y / Simulator.ky, lon: 29 + x / Simulator.kx, acc: acc, alt: nil, altAcc: nil, speed: v, speedAcc: v == nil ? nil : 0.5))) }
+        e.handle(.motion(t: t, kind: .automotive, since: t))
+        for _ in 0..<300 { t += 1; x += 10; fix(0, 5, 10) }
+        t += 100; x += 1000
+        fix(60, 53, nil)
+        for _ in 0..<20 { t += 1; x += 10 }
+        for _ in 0..<200 { t += 1; x += 10; fix(0, 5, 10) }
+        let s = e.snapshot()
+        #expect(s.count == 2)
+        #expect(s.flatMap(\.points).allSatisfy { abs($0.lat - 41) * Simulator.ky < 5 })
+    }
 }

@@ -98,11 +98,14 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
-- iPhone **0.17.3** (derleme 40): kullanıcı "günlük kaydım epey bozuk, hiç precise değil"
-  dedi (ekran görüntüsü yok). Uydurma yolculukta araya giren kaba konumlar (20-65 m)
-  çizgiyi 85 m'ye dek yana atıyor, yürüyüşü 4 kat uzatıyordu: `Engine.isStray` atar,
-  `smoothed` belirsizliğe göre genişler (`PrecisionTests`). Onun günündeki nedenin bu
-  olduğu bilinmiyor; sürerse ekran görüntüsü ve o günün ham günlüğü istenir.
+- iPhone **0.17.3** (derleme 40): kullanıcı "günlük kaydım epey bozuk" dedi, ekran
+  görüntüsü ve ham günlük gönderdi. GPS hep en yüksek doğrulukta istenmiş, ama telefon
+  birkaç dakika 40-670 m hatalı konum vermiş (sinyal kötü; motorun ya da uykunun suçu
+  değil). Kaba noktalar çizgiye giriyordu: `Engine.isStray` atar, `smoothed` belirsizliğe
+  göre genişler (`PrecisionTests`). Onun gününde zikzak gitti; o sokaklarda çizgi yine
+  yoldan 30-60 m kayabilir, sinyalsiz yer kesik çizgi kalır. Gün içindeki "açıldı"
+  notlarının çoğu o günkü TestFlight güncellemeleriyle aynı saatte. Bellek öndeyken
+  400-670 MB, ısı 2: 0.17.2'den sonraki günlükte yeniden bakılmalı.
 - iPhone **0.17.2** (derleme 39): kullanıcı "telefon çok ısınıyor ve kasıyor" dedi.
   Çekirdek hesaplar ucuz çıktı (en ağırı 2 ms); 0.17.0'dan beri Bugün'ün bütün listesi
   5 sn'de iki kez baştan kuruluyordu, ayrıldı (`DayStage`, `tick`, `Recorder.pace`).
