@@ -29,12 +29,12 @@ struct DayView: View {
 
     var body: some View {
         let track = track, items = flow(track ?? [])
-        List {
+        ScrollViewReader { scroll in List {
             if track == nil { ProgressView().frame(maxWidth: .infinity).bareRow() } else if items.isEmpty { ContentUnavailableView("Bu günde iz yok", systemImage: "mappin.slash").bareRow() }
             if !items.isEmpty {
                 Section { card(items).bareRow() } footer: { if !photoState.isEmpty { Text(photoState) } }
                 if let d = detail { Section("Ayrıntılar") { FactGrid(facts: d.facts) } }
-                Section("Günün Akışı") { DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow() }
+                Section("Günün Akışı") { DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow().id("akis") }
                 if let d = detail {
                     if !d.modes.isEmpty { Section("Ulaşım") { ForEach(d.modes, id: \.mode) { m in ItemRow(mode: m.mode, meters: m.meters, seconds: m.seconds, max: m.max) } } }
                     ProfileSections(profile: d.profile)
@@ -63,9 +63,13 @@ struct DayView: View {
                 } footer: { Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; bilgisayarda eski kopya da kalır, birini silin.") }
             }
         }
+        .task(id: detail != nil) {
+            // Benzetici denemesi: `-akis YES` akışı gösterir.
+            guard detail != nil, UserDefaults.standard.bool(forKey: "akis") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            scroll.scrollTo("akis", anchor: UnitPoint(x: 0.5, y: 0.25))
+        } }
         .screenList()
-        // Benzetici denemesi: `-kaydir 0.7` akışı gösterir.
-        .defaultScrollAnchor(UserDefaults.standard.object(forKey: "kaydir") == nil ? nil : UnitPoint(x: 0.5, y: UserDefaults.standard.double(forKey: "kaydir")))
         .navigationTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
