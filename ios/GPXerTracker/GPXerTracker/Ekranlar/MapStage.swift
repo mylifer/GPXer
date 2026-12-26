@@ -108,6 +108,7 @@ final class MapStage {
     var look = MapLook(rawValue: UserDefaults.standard.string(forKey: "haritaGorunumu") ?? "") ?? .plain {
         didSet { UserDefaults.standard.set(look.rawValue, forKey: "haritaGorunumu") }
     }
+    var satelliteNow: Bool { look == .satellite || scene.satellite }
     /// Artınca kullanıcının yerine gidilir.
     private(set) var locate = 0
     /// Uygulama arkadayken harita bellekten kalkar; dönünce aynı yer açılır.

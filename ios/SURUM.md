@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.5
+- Isınma ve kapanma için: uygulama arkaya geçince boşalan belleği telefona geri verir.
+- iOS'un tuttuğu kapanma, takılma ve aşırı işlemci raporları ham günlüğe yazılır; en çok
+  belleği hangi ekranın tuttuğu da. Konum içermez, telefondan çıkmaz.
+
 0.17.4
 - Tüneller artık çizilir: araçla tünele girince iz telefonun tahminiyle sürer, çıkışta
   gerçek yere bağlanır; yolu ve süresi yolculuğa katılır. Tahmin çıkışla uyuşmazsa eskisi

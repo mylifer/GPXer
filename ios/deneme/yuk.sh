@@ -5,7 +5,19 @@
 cd "$GITHUB_WORKSPACE"
 sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 sn() { ps -o time= -p "$1" 2>/dev/null | awk -F: '{s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s}'; }
-kapat() { sinirli 30 xcrun simctl terminate "$UDID" $ID 2>/dev/null; sleep 2; }
+# simctl yavaş makinede kapatmayı kaçırabiliyor: süreç de öldürülür, yoksa önceki durum ölçülür.
+kapat() { sinirli 30 xcrun simctl terminate "$UDID" $ID 2>/dev/null; pkill -9 -x GPXerTracker 2>/dev/null; sleep 2; }
+mb() { sinirli 60 sudo -n footprint "$1" 2>/dev/null | grep -m1 -i "footprint:" | sed 's/.*ootprint: *//; s/ (.*//'; }
+
+bellek() { # ad, açılış seçenekleri…
+  AD=$1; shift
+  kapat
+  PID=$(sinirli 90 xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
+  [ -n "$PID" ] || { echo "BELLEK $S $AD açılmadı"; return; }
+  sleep 30; ONDE=$(mb "$PID")
+  sinirli 60 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 12
+  echo "BELLEK $S $AD önde $ONDE, arkada $(mb "$PID")"
+}
 
 olc() { # ad, açılıştan sonra bekleme, açılış seçenekleri…
   AD=$1; BEKLE=$2; shift 2
@@ -44,13 +56,19 @@ for S in "$@" yeni; do
   python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 2500
   xcrun simctl location "$UDID" set 41.0,29.0
   python3 ios/deneme/sahte-bugun.py "$DATA/Documents"
+  bellek bugun -sekme 0 -buyuk YES
+  bellek gecmis -sekme 1
+  bellek yerler -sekme 2
+  bellek pasaport -sekme 3 -buyuk YES
+  bellek kesif -sekme 2 -ac kesif
+  bellek sehirler -sekme 2 -ac sehirler
+  bellek rekorlar -sekme 2 -ac rekorlar
+  bellek bolge -sekme 2 -ac bolge
   olc isinma 30 -sekme 0
   python3 ios/deneme/sahte-bugun.py "$DATA/Documents"
   olc duruyor 30 -sekme 0
   xcrun simctl location "$UDID" start --speed=14 --interval=1 41.0,29.0 41.1,29.1 41.2,29.0 41.3,29.1
-  olc kilitli 30 -sekme 0 -kilit YES
   olc yolda 45 -sekme 0
-  olc yolda-tam 45 -sekme 0 -buyuk YES
   olc yolda-kapali 45 -sekme 0 -kapali YES
   olc arkada 30 -sekme 0
   xcrun simctl location "$UDID" clear

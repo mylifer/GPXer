@@ -47,6 +47,12 @@ jobs:
             sed 's/$(APP_GROUP)/group.com.mylifer.gpxer.tracker/' "${P%%:*}.entitlements" > "$RUNNER_TEMP/e.plist"
             codesign -f -s - --entitlements "$RUNNER_TEMP/e.plist" "$APP/${P#*:}"
           done
+      # Sistemin takılma ve çökme raporlarındaki adımlar bununla okunur.
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: simgeler
+          path: ${{ runner.temp }}/a.xcarchive/dSYMs/GPXerTracker.app.dSYM
+          if-no-files-found: ignore
       - name: Anahtar yok
         if: env.HAS_KEY != 'true'
         run: echo "::notice::ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY ve APPLE_TEAM_ID eklenmediği için yüklenmedi."

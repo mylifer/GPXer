@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Uygulamanın telefona yükü: işlemci, bellek, ısı. Ayarlar'da görünür ve
 /// saatte bir ham günlüğe yazılır; yavaşlamanın nedeni tahmin edilmez, ölçülür.
@@ -20,6 +21,9 @@ final class LoadMeter {
         /// Ekran açıkken geçen süre ve işlemci süresi (sn); eski kayıtlarda yok.
         var front: Double?
         var frontCPU: Double?
+        /// En çok belleğin ölçüldüğü ekran ve uygulama arkadayken tutulan bellek (MB).
+        var place: String?
+        var back: Double?
     }
 
     private(set) var hours: [Hour] = []
@@ -53,19 +57,60 @@ final class LoadMeter {
                 hours[i].cpu += used
             }
         }
-        hours[i].memory = max(hours[i].memory, memory)
+        if memory > hours[i].memory { hours[i].memory = memory; hours[i].place = active ? Self.place : "arkada" }
+        if !active { hours[i].back = memory }
         hours[i].heat = max(hours[i].heat, ProcessInfo.processInfo.thermalState.rawValue)
         if let d = try? JSONEncoder().encode(hours) { UserDefaults.standard.set(d, forKey: Self.key) }
         return done
     }
 
+    /// Bakılan ekranın türü; yer ya da kayıt adı yazılmaz.
+    private static var place: String {
+        let n = Nav.shared, path = switch n.tab { case .today: n.today; case .history: n.history; case .places: n.places; case .passport: n.passport }
+        let screen = path.last.map { "/" + String(describing: $0).prefix { $0.isLetter } } ?? ""
+        return n.tab.title + screen + (MapStage.shared.satelliteNow ? " uydu" : "")
+    }
+
+    /// Bellek yetmezliği uyarısında ne kadar yer tutulduğu günlüğe yazılır.
+    func watch() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let m = Int(Self.usage().memory)
+                Self.relieve()
+                Recorder.shared.jot("bellek uyarısı: \(m) MB, \(Self.place), sonra \(Int(Self.usage().memory)) MB")
+            }
+        }
+    }
+
+    /// Ekran açıkken en çok belleği hangi ekranın tuttuğu dakikada bir bakınca kaçar.
+    func peek() {
+        let m = Self.usage().memory, i = hours.count - 1
+        guard i >= 0, m > hours[i].memory + 5 else { return }
+        hours[i].memory = m
+        hours[i].place = Self.place
+    }
+
+    /// Uygulama arkaya geçti, harita bırakıldı: boşalan bellek sisteme geri verilir.
+    /// Verilmezse iOS uygulamayı büyük sanıp ilk onu kapatır.
+    func rest() {
+        let m = Int(Self.usage().memory)
+        Self.relieve()
+        let left = Int(Self.usage().memory)
+        if m > 150 { Recorder.shared.jot("arkaya geçti: \(m) MB, sonra \(left) MB") }
+    }
+
+    private static func relieve() {
+        URLCache.shared.removeAllCachedResponses()
+        malloc_zone_pressure_relief(nil, 0)
+    }
+
     private static func text(_ h: Hour) -> String {
-        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, önde \(Int(h.front ?? 0)) sn, işlemci \(((h.frontCPU ?? 0) * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB, ısı \(h.heat)"
+        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, önde \(Int(h.front ?? 0)) sn, işlemci \(((h.frontCPU ?? 0) * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB (\(h.place ?? "?")), arkada \(Int(h.back ?? 0)) MB, ısı \(h.heat)"
     }
 
     /// "İşlemcinin %0,8'i · 64 MB"
     var summary: String {
-        let s = hours.reduce(0) { $0 + $1.seconds }, c = hours.reduce(0) { $0 + $1.cpu }, m = hours.map(\.memory).max() ?? 0
+        let s = hours.reduce(0) { $0 + $1.seconds }, c = hours.reduce(0) { $0 + $1.cpu }, m = hours.compactMap(\.back).max() ?? hours.map(\.memory).max() ?? 0
         guard s > 60 else { return "Ölçülüyor…" }
         return "İşlemcinin %\((c / s * 100).formatted(.number.precision(.fractionLength(1)))) · \(Int(m)) MB"
     }

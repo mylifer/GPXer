@@ -131,7 +131,7 @@ struct RootView: View {
             let room = g.size.height + g.safeAreaInsets.bottom
             ZStack(alignment: .top) {
                 if asleep { Color(.systemBackground).ignoresSafeArea() } else {
-                    StageMap(scene: stage.scene, satellite: stage.look == .satellite || stage.scene.satellite, bottom: max(0, covered(room) - g.safeAreaInsets.bottom), locate: stage.locate).ignoresSafeArea()
+                    StageMap(scene: stage.scene, satellite: stage.satelliteNow, bottom: max(0, covered(room) - g.safeAreaInsets.bottom), locate: stage.locate).ignoresSafeArea()
                     HStack(alignment: .top) { settings; Spacer(); controls }.padding(.horizontal, 16).padding(.top, 8)
                 }
             }
@@ -162,10 +162,20 @@ struct RootView: View {
             #endif
         }
         .task(id: phase) {
-            guard phase == .background else { asleep = false; return }
+            guard phase == .background else {
+                asleep = false
+                while phase == .active, !Task.isCancelled {
+                    LoadMeter.shared.peek()
+                    try? await Task.sleep(for: .seconds(10))
+                }
+                return
+            }
             // Sistem uygulama değiştirici için ekranın resmini çeksin diye beklenir.
             try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { asleep = true }
+            guard !Task.isCancelled else { return }
+            asleep = true
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { LoadMeter.shared.rest() }
         }
     }
 

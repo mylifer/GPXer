@@ -266,6 +266,12 @@ final class Recorder: NSObject {
         apply()
     }
 
+    /// Uygulamanın kendi hali hakkında ham günlüğe not (konum içermez).
+    func jot(_ text: String) {
+        guard recording else { return }
+        send(.note(t: now, text: text, launch: false))
+    }
+
     private func tick() {
         guard recording else { return }
         if now - lastTick >= 55 {

@@ -98,6 +98,17 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.5** (derleme 42): ısınma ve sık kapanma sürüyor, neden **bulunmadı**.
+  Kullanıcının günlüğü (0.17.2 öncesi): öndeyken 220-737 MB, hiç açılmayan saatlerde bile
+  235-340 MB tutuluyor; hiç ekran açmayan süreç 50 MB. iOS'un arkada kapattığı sanılıyor.
+  `LoadMeter.rest` arkada belleği geri verir ("arkaya geçti: X MB, sonra Y MB" notu),
+  `SystemReport` MetricKit'in kapanış, takılma ve işlemci raporlarını ham günlüğe yazar
+  (`Diagnosis`; adımlar TestFlight işinin `simgeler` dosyasıyla `atos -o … -offset` ile okunur).
+  Arşivi okumak tek başına en çok ~120 MB (2.500 kayıt, Linux). `denemeler: yuk` işinin
+  işlemci sayıları güvenilmez (tur tura %6-47; 0.17.2 karşılaştırmasında süreç hiç
+  kapanmamıştı), bellek satırları (`BELLEK`) kullanılır.
+  Sıradaki adım: kullanıcıdan bir günlük ham kayıt istemek, "sistem:", "takılma",
+  "yük:" ve "arkaya geçti" satırlarına bakmak.
 - iPhone **0.17.4** (derleme 41): tüneller çizilir (kullanıcının isteği: "tünelden geçtim,
   uygulama bunu öngöremez mi"). Araçtayken uydu kesilince iOS konumu hızsız, belirsizliği
   büyüyerek (149 m'ye dek) saniye saniye sürdürüyor; motor 65 m'den sonrasını atıyordu.

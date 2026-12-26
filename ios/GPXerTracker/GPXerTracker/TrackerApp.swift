@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Splash.shared.start()
         Lock.shared.start()
+        SystemReport.shared.start()
+        LoadMeter.shared.watch()
         recorder.appLaunched(byLocation: options?[.location] != nil)
         #if targetEnvironment(simulator)
         // Klasör seçme penceresi benzetici denemesinde kullanılamıyor: GPXer
