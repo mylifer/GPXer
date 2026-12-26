@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.12.2
+- Bir yerin adını ya da bir günü düzeltince harita, Pasaport ve Yerler ekranları
+  hemen yenilenir.
+- Günlerce evde kaldıktan sonra çıkılan yolun başına eski bir nokta karışmaz.
+- Sesli not: telefon çalınca ya da beş dakika dolunca kayıt düzgün biter,
+  susturulan müzik kaldığı yerden sürer.
+- Bilgisayarla eşitleme sürerken yaptığınız değişiklik de gider.
+- Var olan yedek klasörü yeniden seçilince eski yedek açılabilir.
+
 0.12.1
 - Tarih aralıkları kısaldı ("22 – 25 Ara 2026"), dar satırlarda kesilmez.
 - "Buraya Ne Zaman Geldim?": gece yarısını geçen kısa yol tek gün görünür.

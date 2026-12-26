@@ -90,9 +90,15 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 `GPXer-telefon/` altına yazar (süren gün `gpxer:open="1"` ile), masaüstü izlerini
 `GPXer-esitleme/kayitlar/` altına kopyalar.
 
-## Son durum (25 Aralık 2026)
+## Son durum (26 Aralık 2026)
 
-- Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
+  saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
+  dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.12.2** (derleme 29): aynı denetim. Ağır ekranlar `History.past`
+  (geçmiş gün değişince), ötekiler `History.edition` ile yenilenir; harita anahtarları
+  ad ve konumu da içerir (`MapStage`, `DayView`). `Engine.forget` süzgeçte bekleyen
+  noktayı da düşürür. Yedek klasörü ve çağrıyla kesilen ses kaydı telefonda denenmedi.
 - iPhone **0.12.1** (derleme 28): 0.12.0'ın küçük düzeltmeleri. Açık temada ayar
   düğmesinin camı bazı benzetici görüntülerinde çizgili çıkıyor, aynı kodla
   ötekilerde düzgün; benzetici hatası olabilir, telefonda görülürse bakılmalı.
