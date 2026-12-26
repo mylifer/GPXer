@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.17.4
+- Tüneller artık çizilir: araçla tünele girince iz telefonun tahminiyle sürer, çıkışta
+  gerçek yere bağlanır; yolu ve süresi yolculuğa katılır. Tahmin çıkışla uyuşmazsa eskisi
+  gibi boşluk kalır. Eski günler de yeniden hesaplanır.
+
 0.17.3
 - Daha düzgün iz: yoldayken araya giren kaba konumlar çizgiyi artık yana atmaz, yolu
   da şişirmez. Sinyal kesilip geri gelince boşluğun ucunda yanlış kuyruk kalmaz.

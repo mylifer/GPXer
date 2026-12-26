@@ -100,6 +100,9 @@ public struct Engine: Sendable {
     private var passed: [Fix] = []
     private var odd: [Fix] = []
     private var fastCount = 0
+    /// Tünelde gelen tahminler; çıkışta gerçek yere oturtulup ize katılır.
+    private var tunnel: [Fix] = []
+    private var tunnelOdd: [Fix] = []
     private var pendingGap: GapReason?
     private var startSegment = true
     private var out = Compressor()
@@ -139,7 +142,8 @@ public struct Engine: Sendable {
     public func mode(at t: Double) -> GpsMode {
         if isResting { return t < awakeUntil || anchor == nil ? .probe : .sleep }
         // Hareket türü değişince (metrodan çıkıp yürümek) yeniden tam güçle bakılır.
-        let since = max(lastFix?.t ?? t, motionChanged)
+        // Tünelde uyunmaz: çıkışta konum hemen gelsin.
+        let since = max(tunnel.last?.t ?? lastFix?.t ?? t, motionChanged)
         if t - since > cfg.lostFull {
             let phase = (t - since).truncatingRemainder(dividingBy: cfg.lostCycle)
             return phase < cfg.lostProbe ? .probe : .sleep
@@ -151,6 +155,7 @@ public struct Engine: Sendable {
     /// Bütün iz: kesinleşenler ve henüz bekleyenler (ekran ve dosya için).
     public func snapshot() -> [Segment] {
         var e = self
+        if !e.tunnel.isEmpty { e.joinTunnel(to: nil) }
         if e.isResting { e.closeRest(at: max(now, restSince ?? now)) } else { e.flush(upTo: .infinity) }
         e.finish()
         return e.segments
@@ -220,6 +225,7 @@ public struct Engine: Sendable {
             if anchor != nil, mode(at: f.t) == .sleep { return asleep(f) }
             coarseWake(f)
         }
+        if !isResting, inTunnel(f, measured: raw.speed != nil) { lastSeenT = f.t; return }
         guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else { return }
         lastSeenT = f.t
         elevation.gps(f, inFlight: inFlight)
@@ -549,6 +555,105 @@ public struct Engine: Sendable {
         }
     }
 
+    // MARK: Tünel
+
+    /// Araçtayken uydu kesilince telefon konumu sensörleriyle saniye saniye
+    /// sürdürür: hız bildirmez, belirsizliği hep büyür. Bunlar biriktirilir;
+    /// tünel değilse hepsi sırasıyla sıradan konum olarak işlenir.
+    private mutating func inTunnel(_ f: Fix, measured: Bool) -> Bool {
+        guard !inFlight else { return false }
+        if measured {
+            guard let z = tunnel.last else { return false }
+            guard isTunnel else { leaveTunnel(); return false }
+            // Çıkıştaki ilk uydu konumu daha oturmamıştır.
+            if f.acc > cfg.maxAcc || f.acc > 25 && f.t - z.t <= 10 { return true }
+            joinTunnel(to: f)
+            return false
+        }
+        guard let l = tunnel.last ?? pending.last ?? lastFix else { return false }
+        let dt = f.t - l.t
+        if !tunnel.isEmpty || motion == .automotive || (l.speed ?? 0) > 7, dt <= 5, f.acc >= l.acc - 1, meters(l, f) <= 45 * dt + 5 {
+            tunnel.append(f)
+            tunnelOdd.removeAll()
+            // Yerinde sayıyorsa park etmiştir, tünelde değil.
+            if f.t - tunnel[0].t >= 30, let b = tunnel.last(where: { f.t - $0.t >= 30 }), meters(b, f) < 60 { leaveTunnel() }
+            return true
+        }
+        guard !tunnel.isEmpty else { return false }
+        tunnelOdd.append(f)
+        if !isTunnel || tunnelOdd.count >= 4 { leaveTunnel() }
+        return true
+    }
+
+    /// Yeterince uzun ve düzgün ilerliyor mu? Ağ konumları yer yer sıçrar.
+    private var isTunnel: Bool {
+        guard let a = tunnel.first, let z = tunnel.last, z.t - a.t >= 20 else { return false }
+        let long = length(tunnel), rough = length(stride(from: 0, to: tunnel.count, by: 5).map { tunnel[$0] } + [z])
+        return rough >= 200 && long <= rough * 1.1
+    }
+
+    private func length(_ a: [Fix]) -> Double { zip(a, a.dropFirst()).reduce(0) { $0 + meters($1.0, $1.1) } }
+
+    /// Tünel değilmiş, ya da çıkışı bulunamadı: biriken konumlar normal yoldan geçer.
+    private mutating func leaveTunnel() {
+        let b = tunnel + tunnelOdd
+        tunnel = []
+        tunnelOdd = []
+        for f in b where f.acc <= cfg.maxAcc {
+            elevation.gps(f, inFlight: inFlight)
+            if isResting { restFix(f) } else { movingFix(f) }
+        }
+    }
+
+    /// Tahmin tünelin biçimini tutturur ama hızı bilmez: çıkışın gerisinde ya da
+    /// ilerisinde kalır. İlerideyse kesilir, gerideyse çıkışa bağlanır; geçen
+    /// süre yola eşit dağıtılır. Uyuşmazsa çizilmez, boşluk kalır.
+    /// `exit` yoksa (henüz içerideyken ekrana çizilir) olduğu gibi alınır.
+    private mutating func joinTunnel(to exit: Fix?) {
+        guard isTunnel, let a = pending.last ?? lastFix else { return leaveTunnel() }
+        var b = tunnel
+        if let e = exit {
+            guard let way = Self.way(b, from: a, to: e) else { return leaveTunnel() }
+            b = way
+        }
+        tunnel = []
+        tunnelOdd = []
+        for var f in b {
+            f.guessed = true
+            lastFix = f
+            follow(f)
+            pending.append(f)
+        }
+    }
+
+    private static func way(_ b: [Fix], from a: Fix, to e: Fix) -> [Fix]? {
+        guard let z = b.last, let q = b.last(where: { z.t - $0.t >= 5 }), e.t - z.t <= 90 else { return nil }
+        var b = b
+        let near = b.indices.min { meters(b[$0], e) < meters(b[$1], e) }!
+        if near < b.count - 1, meters(b[near], e) <= 100 {
+            b.removeSubrange(near...)
+        } else {
+            let c = cos(z.lat * .pi / 180), d = meters(z, e)
+            let turn = atan2((e.lon - z.lon) * c, e.lat - z.lat) - atan2((z.lon - q.lon) * c, z.lat - q.lat)
+            guard d <= 100 || abs(remainder(turn, 2 * .pi)) <= .pi / 4 else { return nil }
+            // Çıkışa dek kalan parça da nokta nokta doldurulur.
+            let n = Int(d / 50)
+            for i in 0..<n {
+                let k = Double(i + 1) / Double(n + 1)
+                var f = z
+                f.lat += (e.lat - z.lat) * k
+                f.lon += (e.lon - z.lon) * k
+                b.append(f)
+            }
+        }
+        var done = [0.0], last = a
+        for f in b + [e] { done.append(done.last! + meters(last, f)); last = f }
+        let time = e.t - a.t, all = done.last!
+        guard time > 0, all > 0, all / time <= 45 else { return nil }
+        for i in b.indices { b[i].t = a.t + time * done[i + 1] / all }
+        return zip(b, done.dropFirst()).filter { $0.1 > 0 }.map(\.0)
+    }
+
     /// Bu hızla oradan buraya gelinebilir mi?
     private func plausible(_ a: Fix, _ b: Fix) -> Bool {
         let dt = max(b.t - a.t, 0.5)
@@ -594,7 +699,7 @@ public struct Engine: Sendable {
         var i = pending.count - 1
         while i > 0, last.t - pending[i].t < span { i -= 1 }
         let w = Array(pending[i...])
-        guard w.count >= 4 else { return nil }
+        guard w.count >= 4, !w.contains(where: \.guessed) else { return nil }
         let speeds = w.compactMap(\.speed).sorted()
         if let v = speeds.isEmpty ? nil : speeds[speeds.count / 2], v > (still ? 0.8 : 0.45) { return nil }
         let accs = w.map(\.acc).sorted()
@@ -626,11 +731,16 @@ public struct Engine: Sendable {
 
     /// Hareket halindeyken sinyal kesildi: bir binaya girilmiş olabilir.
     private mutating func checkLost() {
-        guard let last = pending.last ?? lastFix, !inFlight else { return }
+        guard var last = tunnel.last ?? pending.last ?? lastFix, !inFlight else { return }
         let silence = now - max(last.t, motionChanged)
         let limit = motion == .automotive || motion == .cycling ? Double.infinity
             : motion == .unknown ? cfg.lostToRest * 3 : cfg.lostToRest
         guard silence > limit else { return }
+        if !tunnel.isEmpty {
+            leaveTunnel()
+            guard !isResting, let l = pending.last ?? lastFix else { return }
+            last = l
+        }
         flush(upTo: .infinity)
         beginRest(at: last.t, center: (last.lat, last.lon, last.acc), weight: weight(last))
         awakeUntil = motion.isMoving ? now + cfg.probeTime : now
@@ -659,7 +769,7 @@ public struct Engine: Sendable {
     /// ondan çok daha kesin ölçüm varsa çizgi onlardan geçer, bu atılır.
     private func isStray(_ i: Int, in a: [Fix]) -> Bool {
         let f = a[i]
-        guard f.acc > 20, !inFlight else { return false }
+        guard f.acc > 20, !inFlight, !f.guessed else { return false }
         guard let c = a[(i + 1)...].first(where: { $0.acc <= f.acc / 2 }) else { return false }
         // Sinyal yeni geri geldi: çizgi ilk kesin ölçümle başlar, yanlış kuyruk kalmaz.
         if startSegment, pendingGap != nil, c.t - f.t <= 40 { return true }
@@ -686,6 +796,8 @@ public struct Engine: Sendable {
     /// pencere belirsizliği kadar genişler, kesin ölçümler ağır basar.
     private func smoothed(_ i: Int, in a: [Fix]) -> Fix {
         var f = a[i]
+        // Tahmin zaten düzgündür.
+        if f.guessed { return f }
         let v = speed(i, in: a), rough = f.acc > 15 && !inFlight ? f.acc : 0
         // Uçlarda pencere simetrik daralır: baş ve son nokta yerinde kalır.
         let h = min((4 + rough) / max(v, 0.5), 20, f.t - a[0].t, a[a.count - 1].t - f.t)

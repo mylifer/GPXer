@@ -96,7 +96,7 @@ struct LogStore {
     static func date(_ day: String) -> Date? { try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
 
     /// Motor değişince artırılır: önbellekteki günler yeniden üretilir.
-    private static let engineVersion = 3
+    private static let engineVersion = 4
 
     /// Günün izi, kullanıcının düzeltmeleriyle (ham günlük değişmez).
     static func track(localDay: Date, edits: [TrackEdit]) -> [Segment] {

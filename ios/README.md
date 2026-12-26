@@ -71,7 +71,8 @@ okuma bekler, ekran değerleri yalnızca değişince yazılır. Aktarma, özet v
 düşük öncelikle çalışır. Gerçek yük (işlemci, bellek, ısı) Ayarlar'da görünür ve
 saatte bir ham günlüğe yazılır.
 
-**Boşluğun nedeni yazılır:** sinyal yok (metro, tünel), uçuş, uygulama kapalı.
+**Boşluğun nedeni yazılır:** sinyal yok (metro), uçuş, uygulama kapalı. Araçla geçilen tünel, telefonun
+tahminiyle çizilip çıkışa bağlanır.
 Uçuş; hız ve GPS yüksekliğiyle tanınır, basınç ölçer kabinde kullanılmaz.
 
 - `TrackerCore/`: motor, günlük, GPX yazıcısı. Yalnızca Foundation; Linux'ta

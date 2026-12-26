@@ -98,6 +98,12 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.17.4** (derleme 41): tüneller çizilir (kullanıcının isteği: "tünelden geçtim,
+  uygulama bunu öngöremez mi"). Araçtayken uydu kesilince iOS konumu hızsız, belirsizliği
+  büyüyerek (149 m'ye dek) saniye saniye sürdürüyor; motor 65 m'den sonrasını atıyordu.
+  Artık `Engine.inTunnel` biriktirir, çıkışta `joinTunnel` gerçek yere bağlar (`TunnelTests`).
+  Çıkışla uyuşmazsa boşluk kalır. Onun gününde ~3,5 km'lik boşluk doldu; telefonun tahmini
+  çıkışta ~850 m geride kaldığı için son parça düz çizgidir.
 - iPhone **0.17.3** (derleme 40): kullanıcı "günlük kaydım epey bozuk" dedi, ekran
   görüntüsü ve ham günlük gönderdi. GPS hep en yüksek doğrulukta istenmiş, ama telefon
   birkaç dakika 40-670 m hatalı konum vermiş (sinyal kötü; motorun ya da uykunun suçu

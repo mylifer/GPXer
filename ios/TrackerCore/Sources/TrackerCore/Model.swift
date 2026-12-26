@@ -21,6 +21,8 @@ public struct Fix: Equatable, Sendable {
     public var speedAcc: Double?
     /// Ölçüm anındaki hareket türü (motor doldurur).
     var motion: MotionKind = .unknown
+    /// Uydusuz yerde telefonun sensörleriyle tahmin ettiği konum.
+    var guessed = false
 
     public init(t: Double, lat: Double, lon: Double, acc: Double, alt: Double? = nil, altAcc: Double? = nil,
                 speed: Double? = nil, speedAcc: Double? = nil) {
