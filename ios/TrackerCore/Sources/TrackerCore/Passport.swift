@@ -35,18 +35,33 @@ public struct Passport: Equatable, Sendable {
     private typealias Part = (id: String, meters: Double, from: Double, to: Double)
 
     /// Aynı yolun iki kaydı (saat ve telefon, ya da bütün ayın dosyası ile
-    /// tek gezi) iki kez sayılmaz: süresi büyük ölçüde örtüşenin uzunu geçerli.
+    /// tek gezi) iki kez sayılmaz: süresi büyük ölçüde örtüşenlerden yalnızca
+    /// biri alınır. Birlikte sayılabilenlerin toplamı en uzun olanı geçerlidir;
+    /// böylece yeni dosya okununca günün yolu hiç kısalmaz.
     private static func distinct(_ parts: [Part]) -> [Part] {
         guard parts.count > 1 else { return parts }
-        var kept: [Part] = []
-        for p in parts.sorted(by: { ($0.meters, $0.from) > ($1.meters, $1.from) }) {
-            let same = kept.contains { k in
-                let short = min(p.to - p.from, k.to - k.from)
-                return short > 0 && min(p.to, k.to) - max(p.from, k.from) > short / 2
-            }
-            if !same { kept.append(p) }
+        let list = parts.sorted { ($0.meters, $0.from, $0.id) > ($1.meters, $1.from, $1.id) }
+        func same(_ p: Part, _ k: Part) -> Bool {
+            let short = min(p.to - p.from, k.to - k.from)
+            return short > 0 && min(p.to, k.to) - max(p.from, k.from) > short / 2
         }
-        return kept
+        // İlk deneme en uzundan başlar; çoğu gün bununla biter.
+        var best = list.reduce(into: [Part]()) { kept, p in if !kept.contains(where: { same($0, p) }) { kept.append(p) } }
+        guard best.count < list.count else { return best }
+        var top = best.reduce(0) { $0 + $1.meters }
+        var left = [Double](repeating: 0, count: list.count + 1), steps = 0
+        for i in list.indices.reversed() { left[i] = left[i + 1] + list[i].meters }
+        // Kalanların hepsi eklense bile geçilemeyecek yola girilmez. Üst üste
+        // onlarca kayıt olan günde de telefon beklemesin diye adım sınırlıdır.
+        func search(_ i: Int, _ kept: [Part], _ sum: Double) {
+            steps += 1
+            if sum > top { top = sum; best = kept }
+            guard i < list.count, steps < 5000, sum + left[i] > top else { return }
+            if !kept.contains(where: { same($0, list[i]) }) { search(i + 1, kept + [list[i]], sum + list[i].meters) }
+            search(i + 1, kept, sum)
+        }
+        search(0, [], 0)
+        return best
     }
 
     /// Bir günün ölçülerinin nereden alınacağı: telefonun kendi günü ya da arşiv

@@ -1,5 +1,6 @@
 """Benzetici denemesi için uydurma arşiv: Türkiye'nin herkese açık merkezleri
-çevresinde rastgele izler. Kullanım: sahte-arsiv.py arsiv.json"""
+çevresinde rastgele izler. Kullanım: sahte-arsiv.py arsiv.json [ek kayıt sayısı]
+Ek kayıtlar aynı şehirde üst üste binen, sık noktalı yollardır (harita hızı için)."""
 import json, math, random, sys, time
 
 r = random.Random(4)
@@ -42,4 +43,16 @@ for ad, bas, sure, yol, iz in [("uzak", 1.57e9, 4e5, 9e4, [40.70, -74.02, 40.75,
     ad = f"GPXer-esitleme/kayitlar/{ad}.gpx"
     kayitlar[ad] = dict(id=ad, name=ad.split("/")[-1][:-4], start=bas, end=bas + sure, distance=yol, lines=[iz], districts=[])
     damga[ad] = "1|1"
+for i in range(int(sys.argv[2]) if len(sys.argv) > 2 else 0):
+    a, ad, m = yerler[0], f"GPXer-esitleme/kayitlar/cok-{i}.gpx", i % 40
+    iz = []
+    for k in range(400):
+        iz += [round(a[0] + 0.0006 * k * math.sin(m) + 0.01 * math.sin(k / 15 + m) + r.gauss(0, 4e-5), 5), round(a[1] + 0.0008 * k * math.cos(m) + 0.01 * math.cos(k / 11) + r.gauss(0, 4e-5), 5)]
+    bas = simdi - (400 + i) * 86400 / 2
+    kayitlar[ad] = dict(id=ad, name=f"Çok {i + 1}", start=bas, end=bas + 3600, distance=30000 + i, lines=[iz], districts=[a[2]])
+    damga[ad] = "1|1"
+if len(sys.argv) > 2:
+    # Harita hızı izlerin üstünde ölçülsün: uzak kayıtlar kalırsa harita okyanusa ortalanıyor.
+    kayitlar = {k: v for k, v in kayitlar.items() if all(40.4 < l[0] < 41.7 and 28 < l[1] < 30 and 40.4 < l[-2] < 41.7 and 28 < l[-1] < 30 for l in v["lines"])}
+    damga = {k: damga[k] for k in kayitlar}
 json.dump(dict(records=kayitlar, stamps=damga), open(sys.argv[1], "w"))

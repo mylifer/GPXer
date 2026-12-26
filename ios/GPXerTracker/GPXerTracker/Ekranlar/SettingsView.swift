@@ -5,12 +5,14 @@ import TrackerCore
 struct SettingsView: View {
     @AppStorage(Lock.key) private var lock = false
     @AppStorage(Theme.key) private var theme = Theme.system
+    @AppStorage(Recorder.markKey) private var hidesMark = true
     @State private var alerts = Alerts.enabled
     @State private var districts = Alerts.districtsEnabled
     @State private var live = LiveTrip.enabled
     @State private var confirmStop = false
     @Bindable private var stage = MapStage.shared
     @Bindable private var recorder = Recorder.shared
+    @Bindable private var archive = Archive.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -20,12 +22,23 @@ struct SettingsView: View {
                     Toggle(isOn: .init(get: { recorder.recording }, set: { $0 ? recorder.start() : (confirmStop = true) })) { SettingLabel("Konum Kaydı", "location.fill", .green) }
                     Toggle(isOn: $live) { SettingLabel("Kilit Ekranında Göster", "lock.iphone", .blue) }
                 } header: { Text("Kayıt") } footer: {
-                    Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür. iOS bunu yalnızca uygulama açıkken başlatır.")
+                    Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür; Island'ı büyütmek için basılı tutun. iOS bunu yalnızca uygulama açıkken başlatır, sekiz saat sonra kaldırır.\(live && recorder.recording ? "\n\nŞu an: \(LiveTrip.status)" : "")")
                 }
+                Section {
+                    Toggle(isOn: $hidesMark) { SettingLabel("Konum İşaretini Gizle", "location.slash.fill", .blue) }
+                } footer: { Text("iPhone'un konum işareti Island'ın ortasını kaplar ve kartın büyümesini engeller. Arka planda kayıt kesilirse bunu kapatın.") }
                 Section("Görünüm") {
                     Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }
                     Picker(selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Harita", "map.fill", .teal) }
                     Toggle(isOn: $recorder.showsRaw) { SettingLabel("Ham GPS Ölçümleri", "circle.dotted", .red) }
+                }
+                Section {
+                    Toggle(isOn: $archive.inPassport) { SettingLabel("Bilgisayardaki Kayıtlar", "desktopcomputer", .indigo) }
+                        .disabled(archive.hidden || archive.folderName == nil)
+                } header: { Text("Pasaport") } footer: {
+                    Text(archive.hidden || archive.folderName == nil
+                        ? "Bilgisayardaki kayıtlar şu an hiç gösterilmiyor; önce aşağıda, GPXer Klasörü'nden açın."
+                        : "Kapalıyken Pasaport yalnızca iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.")
                 }
                 Section {
                     Toggle(isOn: $alerts) { SettingLabel("Kayıt Durursa Uyar", "exclamationmark.triangle.fill", .orange) }
@@ -35,6 +48,7 @@ struct SettingsView: View {
                     link("GPXer Klasörü", "folder.fill", .blue, Transfer.shared.folderName ?? "Seçilmedi", Transfer.shared.error != nil) { FolderSettings() }
                     link("Yedek", "externaldrive.fill", .gray, Backup.shared.isOn ? "Açık" : "Kapalı", Backup.shared.error != nil) { BackupSettings() }
                     link("Ad Verilen Yerler", "mappin", .orange, AppData.shared.places.count.formatted()) { PlaceSettings() }
+                    Toggle(isOn: .init(get: { PhotoLife.shared.enabled }, set: { on in Task { await PhotoLife.shared.turn(on) } })) { SettingLabel("Fotoğraflardan Geçmiş", "photo.fill", .pink) }
                 }
                 Section {
                     Toggle(isOn: .init(get: { lock }, set: { on in
@@ -50,6 +64,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            .onChange(of: hidesMark) { recorder.markChanged() }
             .onChange(of: theme) { _, t in t.apply() }
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }
             .onChange(of: districts) { _, v in Alerts.districtsEnabled = v; if v { Alerts.ask() } }

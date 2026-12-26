@@ -40,6 +40,20 @@ final class EngineTests: XCTestCase {
         }
     }
 
+    /// Eski günler bellekten düşerken süzgeçte bekleyen nokta yeni parçaya karışmaz.
+    func testForgottenPointStaysForgotten() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.motion(.walking); s.go(600, vx: 1.35)
+            s.motion(.stationary); s.go(3 * 3600)
+            let cut = s.t
+            s.engine.forget(before: cut)
+            XCTAssertTrue(s.engine.segments.isEmpty, "tohum \(seed)")
+            s.motion(.walking); s.go(600, vx: 1.35)
+            for p in s.track.flatMap(\.points) where p.role == .move { XCTAssertGreaterThan(p.t, cut, "tohum \(seed)") }
+        }
+    }
+
     /// Evin içinde dolaşmak iz bırakmaz ve GPS'i sürekli açtırmaz.
     func testPacingAtHome() {
         for seed in seeds {
@@ -300,6 +314,34 @@ final class EngineTests: XCTestCase {
             p.motion(.automotive); p.go(7200)
             XCTAssertLessThan(p.gpsOn - before, 1500, "tohum \(seed)")
             XCTAssertEqual(p.track.distance, 0, "tohum \(seed)")
+        }
+    }
+
+    /// Sahadan: konum işareti gizliyken uykuda da ağ konumu gelir; evde
+    /// dururken iz komşu binalara zikzak çiziyordu.
+    func testNetworkFixesWhileResting() {
+        for seed in seeds {
+            var s = Simulator(seed: seed)
+            s.wifi = true
+            s.motion(.stationary); s.go(3 * 3600, sky: .indoor)
+            // Evin içinde ara sıra yürünür.
+            for _ in 0..<6 { s.motion(.walking); s.go(40, sky: .indoor); s.motion(.stationary); s.go(1200, sky: .indoor) }
+            XCTAssertEqual(s.track.distance, 0, "tohum \(seed)")
+            XCTAssertLessThan(s.gpsOn, 2400, "tohum \(seed)")
+        }
+    }
+
+    /// Aynı durumda gerçek çıkış kaçmaz; algılayıcı sussa bile.
+    func testNetworkFixesStillCatchDeparture() {
+        for seed in seeds {
+            for told in [true, false] {
+                var s = Simulator(seed: seed)
+                s.wifi = true
+                s.motion(.stationary); s.go(2 * 3600, sky: .indoor)
+                if told { s.motion(.walking) }
+                s.go(1200, vx: 1.4)
+                XCTAssertEqual(s.track.distance, s.truth, accuracy: s.truth * (told ? 0.12 : 0.25), "tohum \(seed) \(told)")
+            }
         }
     }
 }

@@ -41,6 +41,11 @@ final class Archive {
             Task { await publish(); if !hidden { refreshIfOld() } }
         }
     }
+    /// Bilgisayardan gelen kayıtlar Pasaport'a katılsın mı; harita ve Geçmiş'i
+    /// etkilemez.
+    var inPassport = UserDefaults.standard.object(forKey: "pasaportBilgisayar") == nil || UserDefaults.standard.bool(forKey: "pasaportBilgisayar") {
+        didSet { UserDefaults.standard.set(inPassport, forKey: "pasaportBilgisayar") }
+    }
     /// Görünen kayıtların ilçeleri.
     private(set) var districts: Set<String> = []
     /// Yerel gün → o gün süren kayıtlar.
@@ -193,6 +198,30 @@ final class Archive {
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, stamp: stamp, from: folder) }.value
     }
 
+    /// Çok günlük kaydın tek günü; dosyaya ulaşılamazsa nil.
+    func part(_ id: String, day: String) async -> DayPart? {
+        await loading?.value
+        guard let stamp = index.stamps[id] else { return nil }
+        let folder = Self.folder
+        return await Task.detached(priority: .userInitiated) { DetailCache.load(id, day: day, stamp: stamp, from: folder) }.value
+    }
+
+    /// Çok günlük kaydın günleri ve uçuşları; bir kez okunur, saklanır.
+    func recordDays(_ id: String) async -> RecordDays? {
+        await loading?.value
+        guard let stamp = index.stamps[id] else { return nil }
+        let folder = Self.folder, districts = AppData.shared.districts, airports = AppData.shared.airports
+        return await Task.detached(priority: .utility) { DetailCache.days(id, stamp: stamp, from: folder, districts, airports) }.value
+    }
+
+    /// Çok günlük kayıtta o yere gelinen günler; dosyaya ulaşılamazsa nil.
+    func days(_ id: String, at spot: Spot) async -> [String]? {
+        let folder = Self.folder
+        return await Task.detached(priority: .utility) {
+            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }?.days(at: spot) }
+        }.value
+    }
+
     /// Tarama sürerken: ilerleme yazılır, okunanlar saklanır. Uygulama yarıda
     /// kapanırsa kalan yerden sürer, her şey baştan okunmaz.
     private func step(_ done: Int, _ total: Int, _ part: Index?, _ started: Int) async {
@@ -235,13 +264,16 @@ final class Archive {
         // Telefonun kendi yazdığı günler okunmaz; günlükleri burada zaten var.
         let days = Set(LogStore.localDays())
         files.removeAll { ArchiveRecord.phoneDay($0.path).map(days.contains) ?? false }
-        var new = Index(), bad = 0, read = 0, again = 0
+        var new = Index(), bad = 0, read = 0, again = 0, told = Date.distantPast, kept = Date()
         for (i, f) in files.enumerated() {
             let paused = i % 10 == 0 ? await !open() : false
-            if i % 10 == 0 { await report(i, files.count, nil) }
-            // Arkaya geçince de saklanır: iOS uygulamayı orada kapatabilir.
-            if read >= 150 || paused && read > 0 {
+            // Her adım ekranı yeniletir: saniyede ikiden sık yazılmaz.
+            if i % 10 == 0, Date().timeIntervalSince(told) > 0.5 { told = Date(); await report(i, files.count, nil) }
+            // Arkaya geçince de saklanır: iOS uygulamayı orada kapatabilir. Her
+            // saklama bütün arşivi yazar, listeyi ve haritayı yeniler: seyrek yapılır.
+            if read >= 150 && Date().timeIntervalSince(kept) > 20 || paused && read > 0 {
                 read = 0
+                kept = Date()
                 // Henüz bakılmayanların eski hali korunur.
                 await report(i, files.count, Index(records: old.records.merging(new.records) { $1 }, stamps: old.stamps.merging(new.stamps) { $1 }))
             }

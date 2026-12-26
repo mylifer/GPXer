@@ -29,4 +29,5 @@ tar -xzf uygulama.tgz
 xcrun simctl install "$UDID" GPXerTracker.app
 xcrun simctl privacy "$UDID" grant location-always $ID
 xcrun simctl privacy "$UDID" grant motion $ID || true
+xcrun simctl privacy "$UDID" grant photos $ID || true
 { echo "UDID=$UDID"; echo "ID=$ID"; } >> "$GITHUB_ENV"

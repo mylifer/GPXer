@@ -100,15 +100,16 @@ struct DayView: View {
     // MARK: Harita
 
     private func scene(_ items: [DayItem], _ track: [Segment]?) -> MapScene {
-        let look = items.map { "\(Int($0.from))\($0.kind)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(data.places.count)"
+        let names = data.places.map { "\($0.name)\($0.lat)\($0.lon)" }
+        let look = items.map { "\(Int($0.from))\($0.kind)\($0.start.lat)\($0.start.lon)" }.joined() + "|\(data.districts != nil)|\(notes.map(\.title))|\(photos.count)|\(names)"
         var s = MapScene(key: "gun-\(day)-\(look.hashValue)", fitKey: "gun-\(day)-\(track != nil)")
         guard let track else { s.fit = .none; return s }
         for i in items {
             switch i.kind {
             case .trip(let m):
-                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)", parts: lines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
+                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: lines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
             case .gap:
-                s.lines.append(.init(id: "\(day)-\(i.from)-bos", parts: [ends(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
+                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [ends(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
             case .stay:
                 s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
             }
@@ -245,7 +246,7 @@ struct PhotoThumb: View {
     }
 }
 
-private struct PhotoSheet: View {
+struct PhotoSheet: View {
     let photo: DayPhoto
     @State private var image: UIImage?
 

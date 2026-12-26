@@ -13,6 +13,12 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
 | Görünüm | Arkada tek harita, önünde yarım ya da tam boyda duran ve aşağı çekilince gezinme çubuğuna dek küçülen kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
 | Ayrıntılar | Gün, kayıt ve ay ekranlarında ortalama ve en yüksek hız, hareket süresi, tempo, tırmanış, iniş, en yüksek ve en alçak rakım, nabız; yol boyunca rakım ve hız grafiği. Uçuş ve durulan süre hıza katılmaz. |
+| Buraya ne zaman geldim? | Haritada basılı tutulan yerin (100 m, 500 m ya da 2 km) içinden geçilen günler: ilk ve son geliş, gün sayısı, telefonun günlerinde durulan süre. Aylar süren kayıtta hangi gün gelindiği dosyası okunarak bulunur; okunana dek kaydın tarih aralığı yazar. |
+| Keşif Haritası | Dünya ~460 m'lik karelere bölünür, içinden geçilen kare açılır, gerisi sislidir (`Explored`); il ve ilçelerin gezilen payı. Uçuşlar sayılmaz. |
+| Şehirlerim | Her ildeki gidişler, gün sayısı, ilçeler, durulan yerler, fotoğraflar (`City`). |
+| Uçuşlarım | Uçuşlar haritada yay, listede yıl yıl (`Flight`). Telefonun günlerinde kayıttan; bilgisayarın kayıtlarında hızdan ve iki havalimanı arasındaki boşluktan bulunur, eksik olabilir. |
+| Fotoğraflardan geçmiş | Açılırsa, kaydı olmayan günlerde fotoğraf çekilen yerler gösterilir (`PhotoDay`, `PhotoLife`). Yalnızca yer ve saat okunur, resimler açılmaz; aynı gün yetişilemeyecek kadar uzaktaki (başkasından gelen) fotoğraf atılır, yanlış gün elle çıkarılır. Kilometrelere katılmaz. |
+| İlkler | Ülke, il ve ilçelere ilk gidişler, yıl yıl. |
 | Pasaport | Haftanın, ayın, yılın ve bütün zamanların renkli kartları: izlerin haritası, illerin ve ülkelerin damgaları, gezilen iller, en uzun gün, ulaşım, yerler. Resimler kullanıcının verisinden çizilir. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Resim olarak paylaşılır. |
 | Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
@@ -26,10 +32,10 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
-| Bilgisayardaki izler | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Geçmiş her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). |
+| Bilgisayardaki izler | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Geçmiş her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). Ayarlar > Pasaport'tan yalnızca Pasaport'un dışında da bırakılabilir. |
 | Tek harita | Geçmiş'te telefonun günleri ve bilgisayarın kayıtları birlikte; yıla ve kaynağa göre süzülür, aranır. |
 | O gün neredeydim? | Takvimde kayıtlı günler işaretlidir; seçilen günün telefon ve arşiv kayıtları birlikte gelir. |
-| Canlı Etkinlik | Kilit ekranında ve Dynamic Island'da günün yolu: yükselen çizgi (noktalı olan son 30 günün ortalaması) ve saat saat, ulaşım türünün renginde çubuklar. Island'ın küçük hâlinde her zaman bugünün kilometresi yazar. Yolda yarım dakikada bir, dururken 10 dakikada bir güncellenir; süreyi sistem işletir. iOS yalnızca uygulama öndeyken ya da Kısayollar'dan başlatmaya izin verir; bir saat durunca kalkar. |
+| Canlı Etkinlik | Kilit ekranında ve Dynamic Island'da günün yolu: yükselen çizgi (noktalı olan son 30 günün ortalaması) ve saat saat, ulaşım türünün renginde çubuklar. Island'ın küçük hâlinde her zaman bugünün kilometresi yazar. Yolda yarım dakikada bir, dururken 10 dakikada bir güncellenir; süreyi sistem işletir. iOS yalnızca uygulama öndeyken ya da Kısayollar'dan başlatmaya izin verir; kayıt sürdükçe kalır, sekiz saat sonra sistem kaldırır (uygulama açılınca yeniden başlar). Yokken Island'da iOS'un konum işareti görünür; o büyümez. |
 | Uçuş | İki uca 10 km'den yakın havalimanı akışta ve GPX'in `<desc>` alanında yazar. |
 | Gizlilik | Face ID kilidi; gizli yerlerin çevresi (en az 300 m) paylaşılan dosyadan çıkarılabilir. |
 | Widget | Bugünkü mesafe ve kaydın durumu; ana ekran ve kilit ekranı. |
@@ -49,8 +55,12 @@ gerçekten *ilerlenince* biter: uzağa sıçrayan ölçüm yetmez, ölçümlerin
 yöne, makul hızla ve sıçramadan gitmesi gerekir. Durmadan hemen önceki
 90 saniye bekletilir; o arada başlayan titreme geriye dönük silinir.
 
-**GPS yalnızca gerekince çalışır.** Dururken doğruluk 3 km'ye indirilir (konum
-servisi kapanmaz, uygulama uyutulmaz). Yürüyüş/araç bildirimi, 100 m'lik
+**GPS yalnızca gerekince çalışır.** Dururken doğruluk 100 m'ye indirilir ve
+yirmi saniyede bir ölçüm alınır (konum servisi kapanmaz, uygulama uyutulmaz).
+Bu ölçümler ize girmez, belirgin uzaklaşınca GPS'i uyandırır.
+Bu, "Her Zaman" izninde iOS'un konum işareti olmadan çalışmanın şartıdır; işaret
+Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
+İşaretini Gizle" kapatılırsa `CLBackgroundActivitySession` ve 3 km kullanılır. Yürüyüş/araç bildirimi, 100 m'lik
 çitten çıkış ya da sistemin kaba konumu GPS'i uyandırır.
 
 **Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden

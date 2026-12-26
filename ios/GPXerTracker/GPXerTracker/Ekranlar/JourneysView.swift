@@ -39,7 +39,7 @@ private struct JourneyCard: View {
         ArtCard(color: .sunset, title: journey.name, subtitle: journey.dates, trailing: { CardArrow() }) {
             if let art { Drawn { RouteDrawing(art: art, progress: $0) } } else { Color.clear.frame(height: 130) }
         }
-        .task(id: "\(journey.from)|\(journey.to)|\(History.shared.lines.count)|\(Archive.shared.edition)") {
+        .task(id: "\(journey.from)|\(journey.to)|\(History.shared.past)|\(Archive.shared.edition)") {
             let lines = History.shared.lines, records = Archive.shared.byDay, from = journey.from, to = journey.to
             art = await Task.detached {
                 var out: [[Double]] = [], seen = Set<String>()

@@ -23,6 +23,8 @@ final class PhoneSync {
     /// Saklanan damgalar yok (yeni telefon, silinip kurulan uygulama).
     @ObservationIgnored private var first = false
     @ObservationIgnored private var busy = false
+    /// Eşitleme sürerken değişiklik oldu.
+    @ObservationIgnored private var again = false
     @ObservationIgnored private var pending: Task<Void, Never>?
 
     private init() {}
@@ -32,7 +34,9 @@ final class PhoneSync {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { run() }
+            guard !Task.isCancelled else { return }
+            // Süren eşitleme bu değişikliği görmemiş olabilir: bitince yinelenir.
+            if busy { again = true } else { run() }
         }
     }
 
@@ -41,7 +45,10 @@ final class PhoneSync {
         guard store.loaded, AppData.shared.ready, Transfer.folder.isSet, !busy else { return }
         busy = true
         Task {
-            defer { busy = false }
+            defer {
+                busy = false
+                if again { again = false; soon() }
+            }
             do {
                 let start = first
                 let others = try await Task.detached(priority: .utility) { try Self.read(all: start) }.value

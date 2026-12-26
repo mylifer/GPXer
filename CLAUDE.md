@@ -63,7 +63,7 @@ SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/aracl
 
 - `swift-indir.py`: Linux'a Swift kurar.
 - `servis-stub.swift`: `Hizmetler/` dosyalarını Linux'ta tür denetiminden geçirir:
-  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache}.swift`
+  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache,LongRecords}.swift`
 - `hazirla.sh`: GitHub işlerinde benzeticiyi derlemeyle aynı anda açar, uygulamayı kurar.
 - `../parmak/`: kartı gerçek dokunuşla çeken deneme (XCUITest) ve kaydını kare kare dizen araç.
 - `derle.sh`: son gönderinin derlemesini bekler, hataları yazar (`gh` ister).
@@ -90,9 +90,73 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 `GPXer-telefon/` altına yazar (süren gün `gpxer:open="1"` ile), masaüstü izlerini
 `GPXer-esitleme/kayitlar/` altına kopyalar.
 
-## Son durum (25 Aralık 2026)
+## Son durum (26 Aralık 2026)
 
-- Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- Masaüstü **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
+  saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
+  dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.12.2** (derleme 29): aynı denetim. Ağır ekranlar `History.past`
+  (geçmiş gün değişince), ötekiler `History.edition` ile yenilenir; harita anahtarları
+  ad ve konumu da içerir (`MapStage`, `DayView`). `Engine.forget` süzgeçte bekleyen
+  noktayı da düşürür. Yedek klasörü ve çağrıyla kesilen ses kaydı telefonda denenmedi.
+- iPhone **0.12.1** (derleme 28): 0.12.0'ın küçük düzeltmeleri. Açık temada ayar
+  düğmesinin camı bazı benzetici görüntülerinde çizgili çıkıyor, aynı kodla
+  ötekilerde düzgün; benzetici hatası olabilir, telefonda görülürse bakılmalı.
+  Yavaş benzeticide Pasaport'un **ilk** açılışı 18-27 sn boş kalıyor (uygulama %0-4
+  işlemci: ilk uydu görüntüsünü bekliyor), sonrakiler 2-5 sn; hızlı turda 1,4 sn.
+  Açık tema işi iki kez bunun ardından dondu. Telefonda yavaşlık bildirilirse bakılmalı.
+- iPhone **0.12.0** (derleme 27): kullanıcının ikinci seçimi (3, 4, 5): Şehirlerim
+  (`City`), Keşif Haritası (`Explored`, `FogRenderer`), Uçuşlarım (`Flight`).
+  Aylar süren dosyaların günleri `LongRecords` ile bir kez okunup saklanır.
+- iPhone **0.11.1** (derleme 26): fotoğraflardan geçmiş (`PhotoDay` çekirdekte,
+  `PhotoLife` ve `PhotosView`). Kullanıcı açmadıkça çalışmaz, yalnızca ilgili ekran
+  açılınca bakar, toplamlara katılmaz.
+- iPhone **0.11.0** (derleme 25): kullanıcı geçmiş özelliklerinden üçünü seçti:
+  "Buraya ne zaman geldim?" (`Spot`, `SpotView`; haritada basılı tutunca), "İlkler"
+  (`First`, `FirstsView`) ve 0.11.1'deki fotoğraflardan geçmiş. Yol tarifi türü
+  özellikler (arabam nerede, kaçta varırım) istenmiyor.
+- iPhone **0.10.10** (derleme 24): 0.10.6'dan beri uykuda gelen ağ konumları
+  (`hidesMark`) GPS'i sık uyandırıyor ve evde dururken zikzak çizdiriyordu
+  (kullanıcının ekran görüntüsü; benzetimde yinelendi). `Engine.asleep`: uykudaki
+  konum ize girmez, yalnızca GPS'i uyandırır; hızsız konumla yola çıkış için daha
+  çok kanıt istenir. Sınama: `testNetworkFixesWhileResting`.
+- iPhone **0.10.9** (derleme 23): Ayarlar'da Pasaport'a bilgisayar kayıtlarını
+  katma anahtarı (`Archive.inPassport`). 0.10.8 ayrıca yüklenmedi, bunun içinde.
+- iPhone **0.10.8** (derleme 22): kullanıcı "En Uzun Gün 849 km gösteriyor, data
+  inince 810'a düşüyor" dedi. `Passport.distinct` en uzun tek kaydı seçiyordu:
+  sabah + akşam (849) varken bütün günün dosyası (810) okununca toplam düşüyordu.
+  Artık en uzun toplam alınır (`dayNeverShrinks`). Nedenin onda da bu olduğu
+  uydurma veriyle bulundu, dosyaları görülmedi; sürerse ekran görüntüsü istenir.
+- iPhone **0.10.7** (derleme 21): Island'ın küçük hâlinde sol boşluk düzeltildi.
+- iPhone **0.10.6** (derleme 20): `CLBackgroundActivitySession`'ın konum işareti
+  Island'ın ortasını kaplıyor, kart kenara düşüyordu (kullanıcının ekran
+  görüntüsüyle doğrulandı; benzetici bunu göstermez). "Her Zaman" izninde oturum
+  kaldırıldı (`Recorder.hidesMark`), uykuda 100 m ve süzgeçsiz çalışır. Kullanıcı
+  telefonu yeniden başlatınca düzeldiğini söyledi. **İzlenecek:** arka planda kayıt
+  kesiliyor mu, pil? Kesilirse Ayarlar'da "Konum İşaretini Gizle" kapatılır.
+- iPhone **0.10.5** (derleme 19): kart uygulama açılır açılmaz başlar, bir saat
+  durunca kalkmaz; durumu Ayarlar'da yazar (`LiveTrip.status`).
+- iPhone **0.10.4** (derleme 18): Pasaport'ta En Uzun Gün, çok günlük dosyanın
+  tamamını açıyordu. Artık `Route.opening(gün)` toplamların kaynağını
+  (`Passport.sources`) kullanır, çok günlük kayıtta tek gün `RecordDayView` ile açılır.
+- iPhone **0.10.3** (derleme 17): Canlı Etkinlik `Canvas` ile çizilince içi boş
+  kalıyordu; 0.10.2'den beri yalnızca `Shape`. Benzeticide üç hâl de dolu görüldü
+  (küçük hâl ana ekrana dönünce 15 sn'den geç geliyor). Kullanıcı 0.10.3'ten sonra
+  "Island büyümüyor" dedi: kısa dokunuş mu, basılı tutma mı, bilinmiyor.
+  Yalnız bu deneme için gönderi notu: `denemeler: ada`. Süren denemeyi iptal
+  etmeden yüklemek için TestFlight işi elle başlatılır (`workflow_dispatch`),
+  notlar `[skip ci]` ile gider.
+- iPhone **0.10.1** (derleme 15): bilgisayardaki bütün kayıtlar açıkken harita ve
+  liste kasıyordu. İzler artık `TrackIndex` ile kare kare çizilir, Geçmiş listesi
+  arka planda hazırlanır. `testHarita` 2.500 uydurma kayıtla haritada gezinir,
+  yeni ve eski çizimi (`-eskiCizim YES`) karşılaştırır (`FrameMeter`).
+  **Dikkat:** 0.12.0'a dek bu ölçüm okyanusun üstünde yapılmış (uzak kayıt haritayı
+  oraya ortalıyordu), sonuçları iz çizimini göstermez. Ölçüm İstanbul'un şehir
+  sayfasına taşındı; `harita-*-bas` ve `harita-*` resimlerinde iz görünmeli.
+  Benzetici boş denizde de ~10 kare/sn verir: kare sayısı izlerin yükünü ayırt etmez.
+  Çekirdekte ölçüldü (2.500 iz, 1 milyon nokta, Linux, hızlı derleme): `TrackIndex`
+  harita karesi başına ortalama 0,4-3,8 ms, en çok 20 ms, en çok ~4.700 nokta; boyama
+  süresi dahil değil. `testBasiliTut`'ta ilk basış bir kez kaçtı (dört turda bir).
 - iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
   13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
   yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak
@@ -115,6 +179,12 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
+- "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
+- 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
+- 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
+- 0.10.6'dan beri kayıt arka planda kesintisiz mi, pil nasıl?
+- Bilgisayardaki bütün kayıtlar açıkken harita artık akıcı mı?
 - Yeni Canlı Etkinlik gerçek telefonda okunaklı mı, ortalama ona doğru geliyor mu?
 - Kısa çekişle küçülme (`Nav.edge`, `Nav.resized`) gerçek telefonda rahat mı,
   uygulama açılır açılmaz da tutuyor mu?
@@ -124,6 +194,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
 
-- "Arabam nerede?", akşam özeti bildirimi, varınca hatırlat, kaçta varırım,
-  yurt dışı/Schengen gün sayacı.
+- Yıl özeti, kendiliğinden geziler, hayatım haritada, geçmişte bugün, nerede kaç
+  gece, boş günleri elle doldurma (önerildi, seçilmedi).
+  Yol tarifi türü özellikler istenmiyor.
 - Nisan 2027'den önce Xcode 27 / iOS 27 SDK'ya geçiş (Apple zorunlu tutuyor).

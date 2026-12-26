@@ -39,6 +39,9 @@ final class Backup {
         error = nil
         status = "Hazırlanıyor…"
         defer { busy = false; status = nil }
+        // Seçilen klasör izin alınmadan okunamaz: içindeki eski yedek açılamazdı.
+        let open = u.startAccessingSecurityScopedResource()
+        defer { if open { u.stopAccessingSecurityScopedResource() } }
         do {
             try Self.folder.set(u)
             let (key, id, names) = try await Task.detached {

@@ -27,6 +27,12 @@ enum AppTab: Int, CaseIterable {
 /// Uygulamanın her yerinden geçilen ekranlar.
 enum Route: Hashable {
     case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), month(String)
+    /// Bilgisayar kayıtlarının tek günü: çok günlük dosyanın tamamı açılmaz.
+    case part([String], String)
+    /// Haritada basılı tutulan yer.
+    case spot(Spot)
+    case firsts, photos, photoDay(String)
+    case cities, city(String), explore, flights
 
     @MainActor @ViewBuilder var screen: some View {
         switch self {
@@ -38,8 +44,41 @@ enum Route: Hashable {
         case .calendar: CalendarView()
         case .regions: RegionsView()
         case .record(let id): RecordView(id: id)
+        case .part(let ids, let day): RecordDayView(ids: ids, day: day)
         case .month(let m): MonthView(month: m)
+        // Haritada başka yere basılınca ekran o yer için baştan kurulur.
+        case .spot(let s): SpotView(spot: s).id(s)
+        case .firsts: FirstsView()
+        case .photos: PhotosView()
+        case .photoDay(let d): PhotoDayView(day: d)
+        case .cities: CitiesView()
+        case .city(let n): CityView(name: n)
+        case .explore: ExploreView()
+        case .flights: FlightsView()
         }
+    }
+
+    /// Bir günün açılacağı ekran. Toplamlardaki kaynağın aynısı: kartta hangi
+    /// yol yazıyorsa dokununca o açılır.
+    /// `computer`: bilgisayardan gelen kayıtlar da sayılıyor mu (Pasaport ayarı).
+    @MainActor static func opening(_ day: String, computer: Bool = true) -> Route? {
+        let records = (Archive.shared.byDay[day] ?? []).filter { computer || ArchiveRecord.phoneDay($0.id) != nil }
+        // Tek günün sorgusu: "2019-08-11" dahil, ondan hemen sonraki ad hariç.
+        let one = Passport.sources(days: History.shared.days.filter { $0.day == day }, records: records, from: day, to: day + "0")
+        switch one[day] {
+        case .phone: return .day(day)
+        case .records(let ids):
+            if ids.count == 1, let r = records.first(where: { $0.id == ids[0] }) { return piece(r, on: day) }
+            return .part(ids, day)
+        case nil: return nil
+        }
+    }
+
+    static func piece(_ r: ArchiveRecord, on day: String) -> Route { (r.days?.count ?? 1) > 1 ? .part([r.id], day) : .record(r.id) }
+
+    /// Kaydın o günkü ekranı; kayıt artık yoksa kendi ekranı bunu söyler.
+    @MainActor static func on(_ day: String, record id: String) -> Route {
+        (Archive.shared.byDay[day] ?? []).first { $0.id == id }.map { piece($0, on: day) } ?? .record(id)
     }
 
     /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` açılan sekmede doğrudan açar.
@@ -52,8 +91,16 @@ enum Route: Hashable {
         case "gezi": return [.journeys, .journey("deneme")]
         case "geziler": return [.journeys]
         case "bolge": return [.regions]
+        case "burasi": return [.spot(Spot(lat: 41.037, lon: 28.985))]
+        case "ilkler": return [.firsts]
+        case "foto": return [.photos]
+        case "sehirler": return [.cities]
+        case "sehir": return [.city("İstanbul")]
+        case "kesif": return [.explore]
+        case "ucuslar": return [.flights]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
+        case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]
         default: return []
         }
     }
@@ -100,7 +147,12 @@ struct RootView: View {
         }
         // Rota izleme başlayınca bugüne dönülür.
         .onChange(of: recorder.guide?.id) { _, g in if g != nil { nav.tab = .today; nav.show() } }
-        .onAppear { Theme.current.apply() }
+        .onAppear {
+            Theme.current.apply()
+            #if targetEnvironment(simulator)
+            FrameMeter.shared.run()
+            #endif
+        }
         .task(id: phase) {
             guard phase == .background else { asleep = false; return }
             // Sistem uygulama değiştirici için ekranın resmini çeksin diye beklenir.

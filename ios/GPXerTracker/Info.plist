@@ -21,7 +21,7 @@
 	<key>AppGroup</key>
 	<string>$(APP_GROUP)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>O gün çektiğiniz fotoğrafları izin üstünde göstermek için kullanılır. Fotoğraflar kopyalanmaz, telefonunuzdan çıkmaz.</string>
+	<string>Çektiğiniz fotoğrafları izin üstünde göstermek ve kaydı olmayan günlerde nerede olduğunuzu bulmak için kullanılır. Fotoğraflar kopyalanmaz, telefonunuzdan çıkmaz.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Bulunduğunuz yere sesli not bırakmak için kullanılır.</string>
 	<key>NSFaceIDUsageDescription</key>

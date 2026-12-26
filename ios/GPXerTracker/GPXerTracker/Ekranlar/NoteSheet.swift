@@ -6,8 +6,8 @@ struct NoteSheet: View {
     @State var note: UserNote
     @State private var voice = VoiceNote()
     @State private var saved = false
-    /// Vazgeçilirse silinecek, bu ekranda kaydedilen ses.
-    @State private var fresh: String?
+    /// Bu ekranda kaydedilen sesler; notta kalmayanlar kapanırken silinir.
+    @State private var fresh: [String] = []
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -31,7 +31,7 @@ struct NoteSheet: View {
                     } else {
                         Button("Ses Kaydet", systemImage: "mic.fill") {
                             focused = false
-                            Task { if let n = await voice.start() { note.audio = n; fresh = n } }
+                            Task { if let n = await voice.start() { note.audio = n; fresh.append(n) } }
                         }
                     }
                     if voice.denied { Text("Mikrofon izni kapalı; iPhone Ayarları'ndan açabilirsiniz.").font(.footnote).foregroundStyle(.orange) }
@@ -50,8 +50,8 @@ struct NoteSheet: View {
             }
             .onAppear { if !exists { focused = true } }
             .onDisappear {
-                voice.stop()
-                if !saved, let f = fresh { try? FileManager.default.removeItem(at: AppData.audioFolder.appending(path: f)) }
+                voice.close()
+                for f in fresh where !saved || f != note.audio { AppData.removeAudio(f) }
             }
         }
         .presentationDetents([.medium, .large])

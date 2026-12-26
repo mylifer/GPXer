@@ -62,7 +62,14 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
   ekran yalnızca hazır yolu boyar. Canlandırma bir kez, açılışta çalışır
   (`Rolling`, `Drawn`, `arrives`); süren animasyon ve zamanlayıcı yoktur.
 - Ekranlar arşivin `edition` sayısı değişmedikçe yeniden hesaplamaz.
+- Binlerce iz MapKit'e tek çizgi olarak verilmez (`Line.heavy`): çekirdekteki
+  `TrackIndex` arka planda kurulur, harita her kareyi yalnızca bir kez ve
+  yalnızca içinden geçen parçalarla çizer; aynı yolun üstünden bir daha geçilmez.
+- Uzun listede her öğe tek görünümdür (`HistoryRow`); `ForEach` içinde `if`
+  bütün satırları birden kurdurur. Süzme ve aylara bölme arka plandadır.
 - Arkadayken arşiv okunmaz, harita durur.
+- Sis (`FogRenderer`) harita karesi başına sınırlı iş yapar: uzaktan bakınca
+  büyük kareler kullanılır. Süren bir çizim yoktur.
 - Bilgisayar kaydının ayrıntısı yalnızca ekranı (ya da ayı) açılınca dosyadan
   okunur ve saklanır (`DetailCache`); açılışta ve taramada hesap yapılmaz.
   Grafikler en çok 120 noktadır.

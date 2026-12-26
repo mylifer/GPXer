@@ -121,6 +121,19 @@ import Testing
         #expect(s == ["1970-01-01": .phone, "1970-01-02": .records(["b", "c"])])
     }
 
+    /// Üç günlük dosya: yalnızca ortadaki gün, toplamlardaki yoluyla aynı.
+    @Test func oneDayOfLongFile() {
+        let p = run(80_000...86_000, v: 10) { _ in 50 } + run(90_000...93_600, v: 20, x0: 60_000) { _ in 80 } + run(180_000...181_000, v: 5, x0: 132_000) { _ in 20 }
+        let g = gpx(p), r = g.record(id: "a", districts: nil, timeZone: utc), one = g.day("1970-01-02", timeZone: utc)
+        #expect(r.days?.count == 3)
+        #expect(near(one?.detail.total.meters, r.days!["1970-01-02"]!, 200) && near(one?.detail.total.averageSpeed, 20, 0.5))
+        #expect(one!.detail.days.keys.sorted() == ["1970-01-02"] && one!.detail.total.start == 90_000)
+        // Çizgi de yalnızca o günündür.
+        let lon = one!.lines.flatMap { l in stride(from: 1, to: l.count, by: 2).map { l[$0] } }
+        #expect(lon.max()! - lon.min()! < 1 && r.lines.flatMap { $0 }.count >= one!.lines.flatMap { $0 }.count)
+        #expect(g.day("1970-01-05", timeZone: utc) == nil && g.day("bozuk", timeZone: utc) == nil)
+    }
+
     @Test func largeFileIsQuick() {
         let n = 200_000, k = 83_920.0
         let pts = (0..<n).map { GPXReader.Point(lat: 41, lon: 29 + Double($0) * 10 / k, t: Double($0), ele: Float($0 % 500), hr: nil) }

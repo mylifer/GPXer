@@ -1,4 +1,5 @@
 import MapKit
+import OSLog
 import SwiftUI
 import TrackerCore
 
@@ -16,8 +17,24 @@ struct MapScene {
         /// Uçuş: dünyanın eğriliğini izler.
         var arc = false
         var alpha: CGFloat = 1
+        /// İz değil, tek tek yerler: her parça bir noktadır.
+        var dots = false
         /// Açık renk kenar: uydu görüntüsünde de okunur.
         var edge = true
+
+        /// Çok iz ya da çok nokta: hepsini her karede çizdirmek haritayı kasar,
+        /// `TrackIndex` ile kare kare çizilir.
+        var heavy: Bool {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
+            #endif
+            return !dashed && !arc && (dots || parts.count > 60 || parts.reduce(0) { $0 + $1.count } > 20_000)
+        }
+
+        /// Yerler nokta nokta: iki metrelik çizgi, yuvarlak uçlarıyla nokta görünür.
+        static func dots(_ id: String, _ at: [(lat: Double, lon: Double)], color: UIColor) -> Line {
+            Line(id: id, parts: at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }, color: color, width: 9, dots: true)
+        }
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
         static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue, thin: Bool? = nil) -> Line {
@@ -43,6 +60,14 @@ struct MapScene {
         var onlySeen: Bool
     }
 
+    /// Keşif haritası: gezilmeyen yerler sislidir.
+    struct Fog { var id: String; var map: Explored }
+
+    static func box(south: Double, west: Double, north: Double, east: Double) -> MKMapRect {
+        let a = MKMapPoint(.init(latitude: north, longitude: west)), b = MKMapPoint(.init(latitude: south, longitude: east))
+        return MKMapRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+    }
+
     enum Fit: Equatable { case user, content, box(MKMapRect), none
 
         static func == (a: Fit, b: Fit) -> Bool {
@@ -59,6 +84,7 @@ struct MapScene {
     var lines: [Line] = []
     var pins: [Pin] = []
     var regions: Regions?
+    var fog: Fog?
     var user = false
     var fit = Fit.content
     /// Değişince görünüm yeniden ortalanır; aynı kalırsa kullanıcının bıraktığı yerde durur.
@@ -142,6 +168,8 @@ struct StageMap: UIViewRepresentable {
         m.delegate = context.coordinator
         m.showsCompass = false
         m.isPitchEnabled = false
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held))
+        m.addGestureRecognizer(hold)
         if let r = MapStage.shared.last { m.setVisibleMapRect(r, animated: false); context.coordinator.restored = true }
         return m
     }
@@ -175,6 +203,11 @@ struct StageMap: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, MKMapViewDelegate {
+        /// Hazırlanan dizinler: sekmeler arasında gidip gelince yeniden kurulmaz.
+        private static var ready: [(id: String, index: TrackIndex)] = []
+        private var building: Task<Void, Never>?
+        /// Dizin hazırlanırken istenen ortalama.
+        private var fitLater: MapScene?
         private struct Style { var color: UIColor; var width: CGFloat; var dash: [NSNumber]?; var fill: UIColor? }
 
         var restored = false
@@ -190,7 +223,7 @@ struct StageMap: UIViewRepresentable {
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
 
-        func stop() { styles = [:]; drawn = [:]; tap = nil }
+        func stop() { building?.cancel(); Self.ready = []; styles = [:]; drawn = [:]; tap = nil }
 
         func show(_ v: StageMap, on m: MKMapView) {
             if satellite != v.satellite {
@@ -222,26 +255,64 @@ struct StageMap: UIViewRepresentable {
                 let first = fitKey == nil
                 fitKey = s.fitKey
                 // Arkadan dönüşte kullanıcının bıraktığı yer korunur.
-                if first, restored { follow = false; moved = true } else { fit(s, on: m, animated: !first) }
-            } else if resized, !moved { fit(s, on: m, animated: true) }
+                if first, restored { follow = false; moved = true } else { place(s, on: m, animated: !first) }
+            } else if resized, !moved { place(s, on: m, animated: true) }
             if locate != v.locate { locate = v.locate; follow = true; moved = true; center(m, animated: true) }
         }
 
         private func draw(_ s: MapScene, on m: MKMapView) {
+            building?.cancel()
+            building = nil
+            // Önceki dizin bitmeden sahne değişti: ortalama isteği unutulmaz.
+            let owed = fitLater != nil
+            fitLater = nil
+            let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy && !Self.ready.contains { $0.id == l.id } }
+            guard missing.isEmpty else {
+                // Binlerce iz arka planda hazırlanır; o arada ekrandaki çizgiler durur.
+                building = Task { [weak self, weak m] in
+                    let new = await Task.detached(priority: .userInitiated) { missing.map { ($0.id, TrackIndex($0.parts)) } }.value
+                    guard let self, let m, !Task.isCancelled else { return }
+                    Self.ready = Array((Self.ready + new.map { (id: $0.0, index: $0.1) }).suffix(4))
+                    building = nil
+                    put(s, on: m)
+                    if let f = fitLater { fitLater = nil; fit(f, on: m, animated: true) }
+                }
+                if owed { fitLater = s }
+                return put(s, on: m, waiting: Set(missing.map(\.id)))
+            }
+            put(s, on: m)
+            if owed { fit(s, on: m, animated: true) }
+        }
+
+        /// Basılı tutulan yer: "buraya ne zaman geldim?" Uzaktan bakarken parmağın
+        /// altı geniştir, çevre de ona göre başlar.
+        @objc func held(_ g: UILongPressGestureRecognizer) {
+            guard g.state == .began, let m = g.view as? MKMapView else { return }
+            let p = g.location(in: m), c = m.convert(p, toCoordinateFrom: m), side = m.convert(CGPoint(x: p.x + 22, y: p.y), toCoordinateFrom: m)
+            guard CLLocationCoordinate2DIsValid(c) else { return }
+            let finger = meters(c.latitude, c.longitude, side.latitude, side.longitude)
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Nav.shared.open(Spot(lat: c.latitude, lon: c.longitude, radius: Spot.sizes.first { $0 >= finger } ?? Spot.sizes.last!))
+        }
+
+        /// - Parameter waiting: dizini henüz hazır olmayan çizgiler
+        private func put(_ s: MapScene, on m: MKMapView, waiting: Set<String> = []) {
             var keep: [String: [MKOverlay]] = [:]
             if let r = s.regions {
                 keep["bolge-" + r.id] = drawn["bolge-" + r.id] ?? paint(r)
             }
-            for l in s.lines { keep[l.id] = drawn[l.id] ?? build(l) }
+            if let f = s.fog { keep["sis-" + f.id] = drawn["sis-" + f.id] ?? [FogOverlay(f.map, color: Self.fogColor.resolvedColor(with: m.traitCollection).cgColor)] }
+            for l in s.lines where !waiting.contains(l.id) { keep[l.id] = drawn[l.id] ?? build(l, dark: m.traitCollection) }
+            if !waiting.isEmpty { for (id, o) in drawn where o.contains(where: { $0 is TracksOverlay }) { keep[id] = o } }
             for (id, o) in drawn where keep[id] == nil {
                 m.removeOverlays(o)
                 for x in o { styles[ObjectIdentifier(x)] = nil }
             }
-            let order = (s.regions.map { ["bolge-" + $0.id] } ?? []) + s.lines.map(\.id)
+            let order = (s.regions.map { ["bolge-" + $0.id] } ?? []) + s.lines.map(\.id) + (s.fog.map { ["sis-" + $0.id] } ?? [])
             for id in order where drawn[id] == nil { m.addOverlays(keep[id] ?? [], level: .aboveRoads) }
             drawn = keep
 
-            let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ($0.id + $0.title, $0) }, uniquingKeysWith: { a, _ in a })
+            let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ("\($0.id)|\($0.title)|\($0.lat)|\($0.lon)", $0) }, uniquingKeysWith: { a, _ in a })
             m.removeAnnotations(old.filter { wanted[$0.key] == nil })
             let have = Set(old.map(\.key))
             for (k, p) in wanted where !have.contains(k) {
@@ -250,7 +321,11 @@ struct StageMap: UIViewRepresentable {
             }
         }
 
-        private func build(_ l: MapScene.Line) -> [MKOverlay] {
+        private func build(_ l: MapScene.Line, dark: UITraitCollection) -> [MKOverlay] {
+            if l.heavy, let i = Self.ready.last(where: { $0.id == l.id })?.index {
+                // Çizim başka iş parçacığındadır: renk burada kesinleşir.
+                return i.isEmpty ? [] : [TracksOverlay(i, color: l.color.resolvedColor(with: dark).cgColor, width: l.width, alpha: l.alpha, edge: l.edge)]
+            }
             let lines = l.parts.filter { $0.count >= 4 }.map { a -> MKPolyline in
                 var c: [CLLocationCoordinate2D] = []
                 c.reserveCapacity(a.count / 2)
@@ -268,6 +343,8 @@ struct StageMap: UIViewRepresentable {
             styles[ObjectIdentifier(o)] = Style(color: l.color.withAlphaComponent(l.alpha), width: l.width, dash: l.dashed ? [2, 9] : nil)
             return out + [o]
         }
+
+        private static let fogColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.62) : UIColor(white: 0.32, alpha: 0.55) }
 
         private func paint(_ r: MapScene.Regions) -> [MKOverlay] {
             var on: [MKPolygon] = [], off: [MKPolygon] = []
@@ -289,6 +366,11 @@ struct StageMap: UIViewRepresentable {
         }
 
         // MARK: Görünüm
+
+        /// Çizgileri hazırlanan sahne, hazır olunca ortalanır.
+        private func place(_ s: MapScene, on m: MKMapView, animated: Bool) {
+            if building != nil, s.fit == .content { fitLater = s } else { fitLater = nil; fit(s, on: m, animated: animated) }
+        }
 
         private func fit(_ s: MapScene, on m: MKMapView, animated: Bool) {
             follow = false
@@ -342,6 +424,8 @@ struct StageMap: UIViewRepresentable {
         // MARK: Çizim
 
         func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
+            if let t = o as? TracksOverlay { return TracksRenderer(t) }
+            if let f = o as? FogOverlay { return FogRenderer(f) }
             guard let s = styles[ObjectIdentifier(o)] else { return MKOverlayRenderer(overlay: o) }
             let r: MKOverlayPathRenderer
             switch o {
@@ -372,6 +456,113 @@ struct StageMap: UIViewRepresentable {
             m.deselectAnnotation(a, animated: false)
             tap?(p.pin.id)
         }
+    }
+}
+
+#if targetEnvironment(simulator)
+/// Benzetici denemesi (`-kareOlc YES`): iki saniyede bir en uzun kare arası ve
+/// işlemci süresi. Haritanın kasıp kasmadığı tahmin edilmez, ölçülür.
+@MainActor final class FrameMeter: NSObject {
+    static let shared = FrameMeter()
+    private var last = 0.0, start = 0.0, worst = 0.0, count = 0, cpu = 0.0
+
+    func run() {
+        guard UserDefaults.standard.bool(forKey: "kareOlc"), start == 0 else { return }
+        CADisplayLink(target: self, selector: #selector(tick)).add(to: .main, forMode: .common)
+    }
+
+    private static func used() -> Double {
+        var r = rusage()
+        getrusage(RUSAGE_SELF, &r)
+        return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
+    }
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime()
+        if start == 0 { start = now; last = now; cpu = Self.used() }
+        worst = max(worst, now - last)
+        last = now
+        count += 1
+        guard now - start > 2 else { return }
+        let c = Self.used()
+        Logger(subsystem: "gpxer", category: "kare").notice("en uzun \(Int(self.worst * 1000)) ms, \(Int(Double(self.count) / (now - self.start))) kare/sn, işlemci \(Int((c - self.cpu) / (now - self.start) * 100))%")
+        start = now; worst = 0; count = 0; cpu = c
+    }
+}
+#endif
+
+/// Binlerce izin tek katmanı. Değişmez: harita onu kendi iş parçacıklarında okur.
+private final class TracksOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    let index: TrackIndex, color: CGColor, width: CGFloat, alpha: CGFloat, edge: Bool
+    let boundingMapRect: MKMapRect
+    let coordinate: CLLocationCoordinate2D
+
+    init(_ i: TrackIndex, color c: CGColor, width w: CGFloat, alpha a: CGFloat, edge e: Bool) {
+        index = i; color = c; width = w; alpha = a; edge = e
+        boundingMapRect = MKMapRect(x: Double(i.low.x), y: Double(i.low.y), width: Double(max(1, i.high.x - i.low.x)), height: Double(max(1, i.high.y - i.low.y)))
+        coordinate = MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate
+    }
+}
+
+/// Haritanın istediği kareyi bir kez çizer; kaydırırken hazır kareler kayar,
+/// izler yeniden çizilmez.
+private final class TracksRenderer: MKOverlayRenderer {
+    private let tracks: TracksOverlay
+
+    init(_ t: TracksOverlay) {
+        tracks = t
+        super.init(overlay: t)
+        // Saydamlık katmanın bütününedir: üst üste gelen izler lekelenmez.
+        alpha = t.alpha
+    }
+
+    override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
+        let wide = tracks.width + (tracks.edge ? 3 : 0), scale = Double(z)
+        let lines = tracks.index.strokes(x: r.minX, y: r.minY, width: r.width, height: r.height, scale: scale, margin: Double(wide))
+        guard !lines.isEmpty else { return }
+        // Kare içindeki yer: büyük sayılarla çizince çizgi titrer.
+        let from = point(for: r.origin)
+        c.translateBy(x: from.x, y: from.y)
+        c.setLineCap(.round)
+        c.setLineJoin(.round)
+        func stroke(_ color: CGColor, _ width: CGFloat) {
+            c.setStrokeColor(color)
+            c.setLineWidth(width / z)
+            for l in lines {
+                c.beginPath()
+                c.addLines(between: l.map { CGPoint(x: Double($0.x) - r.minX, y: Double($0.y) - r.minY) })
+                c.strokePath()
+            }
+        }
+        if tracks.edge { stroke(CGColor(gray: 1, alpha: 0.85), wide) }
+        stroke(tracks.color, tracks.width)
+    }
+}
+
+/// Dünyayı örten sis. Değişmez: harita onu kendi iş parçacıklarında okur.
+private final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    let map: Explored, color: CGColor
+    let boundingMapRect = MKMapRect.world
+    let coordinate = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+    init(_ m: Explored, color c: CGColor) { map = m; color = c }
+}
+
+/// Haritanın istediği kareyi sisle doldurur, gezilen yerleri siler. Uzaktan
+/// bakınca büyük kareler kullanılır: karedeki iş hep sınırlıdır.
+private final class FogRenderer: MKOverlayRenderer {
+    private let fog: FogOverlay
+    init(_ f: FogOverlay) { fog = f; super.init(overlay: f) }
+
+    override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
+        let from = point(for: r.origin), found = fog.map.cells(x: r.minX, y: r.minY, width: r.width, height: r.height, least: 4 / Double(z)), side = found.side
+        c.translateBy(x: from.x, y: from.y)
+        c.setFillColor(fog.color)
+        c.fill(CGRect(x: 0, y: 0, width: r.width, height: r.height))
+        c.setBlendMode(.clear)
+        // Yakında yuvarlak kenarlı, uzakta (birkaç punto) düz kareler.
+        let soft = side * Double(z) > 9, grow = soft ? side * 0.45 : 0
+        let boxes = found.at.map { CGRect(x: $0.x - r.minX - grow, y: $0.y - r.minY - grow, width: side + 2 * grow, height: side + 2 * grow) }
+        if soft { for b in boxes { c.fillEllipse(in: b) } } else { c.fill(boxes) }
     }
 }
 

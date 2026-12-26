@@ -1,5 +1,90 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.12.2
+- Bir yerin adını ya da bir günü düzeltince harita, Pasaport ve Yerler ekranları
+  hemen yenilenir.
+- Günlerce evde kaldıktan sonra çıkılan yolun başına eski bir nokta karışmaz.
+- Sesli not: telefon çalınca ya da beş dakika dolunca kayıt düzgün biter,
+  susturulan müzik kaldığı yerden sürer.
+- Bilgisayarla eşitleme sürerken yaptığınız değişiklik de gider.
+- Var olan yedek klasörü yeniden seçilince eski yedek açılabilir.
+
+0.12.1
+- Tarih aralıkları kısaldı ("22 – 25 Ara 2026"), dar satırlarda kesilmez.
+- "Buraya Ne Zaman Geldim?": gece yarısını geçen kısa yol tek gün görünür.
+- Uçuşlarım: havalimanı bilinmeyen uçuşlar haritada şehir başına tek noktadır.
+
+0.12.0
+- Keşif Haritası: gezdiğiniz yerler açılır, gitmediğiniz yerler sisli kalır; her
+  ilin ve ilçenin yüzde kaçını gezdiğiniz yazar.
+- Şehirlerim: her ilde ilk ve son gidişiniz, kaç kez gidip kaç gün kaldığınız,
+  gezdiğiniz ilçeler, en çok durduğunuz yerler ve fotoğraflarınız.
+- Uçuşlarım: bütün uçuşlarınız haritada ve yıl yıl listede. Üçü de Yerler
+  sekmesindedir.
+- İlkler: aylar süren kayıtlarda da ilk gidişin günü kesin yazar.
+
+0.11.1
+- Fotoğraflardan geçmiş: kaydınızın olmadığı eski günlerde nerede olduğunuz,
+  fotoğraflarınızın çekildiği yerlerden bulunur. Geçmiş > Fotoğraflardan'dan
+  açılır; Takvim'de, "Buraya ne zaman geldim?"de ve İlkler'de de görünür.
+  Fotoğraflar telefondan çıkmaz, Pasaport'taki kilometreler değişmez.
+
+0.11.0
+- Buraya ne zaman geldim: haritada herhangi bir yere basılı tutun; oradan
+  geçtiğiniz bütün günler, ilk ve son gelişiniz çıkar. Bilgisayardaki eski
+  kayıtlar da dahildir. Yerler sekmesinden de açılır.
+- İlkler: bir ülkeye, ile ya da ilçeye ilk gittiğiniz günler, yıl yıl. Yerler
+  sekmesinde ve Pasaport'taki Damgalar kartında.
+
+0.10.10
+- Bir yerde dururken iz çevredeki binalara zikzak çizmez; bugünün hatalı çizgisi
+  de uygulama açılınca düzelir. Dururken GPS daha az uyanır, pil daha az gider.
+
+0.10.9
+- Ayarlar > Pasaport: "Bilgisayardaki Kayıtlar" kapatılınca Pasaport yalnızca
+  iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.
+
+0.10.8
+- Pasaport'ta günün yolu, bilgisayardaki dosyalar okundukça azalmaz. Aynı günü
+  anlatan birkaç kayıt varsa birlikte sayılabilenlerin en uzun toplamı alınır;
+  En Uzun Gün'e dokununca açılan sayı da aynıdır.
+
+0.10.7
+- Dynamic Island'ın küçük hâlinde soldaki çubuklar ve noktalar kenara yapışmaz;
+  iki yanın boşluğu eşitlendi.
+
+0.10.6
+- iPhone'un mavi konum işareti Dynamic Island'ın ortasını kaplamaz; ortada bugünün
+  kilometresi durur, basılı tutunca iki grafik açılır. Konum izni "Her Zaman"
+  olmalı. Ayarlar'daki "Konum İşaretini Gizle" kapatılırsa eski yönteme dönülür.
+
+0.10.5
+- Dynamic Island'daki kart uygulama açılır açılmaz başlar; hemen çıkınca da gelir.
+- Bir saat durunca artık kalkmaz, gün boyu bugünün kilometresini gösterir (iOS
+  sekiz saatte bir kaldırır; uygulamayı açınca yeniden gelir). Dururken "Haber
+  yok" yazmaz.
+- Ayarlar'da "Kilit Ekranında Göster" altında kartın çalışıp çalışmadığı,
+  çalışmıyorsa nedeni yazar.
+
+0.10.4
+- En Uzun Gün kartı, o gün çok günlük bir dosyanın içindeyse dosyanın tamamını
+  değil yalnızca o günü açar: yol, hız, rakım ve haritadaki iz o günündür.
+  Takvim, ay ekranı ve "Geçen Yıllarda Bugün" de öyle. Çok günlük kaydın
+  Gün Gün listesindeki her gün dokununca açılır.
+
+0.10.3
+- Dynamic Island açıkken kenardaki yazılar yuvarlak köşede kesilmez.
+
+0.10.2
+- Basılı tutunca açılan Island boş kalmaz, kilit ekranındaki kart görünür.
+- Az yol gidilen günde Island eski simgeye dönmez. Güncellemeden önce başlamış
+  etkinlik, uygulama açılınca yeni görünümüyle yenilenir.
+
+0.10.1
+- Bilgisayardaki bütün kayıtlar açıkken harita ve Geçmiş kasmaz: harita yalnızca
+  ekrana giren izleri çizer, liste arka planda hazırlanır. Kayıtlar okunurken de
+  uygulama daha az yorulur.
+
 0.10.0
 - Dynamic Island'da her zaman bugün kaç kilometre gittiğin yazar; yanında yol
   gidilen son dört saatin renkli çubukları.

@@ -148,6 +148,21 @@ struct Cached {
     /// Dosya boyutu ve değişme zamanı: değişince yeniden hesaplanır.
     sig: (u64, u64),
     segs: Vec<Seg>,
+    /// Bütün karolar okunarak mı çıkarıldı. Eski sürümler yarım kalan dökümü
+    /// de (internet yokken: ilçe var, yol adı hiç yok) sakladı.
+    #[serde(default)]
+    whole: bool,
+}
+
+impl Cached {
+    fn usable(&self, sg: (u64, u64)) -> bool {
+        self.sig == sg && (self.whole || self.segs.iter().any(|s| s.name.is_some()))
+    }
+}
+
+/// Karo okunamadı mı; sunucuda bulunmayan karo (açık deniz) eksik sayılmaz.
+fn tile_missing(e: &str) -> bool {
+    e != "404"
 }
 
 struct Store {
@@ -202,26 +217,43 @@ fn save() {
 
 fn cached(path: &str) -> Option<Vec<Seg>> {
     let sg = sig(path);
-    with_map(|m| m.get(path).filter(|c| c.sig == sg).map(|c| c.segs.clone())).flatten()
+    with_map(|m| m.get(path).filter(|c| c.usable(sg)).map(|c| c.segs.clone())).flatten()
 }
 
 /// Kaydın dökümü: önbellekte yoksa hesaplanır (karolar gerekirse indirilir).
-fn compute(app: &AppHandle, path: &str) -> Result<Vec<Seg>, String> {
+/// Dönüşteki bayrak: bütün karolar okundu mu.
+fn compute(app: &AppHandle, path: &str) -> Result<(Vec<Seg>, bool), String> {
     if let Some(c) = cached(path) {
-        return Ok(c);
+        return Ok((c, true));
     }
     let cfg = app.state::<crate::settings::SettingsStore>().stats();
     let p = crate::prepared(app, path, &cfg)?;
     let d = gpx_core::build_detail(&p.gpx);
     let cache = app.state::<TileCache>();
     let mut local: HashMap<(u32, u32, u32), Arc<Locality>> = HashMap::new();
+    let mut missing: Option<String> = None;
     let segs = itinerary(&d, |z, x, y| {
         local
             .entry((z, x, y))
-            .or_insert_with(|| decoded(&cache, z, x, y).unwrap_or_default())
+            .or_insert_with(|| {
+                decoded(&cache, z, x, y).unwrap_or_else(|e| {
+                    if tile_missing(&e) {
+                        missing = Some(e);
+                    }
+                    Default::default()
+                })
+            })
             .clone()
     });
-    // Hiç karo okunamadıysa (internet yok, önbellekte yok) saklanmaz.
+    // Okunamayan karo varsa (internet yok, önbellekte yok) döküm eksiktir:
+    // saklanmaz, internet gelince yeniden çıkarılır.
+    if let Some(e) = missing {
+        return if segs.iter().any(|s| s.name.is_some()) {
+            Ok((segs, false))
+        } else {
+            Err(e)
+        };
+    }
     if segs.iter().any(|s| s.name.is_some() || s.big.is_some()) {
         with_map(|m| {
             m.insert(
@@ -229,11 +261,12 @@ fn compute(app: &AppHandle, path: &str) -> Result<Vec<Seg>, String> {
                 Cached {
                     sig: sig(path),
                     segs: segs.clone(),
+                    whole: true,
                 },
             )
         });
     }
-    Ok(segs)
+    Ok((segs, true))
 }
 
 #[tauri::command]
@@ -241,7 +274,7 @@ pub(crate) async fn record_roads(app: AppHandle, path: String) -> Result<Vec<Seg
     run_blocking(move || {
         let r = compute(&app, &path);
         save();
-        r
+        r.map(|(segs, _)| segs)
     })
     .await?
 }
@@ -251,14 +284,19 @@ pub(crate) async fn record_roads(app: AppHandle, path: String) -> Result<Vec<Seg
 #[tauri::command]
 pub(crate) async fn prepare_roads(app: AppHandle, paths: Vec<String>) -> Result<usize, String> {
     run_blocking(move || {
-        let ok = paths
-            .iter()
-            .filter(|p| compute(&app, p).is_ok_and(|s| !s.is_empty()))
-            .count();
+        let mut ok = 0;
+        let mut failed = None;
+        for p in &paths {
+            match compute(&app, p) {
+                Ok((s, true)) => ok += usize::from(!s.is_empty()),
+                Ok((_, false)) => failed = Some("bazı harita karoları indirilemedi".to_owned()),
+                Err(e) => failed = Some(e),
+            }
+        }
         save();
-        ok
+        failed.map_or(Ok(ok), Err)
     })
-    .await
+    .await?
 }
 
 #[derive(Serialize, Default)]
@@ -364,6 +402,28 @@ mod tests {
         );
         assert_eq!(segs[0].from, 0);
         assert_eq!(segs[1].to, 8);
+    }
+
+    #[test]
+    fn half_itineraries_of_older_versions_are_redone() {
+        // 0.9.54 ve öncesi: internet yokken yalnızca ilçe bulunmuş, yine de saklanmıştı.
+        let bad: Cached = serde_json::from_str(
+            r#"{"sig":[1,2],"segs":[{"name":null,"small":null,"big":"Kadıköy","from":0,"to":5,"distM":900.0}]}"#,
+        )
+        .unwrap();
+        assert!(!bad.usable((1, 2)));
+        let named = Cached {
+            segs: vec![Seg {
+                name: Some("D-100".into()),
+                ..bad.segs[0].clone()
+            }],
+            ..serde_json::from_str(r#"{"sig":[1,2],"segs":[]}"#).unwrap()
+        };
+        assert!(named.usable((1, 2)));
+        assert!(!named.usable((1, 3)));
+        // Bütün karolar okunup adlı yol bulunmadıysa sonuç geçerlidir.
+        assert!(Cached { whole: true, ..bad }.usable((1, 2)));
+        assert!(tile_missing("dns hatası") && tile_missing("503") && !tile_missing("404"));
     }
 
     #[test]

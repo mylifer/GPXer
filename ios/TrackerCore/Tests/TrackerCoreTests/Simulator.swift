@@ -35,6 +35,12 @@ struct Simulator {
     /// Garajdan çıkarken görülen durum: hız çok düşük ve doğruluğu kötü bildirilir.
     var badSpeed = false
 
+    /// Uykuda da konum gelir (konum işareti gizliyken): yirmi saniyede bir,
+    /// Wi-Fi'dan, hızsız; komşu ağlara göre yer yer değiştirir.
+    var wifi = false
+    /// Sistem konumu sıçratmaz, kaydırır: ilerleme gibi görünür.
+    private var spot = (x: 0.0, y: 0.0), goal = (x: 0.0, y: 0.0), nextWifi = 0.0
+
     private var ex = 0.0, ey = 0.0
     private var spike: (x: Double, y: Double, until: Double)?
     private var onSince: Double?
@@ -68,6 +74,11 @@ struct Simulator {
                 spike = (r * cos(a), r * sin(a), t + Double.random(in: 2...90, using: &rng))
             }
             if sky == .open { spike = nil }
+            if wifi {
+                if Double.random(in: 0..<1, using: &rng) < 0.015 { goal = (rng.normal() * 30, rng.normal() * 30) }
+                let dx = goal.x - spot.x, dy = goal.y - spot.y, k = min(1, 2.5 / max(hypot(dx, dy), 0.1))
+                spot = (spot.x + dx * k, spot.y + dy * k)
+            }
             guard sky != .none else { onSince = nil; continue }
             let px = x + ex + (spike?.x ?? 0), py = y + ey + (spike?.y ?? 0)
             let acc = max(4, sky == .indoor ? Double.random(in: 10...35, using: &rng) : Double.random(in: 4...8, using: &rng))
@@ -75,15 +86,26 @@ struct Simulator {
                 let d = hypot(px - n.0, py - n.1)
                 if d >= 5 { naive += d; naiveLast = (px, py) }
             } else { naiveLast = (px, py) }
-            if engine.mode(at: t) == .sleep { onSince = nil; continue }
+            if engine.mode(at: t) == .sleep {
+                onSince = nil
+                if wifi, t >= nextWifi { nextWifi = t + 20; send(.fix(network(x, y))) }
+                continue
+            }
             gpsOn += 1
             if onSince == nil { onSince = t }
             // Uyanan GPS'in ilk konumu birkaç saniye sürer.
             guard t - onSince! >= 4 else { continue }
+            // Bina içinde GPS çoğu zaman uydu bulamaz, yine ağ konumu gelir.
+            if wifi, sky == .indoor, Double.random(in: 0..<1, using: &rng) < 0.7 { send(.fix(network(x, y))); continue }
             let speed = max(0, (badSpeed ? 0.2 : 1) * v + rng.normal() * (sky == .indoor ? 0.35 : 0.15))
             send(.fix(Fix(t: t, lat: Self.lat0 + py / Self.ky, lon: Self.lon0 + px / Self.kx, acc: acc,
                           alt: alt + rng.normal() * 3, altAcc: 5, speed: speed, speedAcc: badSpeed ? 3.7 : 0.5)))
         }
+    }
+
+    private mutating func network(_ x: Double, _ y: Double) -> Fix {
+        let px = x + spot.x + rng.normal(), py = y + spot.y + rng.normal()
+        return Fix(t: t, lat: Self.lat0 + py / Self.ky, lon: Self.lon0 + px / Self.kx, acc: Double.random(in: 10...40, using: &rng), alt: nil, altAcc: nil, speed: nil, speedAcc: nil)
     }
 
     var track: [Segment] { engine.snapshot() }

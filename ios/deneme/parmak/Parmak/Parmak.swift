@@ -51,6 +51,27 @@ final class Parmak: XCTestCase {
         check("ayarlardan dönüş", low: false)
     }
 
+    /// Haritada basılı tutunca o yerin günleri açılır; başka yere basınca yerini alır.
+    @MainActor func testBasiliTut() {
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+        app.launchArguments = ["-sekme", "2", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        let segment = app.buttons["500 m"], home = app.navigationBars["Yerler"]
+        XCTAssert(home.waitForExistence(timeout: 60))
+        sleep(8)
+        for (i, y) in [0.25, 0.35].enumerated() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: y)).press(forDuration: 1)
+            XCTAssert(segment.waitForExistence(timeout: 15), "basılı tutunca ekran açılmadı")
+            sleep(4)
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 360, height: 360 * s.size.height / s.size.width)
+            let small = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).jpegData(withCompressionQuality: 0.5) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }
+            print("EKRAN basili-\(i + 1) \(small.base64EncodedString())")
+        }
+        // İkinci basış üst üste ekran açmadı: tek geri dönüş Yerler'dir.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(home.waitForExistence(timeout: 10), "geri dönünce Yerler açılmadı")
+    }
+
     /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
     /// Yalnızca resim çeker; bakmak insana kalır.
     @MainActor func testAda() {
@@ -65,22 +86,71 @@ final class Parmak: XCTestCase {
         app.launchArguments = ["-autostart", "YES", "-canliOrnek", "YES", "-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launch()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
-        sleep(10)
+        // Hemen çıkılır: etkinlik günün hesabını beklemeden başlamalı.
         XCUIDevice.shared.press(.home)
-        sleep(4)
+        sleep(15)
         shot("kucuk")
+        sleep(25)
+        shot("kucuk-gec")
+        // Kısa dokunuş uygulamayı açar (iOS'un kuralı); büyüten basılı tutmaktır.
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-        sleep(2)
+        sleep(4)
         shot("acik")
         XCUIDevice.shared.press(.home)
-        sleep(1)
+        sleep(6)
+        shot("kucuk-sonra")
         let lock = NSSelectorFromString("pressLockButton")
         XCUIDevice.shared.perform(lock)
         sleep(3)
         XCUIDevice.shared.perform(lock)
-        sleep(3)
+        sleep(8)
         shot("kilit")
         XCUIDevice.shared.press(.home)
+        sleep(3)
+        // Etkinlik kapalıyken Island'da ne kalıyor, basılı tutunca büyüyor mu?
+        app.terminate()
+        app.launchArguments = ["-autostart", "YES", "-canliEtkinlik", "NO", "-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        sleep(5)
+        XCUIDevice.shared.press(.home)
+        sleep(30)
+        shot("isaret")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+        sleep(4)
+        shot("isaret-basili")
+    }
+
+    /// Binlerce bilgisayar kaydı açıkken haritada gezinir; süreleri uygulama
+    /// günlüğe yazar (`FrameMeter`). Önce yeni çizim, sonra karşılaştırmak için eskisi.
+    @MainActor func testHarita() {
+        // Şehir sayfası haritayı 2.500 izin üst üste bindiği yere ortalar; Geçmiş'te harita günün
+        // uçuşuna da sığmak için izlerden uzağa kayıyordu. Keşif haritası da aynı yükle ölçülür.
+        for (name, more) in [("yeni", ["-sekme", "2", "-ac", "sehir"]), ("eski", ["-sekme", "2", "-ac", "sehir", "-eskiCizim", "YES"]), ("kesif", ["-sekme", "2", "-ac", "kesif"])] {
+            let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+            app.launchArguments = more + ["-kapali", "YES", "-kareOlc", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+            app.launch()
+            XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 90))
+            sleep(20)
+            func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+            shot("harita-\(name)-bas")
+            print("HARITA \(name) başladı \(Date())")
+            for _ in 1...3 {
+                at(0.7, 0.5).press(forDuration: 0.05, thenDragTo: at(0.3, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+                at(0.3, 0.3).press(forDuration: 0.05, thenDragTo: at(0.7, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
+                at(0.5, 0.4).doubleTap()
+                sleep(1)
+            }
+            print("HARITA \(name) bitti \(Date())")
+            shot("harita-\(name)")
+            app.terminate()
+        }
+        func shot(_ name: String) {
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            print("EKRAN \(name) \(UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }.base64EncodedString())")
+        }
     }
 
     /// Uygulama açılır açılmaz çekilince de küçülmeli: üç ayrı açılışta denenir.

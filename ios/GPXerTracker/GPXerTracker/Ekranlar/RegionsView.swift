@@ -54,7 +54,7 @@ struct RegionsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         // Arşiv ve günler ekran açıldıktan sonra da yüklenebilir.
-        .task(id: "\(Archive.shared.edition)|\(History.shared.days.count)|\(countries != nil)") { await load() }
+        .task(id: "\(Archive.shared.edition)|\(History.shared.past)|\(countries != nil)") { await load() }
     }
 
     private var scene: MapScene {
@@ -68,7 +68,7 @@ struct RegionsView: View {
     @ViewBuilder private var list: some View {
         switch level {
         case .district: DistrictsView()
-        case .province: NameList(title: "İller", seen: seen.sorted(by: Self.byName), missing: (provinces?.all.map(\.key) ?? []).filter { !seen.contains($0) }.sorted(by: Self.byName))
+        case .province: NameList(title: "İller", seen: seen.sorted(by: Self.byName), opens: true, missing: (provinces?.all.map(\.key) ?? []).filter { !seen.contains($0) }.sorted(by: Self.byName))
         case .country: NameList(title: "Ülkeler", seen: seenCountries.map(Regions.country).sorted(by: Self.byName), missing: [])
         }
     }
@@ -128,10 +128,14 @@ final class Regions {
 private struct NameList: View {
     let title: String
     let seen: [String]
+    /// Satırlar ilin sayfasını açar.
+    var opens = false
     let missing: [String]
     var body: some View {
         List {
-            Section("Gezilen (\(seen.count))") { ForEach(seen, id: \.self) { Label($0, systemImage: "checkmark") } }
+            Section("Gezilen (\(seen.count))") {
+                if opens { ForEach(seen, id: \.self) { NavigationLink($0, value: Route.city($0)) } } else { ForEach(seen, id: \.self) { Label($0, systemImage: "checkmark") } }
+            }
             if !missing.isEmpty { Section("Gidilmeyen (\(missing.count))") { ForEach(missing, id: \.self) { Text($0).foregroundStyle(.secondary) } } }
         }
         .screenList()

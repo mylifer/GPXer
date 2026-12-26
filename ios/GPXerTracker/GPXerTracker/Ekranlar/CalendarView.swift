@@ -12,14 +12,15 @@ struct CalendarView: View {
     private var own: Set<String> { Set(history.days.map(\.day)) }
 
     var body: some View {
-        let own = own, byDay = archive.byDay, records = byDay[day] ?? [], mine = own.contains(day)
+        let own = own, byDay = archive.byDay, photo = PhotoLife.shared.day(day), records = byDay[day] ?? [], mine = own.contains(day)
         let lines = history.lines[day] ?? []
         List {
-            Section { DayCalendar(marked: own.union(byDay.keys), day: $nav.calendarDay).frame(height: 400) }
+            Section { DayCalendar(marked: own.union(byDay.keys).union(PhotoLife.shared.names), day: $nav.calendarDay).frame(height: 400) }
             Section(LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day) {
                 if mine { NavigationLink(value: Route.day(day)) { DayRow(day: day, summary: history.days.first { $0.day == day }) } }
-                ForEach(records) { r in NavigationLink(value: Route.record(r.id)) { RecordRow(record: r) } }
-                if !mine, records.isEmpty {
+                ForEach(records) { r in NavigationLink(value: Route.piece(r, on: day)) { RecordRow(record: r, day: day) } }
+                if !mine, records.isEmpty, let photo { NavigationLink(value: Route.photoDay(day)) { PhotoDayRow(day: photo) } }
+                if !mine, records.isEmpty, photo == nil {
                     Text(history.loading ? "Okunuyor…" : "Bu günün kaydı yok.").foregroundStyle(.secondary)
                     let all = own.union(byDay.keys)
                     if let d = all.filter({ $0 < day }).max() { jump("Önceki Kayıtlı Gün", d) }
@@ -30,15 +31,17 @@ struct CalendarView: View {
         .screenList()
         .navigationTitle("Takvim")
         .navigationBarTitleDisplayMode(.inline)
-        .stage(scene(records, lines))
-        .task { archive.refreshIfOld() }
+        .stage(scene(records, lines, photo))
+        .task { archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
     }
 
-    private func scene(_ records: [ArchiveRecord], _ lines: [[Double]]) -> MapScene {
-        let key = "takvim-\(day)-\(records.count)-\(lines.count)"
-        var s = MapScene(key: key, fitKey: key)
+    private func scene(_ records: [ArchiveRecord], _ lines: [[Double]], _ photo: PhotoDay?) -> MapScene {
+        let fit = "takvim-\(day)-\(records.count)-\(lines.count)-\(photo?.count ?? 0)", key = "\(fit)-\(lines.hashValue)"
+        var s = MapScene(key: key, fitKey: fit)
         s.lines = [.init(id: key, parts: records.flatMap(\.lines) + lines, color: .systemBlue)]
-        if records.isEmpty, lines.isEmpty { s.fit = .none }
+        if records.isEmpty, lines.isEmpty {
+            if let photo { s.lines = []; s.pins = PhotoDayView.pins(photo) } else { s.fit = .none }
+        }
         return s
     }
 

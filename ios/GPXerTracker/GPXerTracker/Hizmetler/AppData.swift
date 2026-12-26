@@ -189,16 +189,25 @@ final class AppData {
     // MARK: Notlar
 
     func save(_ n: UserNote) {
-        if let i = notes.firstIndex(where: { $0.id == n.id }) { notes[i] = n } else { notes.append(n) }
+        if let i = notes.firstIndex(where: { $0.id == n.id }) {
+            // Silinen ya da yeniden kaydedilen sesin eskisi yerde kalmasın.
+            if let a = notes[i].audio, a != n.audio { Self.removeAudio(a) }
+            notes[i] = n
+        } else { notes.append(n) }
         noteStore.save(notes)
         PhoneSync.shared.soon()
     }
 
     func delete(_ n: UserNote) {
+        let sounds = Set((notes.filter { $0.id == n.id } + [n]).compactMap(\.audio))
         notes.removeAll { $0.id == n.id }
         noteStore.save(notes)
         PhoneSync.shared.soon()
-        if let a = n.audio { try? FileManager.default.removeItem(at: Self.audioFolder.appending(path: a)) }
+        sounds.forEach(Self.removeAudio)
+    }
+
+    static func removeAudio(_ name: String) {
+        try? FileManager.default.removeItem(at: audioFolder.appending(path: name))
     }
 
     func notes(from: Double, to: Double) -> [UserNote] { notes.filter { $0.t >= from && $0.t < to }.sorted { $0.t < $1.t } }

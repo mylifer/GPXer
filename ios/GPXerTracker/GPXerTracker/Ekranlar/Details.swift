@@ -179,7 +179,7 @@ struct MonthView: View {
     private var name: String { String(LogStore.dayName(month).prefix(7)) }
     private var next: Date { Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month }
     private var title: String { month.formatted(.dateTime.month(.wide).year()) }
-    private var key: String { "\(name)|\(archive.edition)|\(history.days.count)|\(history.days.first?.meters ?? 0)" }
+    private var key: String { "\(name)|\(archive.edition)|\(history.edition)" }
 
     var body: some View {
         List {
@@ -234,18 +234,11 @@ struct MonthView: View {
     private func row(_ b: Highlight) -> some View { ItemRow(icon: b.icon, color: b.color, title: b.title, subtitle: LogStore.date(b.day).map(Fmt.day) ?? b.day, value: b.value) }
 
     private func highlights(_ s: Sums) -> [Highlight] {
-        func route(_ day: String) -> Route? {
-            switch s.sources[day] {
-            case .phone: .day(day)
-            case .records(let r): r.first.map(Route.record)
-            case nil: nil
-            }
-        }
         func day(_ t: Double) -> String { LogStore.dayName(Date(timeIntervalSince1970: t)) }
         var out: [Highlight] = []
-        if let b = s.pass.best { out.append(.init(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .orange, title: "En Uzun Gün", day: b.day, value: Fmt.distance(b.meters), route: route(b.day))) }
-        if let v = s.total.maxSpeed, let t = s.total.maxSpeedAt { out.append(.init(icon: "gauge.with.needle.fill", color: .blue, title: "En Hızlı An", day: day(t), value: Fmt.speed(v), route: route(day(t)))) }
-        if let e = s.total.maxEle, let t = s.total.maxEleAt { out.append(.init(icon: "mountain.2.fill", color: .green, title: "En Yüksek Nokta", day: day(t), value: Fmt.height(e), route: route(day(t)))) }
+        if let b = s.pass.best { out.append(.init(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .orange, title: "En Uzun Gün", day: b.day, value: Fmt.distance(b.meters), route: Route.opening(b.day))) }
+        if let v = s.total.maxSpeed, let t = s.total.maxSpeedAt { out.append(.init(icon: "gauge.with.needle.fill", color: .blue, title: "En Hızlı An", day: day(t), value: Fmt.speed(v), route: Route.opening(day(t)))) }
+        if let e = s.total.maxEle, let t = s.total.maxEleAt { out.append(.init(icon: "mountain.2.fill", color: .green, title: "En Yüksek Nokta", day: day(t), value: Fmt.height(e), route: Route.opening(day(t)))) }
         return out
     }
 

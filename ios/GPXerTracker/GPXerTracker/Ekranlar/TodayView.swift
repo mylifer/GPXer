@@ -209,7 +209,7 @@ private struct OnThisDay: View {
         }
         for (day, list) in Archive.shared.byDay where day.hasSuffix(tail) && !own.contains(day) {
             guard let y = Int(day.prefix(4)), y != now.year else { continue }
-            out += list.prefix(5).map { Found(id: $0.id, year: y, title: $0.name, meters: $0.daily(day)[day] ?? 0, route: .record($0.id), thumb: MapArt.thumb($0.lines)) }
+            out += list.prefix(5).map { Found(id: $0.id, year: y, title: $0.name, meters: $0.daily(day)[day] ?? 0, route: Route.piece($0, on: day), thumb: MapArt.thumb($0.lines)) }
         }
         return out.sorted { ($0.year, $1.id) > ($1.year, $0.id) }
     }
