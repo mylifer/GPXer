@@ -60,6 +60,14 @@ struct MapScene {
         var onlySeen: Bool
     }
 
+    /// Keşif haritası: gezilmeyen yerler sislidir.
+    struct Fog { var id: String; var map: Explored }
+
+    static func box(south: Double, west: Double, north: Double, east: Double) -> MKMapRect {
+        let a = MKMapPoint(.init(latitude: north, longitude: west)), b = MKMapPoint(.init(latitude: south, longitude: east))
+        return MKMapRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+    }
+
     enum Fit: Equatable { case user, content, box(MKMapRect), none
 
         static func == (a: Fit, b: Fit) -> Bool {
@@ -76,6 +84,7 @@ struct MapScene {
     var lines: [Line] = []
     var pins: [Pin] = []
     var regions: Regions?
+    var fog: Fog?
     var user = false
     var fit = Fit.content
     /// Değişince görünüm yeniden ortalanır; aynı kalırsa kullanıcının bıraktığı yerde durur.
@@ -288,13 +297,14 @@ struct StageMap: UIViewRepresentable {
             if let r = s.regions {
                 keep["bolge-" + r.id] = drawn["bolge-" + r.id] ?? paint(r)
             }
+            if let f = s.fog { keep["sis-" + f.id] = drawn["sis-" + f.id] ?? [FogOverlay(f.map, color: Self.fogColor.resolvedColor(with: m.traitCollection).cgColor)] }
             for l in s.lines where !waiting.contains(l.id) { keep[l.id] = drawn[l.id] ?? build(l, dark: m.traitCollection) }
             if !waiting.isEmpty { for (id, o) in drawn where o.contains(where: { $0 is TracksOverlay }) { keep[id] = o } }
             for (id, o) in drawn where keep[id] == nil {
                 m.removeOverlays(o)
                 for x in o { styles[ObjectIdentifier(x)] = nil }
             }
-            let order = (s.regions.map { ["bolge-" + $0.id] } ?? []) + s.lines.map(\.id)
+            let order = (s.regions.map { ["bolge-" + $0.id] } ?? []) + s.lines.map(\.id) + (s.fog.map { ["sis-" + $0.id] } ?? [])
             for id in order where drawn[id] == nil { m.addOverlays(keep[id] ?? [], level: .aboveRoads) }
             drawn = keep
 
@@ -329,6 +339,8 @@ struct StageMap: UIViewRepresentable {
             styles[ObjectIdentifier(o)] = Style(color: l.color.withAlphaComponent(l.alpha), width: l.width, dash: l.dashed ? [2, 9] : nil)
             return out + [o]
         }
+
+        private static let fogColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.62) : UIColor(white: 0.32, alpha: 0.55) }
 
         private func paint(_ r: MapScene.Regions) -> [MKOverlay] {
             var on: [MKPolygon] = [], off: [MKPolygon] = []
@@ -409,6 +421,7 @@ struct StageMap: UIViewRepresentable {
 
         func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
             if let t = o as? TracksOverlay { return TracksRenderer(t) }
+            if let f = o as? FogOverlay { return FogRenderer(f) }
             guard let s = styles[ObjectIdentifier(o)] else { return MKOverlayRenderer(overlay: o) }
             let r: MKOverlayPathRenderer
             switch o {
@@ -519,6 +532,33 @@ private final class TracksRenderer: MKOverlayRenderer {
         }
         if tracks.edge { stroke(CGColor(gray: 1, alpha: 0.85), wide) }
         stroke(tracks.color, tracks.width)
+    }
+}
+
+/// Dünyayı örten sis. Değişmez: harita onu kendi iş parçacıklarında okur.
+private final class FogOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    let map: Explored, color: CGColor
+    let boundingMapRect = MKMapRect.world
+    let coordinate = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+    init(_ m: Explored, color c: CGColor) { map = m; color = c }
+}
+
+/// Haritanın istediği kareyi sisle doldurur, gezilen yerleri siler. Uzaktan
+/// bakınca büyük kareler kullanılır: karedeki iş hep sınırlıdır.
+private final class FogRenderer: MKOverlayRenderer {
+    private let fog: FogOverlay
+    init(_ f: FogOverlay) { fog = f; super.init(overlay: f) }
+
+    override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
+        let from = point(for: r.origin), found = fog.map.cells(x: r.minX, y: r.minY, width: r.width, height: r.height, least: 4 / Double(z)), side = found.side
+        c.translateBy(x: from.x, y: from.y)
+        c.setFillColor(fog.color)
+        c.fill(CGRect(x: 0, y: 0, width: r.width, height: r.height))
+        c.setBlendMode(.clear)
+        // Yakında yuvarlak kenarlı, uzakta (birkaç punto) düz kareler.
+        let soft = side * Double(z) > 9, grow = soft ? side * 0.45 : 0
+        let boxes = found.at.map { CGRect(x: $0.x - r.minX - grow, y: $0.y - r.minY - grow, width: side + 2 * grow, height: side + 2 * grow) }
+        if soft { for b in boxes { c.fillEllipse(in: b) } } else { c.fill(boxes) }
     }
 }
 

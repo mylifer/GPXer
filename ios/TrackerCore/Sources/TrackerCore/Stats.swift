@@ -7,6 +7,8 @@ public struct DaySummary: Codable, Equatable, Identifiable, Sendable {
         public var from: Double
         public var to: Double
         public var meters: Double
+        /// Uçuşun iki ucu: [enlem, boylam, enlem, boylam]; eski önbellekte yok.
+        public var ends: [Double]?
     }
     public struct Stay: Codable, Equatable, Sendable {
         public var from: Double
@@ -28,7 +30,7 @@ public struct DaySummary: Codable, Equatable, Identifiable, Sendable {
 
     public init(day: String, items: [DayItem], track: [Segment], districts d: Districts?) {
         self.day = day
-        trips = items.compactMap { i in if case .trip(let m) = i.kind { Trip(mode: m, from: i.from, to: i.to, meters: i.distance) } else { nil } }
+        trips = items.compactMap { i in if case .trip(let m) = i.kind { Trip(mode: m, from: i.from, to: i.to, meters: i.distance, ends: m == .flight ? [i.start.lat, i.start.lon, i.end.lat, i.end.lon] : nil) } else { nil } }
         stays = items.filter { $0.kind == .stay }.map { Stay(from: $0.from, to: $0.to, lat: $0.start.lat, lon: $0.start.lon, district: d?.nearestName(lat: $0.start.lat, lon: $0.start.lon)) }
         var found = Set<String>(), last: TrackPoint?
         if let d {

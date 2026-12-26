@@ -86,11 +86,11 @@ struct SpotView: View {
         }
     }
 
-    static func size(_ r: Double) -> String { r < 1000 ? "\(Int(r)) m" : "\(Int(r / 1000)) km" }
-    static func date(_ day: String) -> String { LogStore.date(day)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? day }
+    nonisolated static func size(_ r: Double) -> String { r < 1000 ? "\(Int(r)) m" : "\(Int(r / 1000)) km" }
+    nonisolated static func date(_ day: String) -> String { LogStore.date(day)?.formatted(.dateTime.day().month(.abbreviated).year()) ?? day }
 
     /// "12 Mayıs 2019" ya da "4 Haz 2019 – 2 Eyl 2019 arası"
-    static func span(_ day: String, _ until: String?) -> String {
+    nonisolated static func span(_ day: String, _ until: String?) -> String {
         until.map { "\(date(day)) – \(date($0))" } ?? LogStore.date(day).map(Fmt.day) ?? day
     }
 

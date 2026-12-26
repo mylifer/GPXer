@@ -48,6 +48,9 @@ struct PlacesView: View {
             Section { RegionsCard(subtitle: "\(provinces.count) il, \(visited.count) ilçe", art: turkey).opens(.regions).bareRow() }
             Section {
                 if let h = Recorder.shared.here { NavigationLink(value: Route.spot(Spot(lat: h.lat, lon: h.lon))) { ItemRow(icon: "clock.arrow.circlepath", color: .orange, title: "Buraya Ne Zaman Geldim?", subtitle: "Şu an bulunduğunuz yer") } }
+                NavigationLink(value: Route.explore) { ItemRow(icon: "cloud.fog.fill", color: .indigo, title: "Keşif Haritası", subtitle: "Gezdiğiniz yerler açılır, gerisi sisli") }
+                NavigationLink(value: Route.cities) { ItemRow(icon: "building.2.fill", color: .teal, title: "Şehirlerim", subtitle: "Her ildeki geçmişiniz") }
+                NavigationLink(value: Route.flights) { ItemRow(icon: "airplane", color: .pink, title: "Uçuşlarım", subtitle: "Bütün uçuşlar haritada") }
                 NavigationLink(value: Route.firsts) { ItemRow(icon: "flag.fill", color: .green, title: "İlkler", subtitle: "İlk kez gittiğiniz yerler") }
             } footer: { Text("Haritada herhangi bir yere basılı tutunca oradan geçtiğiniz günler çıkar.") }
             if list.isEmpty {

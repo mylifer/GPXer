@@ -54,7 +54,8 @@ final class History {
                 let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
                 let mine = cleared.filter { $0.to > from && $0.from < to }
                 let key = "5|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
-                if let o = old[name], o.key == key { out[name] = o; continue }
+                // Eski özetlerde uçuşun iki ucu yoktur: yalnızca o günler yeniden hesaplanır.
+                if let o = old[name], o.key == key, !o.day.trips.contains(where: { $0.mode == .flight && $0.ends == nil }) { out[name] = o; continue }
                 changed = true
                 autoreleasepool {
                     let track = LogStore.track(localDay: d, edits: myEdits)

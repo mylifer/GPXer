@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.12.0
+- Keşif Haritası: gezdiğiniz yerler açılır, gitmediğiniz yerler sisli kalır; her
+  ilin ve ilçenin yüzde kaçını gezdiğiniz yazar.
+- Şehirlerim: her ilde ilk ve son gidişiniz, kaç kez gidip kaç gün kaldığınız,
+  gezdiğiniz ilçeler, en çok durduğunuz yerler ve fotoğraflarınız.
+- Uçuşlarım: bütün uçuşlarınız haritada ve yıl yıl listede. Üçü de Yerler
+  sekmesindedir.
+- İlkler: aylar süren kayıtlarda da ilk gidişin günü kesin yazar.
+
 0.11.1
 - Fotoğraflardan geçmiş: kaydınızın olmadığı eski günlerde nerede olduğunuz,
   fotoğraflarınızın çekildiği yerlerden bulunur. Geçmiş > Fotoğraflardan'dan

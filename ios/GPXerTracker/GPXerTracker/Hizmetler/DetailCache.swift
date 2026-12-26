@@ -23,6 +23,11 @@ enum DetailCache {
         read(id, name: id + "#" + day, stamp: stamp, from: source) { $0.day(day) }
     }
 
+    /// Çok günlük kaydın gün gün ilçeleri ve uçuşları.
+    static func days(_ id: String, stamp: String, from source: PickedFolder?, _ districts: Districts?, _ airports: Airports?) -> RecordDays? {
+        read(id, name: id + "#gunler1-\(districts != nil)", stamp: stamp, from: source) { $0.days(districts: districts, airports: airports) }
+    }
+
     private static func read<T: Codable>(_ id: String, name: String, stamp: String, from source: PickedFolder?, _ make: (GPXReader) -> T?) -> T? {
         let key = "\(TrackDetail.rule)|\(TimeZone.current.identifier)|\(name)|\(stamp)", at = file(name)
         if let d = try? Data(contentsOf: at), let s = try? JSONDecoder().decode(Saved<T>.self, from: d), s.key == key { return s.detail }

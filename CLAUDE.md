@@ -63,7 +63,7 @@ SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/aracl
 
 - `swift-indir.py`: Linux'a Swift kurar.
 - `servis-stub.swift`: `Hizmetler/` dosyalarını Linux'ta tür denetiminden geçirir:
-  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache}.swift`
+  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache,LongRecords}.swift`
 - `hazirla.sh`: GitHub işlerinde benzeticiyi derlemeyle aynı anda açar, uygulamayı kurar.
 - `../parmak/`: kartı gerçek dokunuşla çeken deneme (XCUITest) ve kaydını kare kare dizen araç.
 - `derle.sh`: son gönderinin derlemesini bekler, hataları yazar (`gh` ister).
@@ -93,6 +93,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 ## Son durum (25 Aralık 2026)
 
 - Masaüstü **0.9.54** yayında: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.12.0** (derleme 27): kullanıcının ikinci seçimi (3, 4, 5): Şehirlerim
+  (`City`), Keşif Haritası (`Explored`, `FogRenderer`), Uçuşlarım (`Flight`).
+  Aylar süren dosyaların günleri `LongRecords` ile bir kez okunup saklanır.
 - iPhone **0.11.1** (derleme 26): fotoğraflardan geçmiş (`PhotoDay` çekirdekte,
   `PhotoLife` ve `PhotosView`). Kullanıcı açmadıkça çalışmaz, yalnızca ilgili ekran
   açılınca bakar, toplamlara katılmaz.
@@ -157,6 +160,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- Keşif haritası akıcı mı, yüzdeler inandırıcı mı? Uçuşlarda eksik ya da uydurma var mı?
 - "Fotoğraflardan" yanlış gün gösteriyor mu, kaç yeni gün buldu?
 - 0.10.10'da evde dururken zikzak bitti mi, pil düşüşü azaldı mı?
 - 0.10.9'da En Uzun Gün'ün kilometresi artık sabit mi?
@@ -171,6 +175,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Yapılabilecekler (istenmedi, sorulmadan başlanmaz)
 
-- Yıl özeti, kendiliğinden geziler, hayatım haritada (önerildi, seçilmedi).
+- Yıl özeti, kendiliğinden geziler, hayatım haritada, geçmişte bugün, nerede kaç
+  gece, boş günleri elle doldurma (önerildi, seçilmedi).
   Yol tarifi türü özellikler istenmiyor.
 - Nisan 2027'den önce Xcode 27 / iOS 27 SDK'ya geçiş (Apple zorunlu tutuyor).

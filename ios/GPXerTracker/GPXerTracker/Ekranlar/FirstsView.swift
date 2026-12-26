@@ -40,7 +40,7 @@ struct FirstsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         .task { regions.load(); archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
-        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(history.days.count)|\(regions.countries != nil)") { await load() }
+        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(LongRecords.shared.edition)|\(history.days.count)|\(regions.countries != nil)") { LongRecords.shared.load(); await load() }
     }
 
     private func row(_ f: First) -> some View {
@@ -70,9 +70,9 @@ struct FirstsView: View {
     }
 
     private func load() async {
-        let days = history.days, records = archive.records, lines = history.lines, countries = regions.countries, photos = await PhotoLife.shared.gaps()
+        let days = history.days, records = archive.records, lines = history.lines, countries = regions.countries, long = LongRecords.shared.days, photos = await PhotoLife.shared.gaps()
         let r = await Task.detached(priority: .userInitiated) { () -> Sums in
-            let districts = First.districts(days: days, records: records, photos: photos), provinces = First.provinces(districts)
+            let districts = First.districts(days: days, records: records, photos: photos, long: long), provinces = First.provinces(districts)
             var abroad: [First] = []
             if let t = provinces.last { abroad.append(First(name: "TR", day: t.day, until: t.until, origin: t.origin)) }
             for p in photos { abroad += p.countries.map { First(name: $0, day: p.day, origin: .photo) } }

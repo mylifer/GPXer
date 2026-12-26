@@ -132,13 +132,18 @@ public struct First: Identifiable, Equatable, Sendable {
     }
 
     /// İlçeler: "İlçe, İl".
-    public static func districts(days: [DaySummary], records: [ArchiveRecord], photos: [PhotoDay] = [], timeZone: TimeZone = .current) -> [First] {
+    public static func districts(days: [DaySummary], records: [ArchiveRecord], photos: [PhotoDay] = [], long: [String: RecordDays] = [:], timeZone: TimeZone = .current) -> [First] {
         var cal = Calendar(identifier: .gregorian), all: [First] = []
         cal.timeZone = timeZone
         for d in days { all += d.districts.map { First(name: $0, day: d.day, origin: .phone) } }
         for p in photos { all += p.districts.map { First(name: $0, day: p.day, origin: .photo) } }
         for r in records {
             guard !r.districts.isEmpty, let s = span(r, cal) else { continue }
+            // Dosyası okunan uzun kayıtta gün kesindir.
+            if s.until != nil, let l = long[r.id] {
+                for (d, list) in l.districts { all += list.map { First(name: $0, day: d, origin: .record(r.id)) } }
+                continue
+            }
             all += r.districts.map { First(name: $0, day: s.day, until: s.until, origin: .record(r.id)) }
         }
         return earliest(all)

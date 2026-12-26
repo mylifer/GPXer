@@ -114,18 +114,7 @@ struct PhotoDayView: View {
     private func page(_ d: PhotoDay) -> some View {
         List {
             if !photos.isEmpty {
-                Section {
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 8) {
-                            ForEach(photos) { p in
-                                Button { open = p } label: { PhotoThumb(photo: p, side: 240).frame(width: 90, height: 90).clipShape(.rect(cornerRadius: 12)) }.buttonStyle(.plain)
-                            }
-                        }
-                        .frame(height: 90)
-                    }
-                    .scrollIndicators(.hidden)
-                    .bareRow()
-                }
+                Section { PhotoStrip(photos: photos) { open = $0 }.bareRow() }
             }
             Section {
                 ForEach(Array(d.stops.enumerated()), id: \.offset) { _, s in

@@ -68,6 +68,8 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Uzun listede her öğe tek görünümdür (`HistoryRow`); `ForEach` içinde `if`
   bütün satırları birden kurdurur. Süzme ve aylara bölme arka plandadır.
 - Arkadayken arşiv okunmaz, harita durur.
+- Sis (`FogRenderer`) harita karesi başına sınırlı iş yapar: uzaktan bakınca
+  büyük kareler kullanılır. Süren bir çizim yoktur.
 - Bilgisayar kaydının ayrıntısı yalnızca ekranı (ya da ayı) açılınca dosyadan
   okunur ve saklanır (`DetailCache`); açılışta ve taramada hesap yapılmaz.
   Grafikler en çok 120 noktadır.

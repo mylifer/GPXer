@@ -206,6 +206,14 @@ final class Archive {
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, day: day, stamp: stamp, from: folder) }.value
     }
 
+    /// Çok günlük kaydın günleri ve uçuşları; bir kez okunur, saklanır.
+    func recordDays(_ id: String) async -> RecordDays? {
+        await loading?.value
+        guard let stamp = index.stamps[id] else { return nil }
+        let folder = Self.folder, districts = AppData.shared.districts, airports = AppData.shared.airports
+        return await Task.detached(priority: .utility) { DetailCache.days(id, stamp: stamp, from: folder, districts, airports) }.value
+    }
+
     /// Çok günlük kayıtta o yere gelinen günler; dosyaya ulaşılamazsa nil.
     func days(_ id: String, at spot: Spot) async -> [String]? {
         let folder = Self.folder

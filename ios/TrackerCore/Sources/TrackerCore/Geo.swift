@@ -32,12 +32,32 @@ public struct Districts: Sendable {
         }
     }
 
-    public func name(lat: Double, lon: Double) -> String? {
-        all.first { d in
-            lon >= d.box.w && lon <= d.box.e && lat >= d.box.s && lat <= d.box.n && d.polys.contains { rings in
-                Self.inside(lon, lat, rings[0]) && !rings.dropFirst().contains { Self.inside(lon, lat, $0) }
-            }
-        }?.key
+    private init(_ list: [District]) { all = list }
+
+    /// Yalnızca seçilen bölgeler.
+    public func only(_ keep: (String) -> Bool) -> Districts { Districts(all.filter { keep($0.key) }) }
+
+    public func name(lat: Double, lon: Double) -> String? { index(lat: lat, lon: lon).map { all[$0].key } }
+
+    func index(lat: Double, lon: Double) -> Int? { all.indices.first { contains($0, lat: lat, lon: lon) } }
+
+    func contains(_ i: Int, lat: Double, lon: Double) -> Bool {
+        let d = all[i]
+        return lon >= d.box.w && lon <= d.box.e && lat >= d.box.s && lat <= d.box.n && d.polys.contains { rings in
+            Self.inside(lon, lat, rings[0]) && !rings.dropFirst().contains { Self.inside(lon, lat, $0) }
+        }
+    }
+
+    /// Hepsini içine alan kutu.
+    public var bounds: (s: Double, w: Double, n: Double, e: Double) {
+        all.reduce((s: 999.0, w: 999.0, n: -999.0, e: -999.0)) { (min($0.s, $1.box.s), min($0.w, $1.box.w), max($0.n, $1.box.n), max($0.e, $1.box.e)) }
+    }
+
+    /// İzin bu bölgelerin çevresinden geçen bir noktası var mı (kaba, hızlı).
+    public func near(_ line: [Double]) -> Bool {
+        let b = bounds
+        for i in stride(from: 0, to: line.count - 1, by: 2) where line[i] >= b.s && line[i] <= b.n && line[i + 1] >= b.w && line[i + 1] <= b.e { return true }
+        return false
     }
 
     /// Ad vermek için: sadeleştirilmiş sınırın azıcık dışında (kıyıda, iskelede)
