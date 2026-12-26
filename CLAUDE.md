@@ -96,6 +96,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - iPhone **0.12.1** (derleme 28): 0.12.0'ın küçük düzeltmeleri. Açık temada ayar
   düğmesinin camı bazı benzetici görüntülerinde çizgili çıkıyor, aynı kodla
   ötekilerde düzgün; benzetici hatası olabilir, telefonda görülürse bakılmalı.
+  Yavaş benzeticide Pasaport'un **ilk** açılışı 18-27 sn boş kalıyor (uygulama %0-4
+  işlemci: ilk uydu görüntüsünü bekliyor), sonrakiler 2-5 sn; hızlı turda 1,4 sn.
+  Açık tema işi iki kez bunun ardından dondu. Telefonda yavaşlık bildirilirse bakılmalı.
 - iPhone **0.12.0** (derleme 27): kullanıcının ikinci seçimi (3, 4, 5): Şehirlerim
   (`City`), Keşif Haritası (`Explored`, `FogRenderer`), Uçuşlarım (`Flight`).
   Aylar süren dosyaların günleri `LongRecords` ile bir kez okunup saklanır.
@@ -142,7 +145,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   arka planda hazırlanır. `testHarita` 2.500 uydurma kayıtla haritada gezinir,
   yeni ve eski çizimi (`-eskiCizim YES`) karşılaştırır (`FrameMeter`).
   **Dikkat:** 0.12.0'a dek bu ölçüm okyanusun üstünde yapılmış (uzak kayıt haritayı
-  oraya ortalıyordu), sonuçları iz çizimini göstermez; `sahte-arsiv.py` düzeltildi.
+  oraya ortalıyordu), sonuçları iz çizimini göstermez. Ölçüm İstanbul'un şehir
+  sayfasına taşındı; `harita-*-bas` ve `harita-*` resimlerinde iz görünmeli.
 - iPhone **0.10.0** (derleme 14): Canlı Etkinlik yeniden çizildi (kullanıcının
   13 örnekten seçtiği "yan yana"): Island'da günün kilometresi, kilit ekranında
   yükselen çizgi ve saat çubukları (`DayChart`, `Widget/LiveArt.swift`). Parmak
