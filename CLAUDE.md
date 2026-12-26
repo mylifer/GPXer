@@ -68,6 +68,7 @@ SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/aracl
   `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache,LongRecords}.swift`
 - `hazirla.sh`: GitHub işlerinde benzeticiyi derlemeyle aynı anda açar, uygulamayı kurar.
 - `../parmak/`: kartı gerçek dokunuşla çeken deneme (XCUITest) ve kaydını kare kare dizen araç.
+- `cokme.py`: benzeticide oluşan çökme raporunun özetini iş günlüğüne yazar.
 - `derle.sh`: son gönderinin derlemesini bekler, hataları yazar (`gh` ister).
 - `ekranlar.sh`, `sayfa.py`: benzetici ekranlarını iş günlüğünden çıkarıp yan yana dizer.
 
