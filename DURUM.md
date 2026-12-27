@@ -4,7 +4,7 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.3** (derleme 57) hazırlanıyor. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
+- **Şu an:** iPhone **0.20.3** (derleme 57) derlendi, testleri geçti, TestFlight'a yükleniyor. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
   kayda güvenip yola çıkamıyorum." Üç günlük (25-27 Aralık) incelendi:
   - Kesin: kopma anında GPS'i kısan uygulama değildi (basınç kaydı sürüyor, yani tam güç istenmişti; uyku,
     yeniden açılma, ısı yok). `CLBackgroundActivitySession`'ın olup olmaması fark etmiyor.
@@ -15,8 +15,8 @@
     Kopmayı bitirdiği **doğrulanmadı**; pil ve ısı bedeli de ölçülmedi.
   - Günlüğe yeni notlar: "gps: en üst güç", "uydu koptu: … sn", "konum: araçtan (CarPlay)".
     2 m kademesi görülen 26 Aralık'ta da iki kısa kopma var: güç tek neden olmayabilir.
-- iPhone **0.20.2** (derleme 56) derlendi, testleri geçti; TestFlight'a
-  yükleniyor (iş 52181729307), "Kayıt ve veri" arkadan çalışıyor (iş 52181741596). Kullanıcı ham günlük atıp "araç sürüşü çok kötü
+- iPhone **0.20.2** (derleme 56) TestFlight'ta.
+  Kullanıcı ham günlük atıp "araç sürüşü çok kötü
   çizilmiş" dedi. Neden: yolun başında uydu 2,5 dk kaybolmuş; telefon birkaç saniyede bir ±30-100 m'lik ağ
   konumu vermiş, kaybolurken ve dönerken konum bir saniyede 20-45 m sıçramış, hepsi olduğu gibi birleştirilmiş.
   Artık araçta sıçramanın çevresindeki kaba ölçümler komşularının gidişine oturtulur (`Engine.drifted`,

@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.20.3
+- Araçtayken navigasyon uygulamalarının kullandığı en üst GPS gücü istenir; araca binince saniyeler
+  içinde açılır, inince kapanır. Uydu kopmalarını azaltması beklenir, pili biraz daha çok harcayabilir.
+- Uydu koparsa süresi ve telefonun o anki durumu ham günlüğe yazılır.
+
 0.20.2
 - Araçtayken uydu bağlantısı kısa süre kaybolunca yol artık çengelli ve zikzaklı çizilmez.
 - Geçmiş günler de yeni kuralla yeniden çizilir.
