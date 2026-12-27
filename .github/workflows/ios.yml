@@ -1,14 +1,26 @@
 name: iPhone
 
+# Her gönderide yalnızca derleme ve kayıt motoru çalışır (yaklaşık 10 dk). Uzun
+# benzetici denemeleri bütün projelerin paylaştığı 5 Mac'i kaplıyordu:
+#   - yeni sürümde "Kayıt ve veri", gecede bir hepsi (başlatan: ios-denemeler.yml)
+#   - elle: Actions → iPhone → Run workflow
+#   - gönderi notunda ayrı satırda "denemeler: …" (CLAUDE.md, Yayın)
 on:
   push:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "!ios/**/*.md", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "!ios/**/*.md", ".github/workflows/ios.yml"]
   workflow_dispatch:
+    inputs:
+      tur:
+        description: "hepsi: bütün denemeler. surum: yalnızca Kayıt ve veri"
+        type: choice
+        options: [hepsi, surum]
+        default: hepsi
 
+# Yeni gönderi eskisini iptal eder; sürüm ve gece denemeleri ayrı gruptadır, kesilmez.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.tur || 'gonderi' }}
   cancel-in-progress: true
 
 permissions:
@@ -67,7 +79,8 @@ jobs:
   deneme:
     name: Kayıt ve veri (benzetici)
     needs: sira
-    if: ${{ !contains(github.event.head_commit.message, 'denemeler:') }}
+    if: >-
+      ${{ inputs.tur == 'hepsi' || inputs.tur == 'surum' || contains(github.event.head_commit.message, fromJSON('"\ndenemeler: veri"')) }}
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
@@ -221,7 +234,13 @@ jobs:
   ekranlar:
     name: Ekranlar ${{ matrix.tema }} (benzetici)
     needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') && !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
+    # Not, kendi satırında ve ekran adlarıyla yazılınca ("denemeler: gun kapali").
+    if: >-
+      ${{ inputs.tur == 'hepsi' || (contains(github.event.head_commit.message, fromJSON('"\ndenemeler: "'))
+      && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: veri"'))
+      && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: ada"'))
+      && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: parmak"'))
+      && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: yuk"'))) }}
     runs-on: macos-26-intel
     timeout-minutes: 45
     strategy:
@@ -360,7 +379,8 @@ jobs:
   yuk:
     name: Yük (benzetici)
     needs: sira
-    if: "${{ contains(github.event.head_commit.message, 'denemeler: yuk') }}"
+    if: >-
+      ${{ contains(github.event.head_commit.message, fromJSON('"\ndenemeler: yuk"')) }}
     runs-on: macos-26-intel
     timeout-minutes: 75
     steps:
@@ -380,7 +400,8 @@ jobs:
   ada:
     name: Dynamic Island (benzetici)
     needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
+    if: >-
+      ${{ inputs.tur == 'hepsi' || contains(github.event.head_commit.message, fromJSON('"\ndenemeler: ada"')) }}
     runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
@@ -424,7 +445,8 @@ jobs:
   parmak:
     name: Kartı çekme (benzetici)
     needs: sira
-    if: "${{ !contains(github.event.head_commit.message, 'denemeler: ada') && !contains(github.event.head_commit.message, 'denemeler: yuk') }}"
+    if: >-
+      ${{ inputs.tur == 'hepsi' || contains(github.event.head_commit.message, fromJSON('"\ndenemeler: parmak"')) }}
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
