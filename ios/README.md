@@ -5,12 +5,12 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 
 | Özellik | Nasıl |
 | --- | --- |
-| GPXer klasörü | iCloud Drive'da tek bir klasör seçilir; bilgisayarda da (Ayarlar → GPXer klasörü) aynısı. Aktarma, iki yönlü eşitleme ve arşiv bunu kullanır; şifreli yedek ayrıdır. |
+| GPXer klasörü | iCloud Drive'da tek bir klasör seçilir; bilgisayarda da (Ayarlar → GPXer klasörü) aynısı. Aktarma, iki yönlü eşitleme, arşiv ve yedek bunu kullanır; parolalı yedek ayrıdır. |
 | Masaüstüne aktarma | Günün GPX'i GPXer klasörüne yazılır. Süren gün yolda 15 dakikada bir (uygulama öndeyken 5; düşük güçte ya da telefon ısındıysa 30) ve bir yere varınca yeniden yazılır; dosyadaki `gpxer:open` işareti gün bitince kalkar. Süren günü yalnızca 0.9.54 ve sonrası masaüstü alır (`live`), eskisine biten günler gider. Sonradan düzeltilen gün yeniden yazılır, masaüstü eskisinin yerine koyar; masaüstünde düzenlenmiş güne dokunmaz. Aktarılan günün sınırları saklanır: başka saat dilimine gidince arada saat kaybolmaz. |
 | İki yönlü eşitleme | Yer adları, notlar ve ulaşım türleri aynı klasördeki `GPXer-telefon/` üzerinden masaüstüyle (0.9.48 ve sonrası) eşitlenir. Her cihaz yalnızca kendi dosyasını yazar; her öğede en son değişiklik geçerlidir. |
 | Öğrenen ulaşım türü | Düzeltilen yolculuğun yolu saklanır; aynı yoldan benzer hızla yapılan yolculuklar (dönüş ve geçmiş günler dahil) o türü alır. |
 | İz düzeltme | Yolculuk ya da duruş silinir, duruşlar birleştirilir, duruşun yeri kaydırılır. Ham günlük değişmez, her düzeltme geri alınır. |
-| Yedek | Ham günlük, notlar, yerler, düzeltmeler ve sesler seçilen klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa yedek açılamaz. Klasörde başka bir telefonun yedeği varsa üzerine yazılmaz, önce içindekiler telefona eklenir. |
+| Yedek | GPXer klasörü seçiliyse ham günlük, notlar, yerler, düzeltmeler ve sesler altı saatte bir kendiliğinden `GPXer-telefon-yedek/<kutu>/` altına yazılır (sıkıştırılmış, şifresiz). Her kurulum yeni kutu açar, eskisinin üzerine yazılmaz; geri yükleme bütün kutuları birleştirir. İstenirse bunun yerine seçilen ayrı klasöre şifreli yazılır (parola → PBKDF2, dosya başına AES-GCM). Parola unutulursa o yedek açılamaz. |
 | Görünüm | Arkada tek harita, önünde yarım ya da tam boyda duran ve aşağı çekilince gezinme çubuğuna dek küçülen kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
 | Ayrıntılar | Gün, kayıt ve ay ekranlarında ortalama ve en yüksek hız, hareket süresi, tempo, tırmanış, iniş, en yüksek ve en alçak rakım, nabız; yol boyunca rakım ve hız grafiği. Uçuş ve durulan süre hıza katılmaz. |
 | Buraya ne zaman geldim? | Haritada basılı tutulan yerin (100 m, 500 m ya da 2 km) içinden geçilen günler: ilk ve son geliş, gün sayısı, telefonun günlerinde durulan süre. Aylar süren kayıtta hangi gün gelindiği dosyası okunarak bulunur; okunana dek kaydın tarih aralığı yazar. |

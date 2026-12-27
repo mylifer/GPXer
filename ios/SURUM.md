@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.5
+- Yedek kendiliğinden ve parolasız: GPXer klasörü seçiliyse bütün kayıtlar, notlar ve sesler
+  günde birkaç kez oraya yazılır. Geri yükleme Ayarlar > Yedek'te; eskisinin üzerine yazılmaz.
+- Parolalı yedek isteyen için duruyor.
+
 0.18.4
 - Geçmiş hafifledi. Ekrana her girişte bütün izler baştan hazırlanmaz, eskileri bellekte
   kalmaz; yürürken yalnızca bugünün izi yenilenir. Küçük resimler satır göründükçe çizilir.

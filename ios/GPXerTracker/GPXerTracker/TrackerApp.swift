@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Transfer.shared.choose(d)
             let y = d.appending(path: "yedek", directoryHint: .isDirectory)
             try? FileManager.default.createDirectory(at: y, withIntermediateDirectories: true)
-            Task { await Backup.shared.enable(folder: y, password: "deneme-parola") }
+            // `-parolasiz YES`: yedek GPXer klasörüne kendiliğinden yazılır.
+            if UserDefaults.standard.bool(forKey: "parolasiz") { Backup.shared.unseal() } else { Task { await Backup.shared.enable(folder: y, password: "deneme-parola") } }
         }
         if UserDefaults.standard.bool(forKey: "rota") {
             recorder.startGuide(name: "Deneme rotası", line: [(41.0082, 28.9784), (41.0122, 28.9760), (41.0170, 28.9740), (41.0400, 28.9800)])
@@ -47,6 +48,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 guard let j = AppData.shared.journeys.first else { return }
                 let c = await JourneyContent.load(j), to = LogStore.documents.appending(path: "deneme")
                 for u in [try await JourneyExport.pdf(c), try await JourneyExport.image(c)] { try Data(contentsOf: u).write(to: to.appending(path: "gezi.\(u.pathExtension)")) }
+            }
+        }
+        if UserDefaults.standard.bool(forKey: "geriyukleAcik") {
+            Task {
+                for _ in 0..<60 where !AppData.shared.ready || Backup.shared.busy { try? await Task.sleep(for: .seconds(1)) }
+                _ = await Backup.shared.restoreOpen()
             }
         }
         if UserDefaults.standard.bool(forKey: "geriyukle") {

@@ -54,6 +54,7 @@ final class Transfer {
             save()
             error = nil
             sendFinishedDays()
+            Backup.shared.folderChanged()
         } catch { self.error = error.localizedDescription }
     }
 

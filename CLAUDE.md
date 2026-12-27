@@ -103,6 +103,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.5** (derleme 49): kullanıcının yedeği kapalıydı, parola istemedi: GPXer
+  klasörü seçiliyse yedek kendiliğinden ve şifresiz yazılır (`OpenVault`,
+  `GPXer-telefon-yedek/<kutu>/`, altı saatte bir). Kutunun adı `veri/yedeklenen-acik.json`'da
+  durur: kayıtlar kaybolursa yeni kutu açılır, eskisinin üzerine yazılmaz. Geri yükleme
+  kendiliğinden değil, Ayarlar'dan. Parolalı yedek (`Vault`) seçenek olarak durur.
+  Gerçek telefonda denenmedi. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
+  açılmaz olduğu söylendi (ayda bir kendiliğinden yükleme ya da App Store); karar vermedi.
 - iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
   öndeyken donup kapanmış). Sekmeye her girişte liste ve bütün izler yeniden hazırlanıyor,
   dört eski dizin bellekte kalıyordu: artık anahtar değişmedikçe hazırlanmaz (`Listed`),
@@ -307,6 +314,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.18.5'te Ayarlar > Yedek'te "Son Yedek" doluyor mu, geri yükleme "Geri yüklendi" diyor mu?
 - 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).
 - 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?

@@ -168,6 +168,23 @@ jobs:
           sim launch "$UDID" $ID -deneme YES -yedekKasa baska
           don
           grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
+          # Parolasız yedek: GPXer klasörüne kendiliğinden yazılır, oradan aynen döner.
+          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
+          sim launch "$UDID" $ID -deneme YES -parolasiz YES
+          for i in $(seq 1 90); do
+            A=$(ls "$D"/GPXer-telefon-yedek/*/"ham-$GUN.yedek" 2>/dev/null | head -1) || true
+            if [ -n "$A" ] && [ -f "$(dirname "$A")/veri-notlar.yedek" ]; then break; fi
+            sleep 2
+          done
+          python3 - "$A" out/once.jsonl <<'PY'
+          import sys, zlib
+          assert zlib.decompress(open(sys.argv[1], "rb").read(), -15) == open(sys.argv[2], "rb").read()
+          PY
+          sinirli 60 xcrun simctl terminate "$UDID" $ID || true
+          rm -rf "$DATA/Documents/ham" "$DATA/Documents/veri"
+          sim launch "$UDID" $ID -deneme YES -parolasiz YES -geriyukleAcik YES
+          don
+          grep -q 'Kahve' "$DATA/Documents/veri/notlar.json"
           python3 - "$DATA/Documents" "$GUN" <<'PY'
           import json, sys, time
           for i in range(60):

@@ -155,27 +155,40 @@ private struct FolderSettings: View {
 
 private struct BackupSettings: View {
     @State private var backup: BackupSheet.Purpose?
+    @State private var asking = false
+    @State private var done = false
     private var vault: Backup { .shared }
+    private var shared: Bool { Transfer.shared.folderName != nil }
 
     var body: some View {
         Form {
             Section {
                 if vault.isOn {
-                    LabeledContent("Klasör", value: vault.folderName ?? "")
+                    LabeledContent("Klasör", value: vault.place ?? "")
                     LabeledContent("Son Yedek", value: vault.last?.formatted(date: .abbreviated, time: .shortened) ?? "–")
                     Button("Şimdi Yedekle") { vault.now() }.disabled(vault.busy)
-                } else { Button("Şifreli Yedeği Aç…") { backup = .enable } }
-                Button("Yedekten Geri Yükle…") { backup = .restore }
+                } else if shared { Button("Yedeklemeyi Aç") { vault.turnOn() } } else { NavigationLink("GPXer Klasörünü Seç") { FolderSettings() } }
+                if shared { Button("Yedekten Geri Yükle") { asking = true }.disabled(vault.busy) }
                 if let s = vault.status { HStack { ProgressView(); Text(s) } }
                 if let e = vault.error { Text(e).font(.footnote).foregroundStyle(.orange) }
+                if done { Label("Geri yüklendi", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             } footer: {
-                Text("Bütün kayıtlarınız, yalnızca sizin bildiğiniz parolayla şifrelenip seçtiğiniz klasöre yazılır. Yeni telefonda aynı klasör ve parolayla geri gelir.")
+                Text(vault.sealed
+                    ? "Bütün kayıtlarınız parolanızla şifrelenip seçtiğiniz klasöre yazılır."
+                    : "Bütün kayıtlarınız günde birkaç kez kendiliğinden GPXer klasörüne yazılır. Yeni telefonda aynı klasörü seçip buradan geri yükleyin. Dosyalar şifreli değildir: klasörü başkasıyla paylaşmayın.")
             }
-            if vault.isOn { Section { Button("Yedeklemeyi Kapat", role: .destructive) { vault.turnOff() } } }
+            Section {
+                if vault.sealed { Button("Parolayı Kaldır") { vault.unseal() }.disabled(vault.busy) } else { Button("Parola Koy…") { backup = .enable }.disabled(vault.busy) }
+                Button("Parolalı Yedekten Geri Yükle…") { backup = .restore }.disabled(vault.busy)
+            } footer: { Text("Parolalı yedek ayrı bir klasöre yazılır. Parola unutulursa açılamaz.") }
+            if vault.isOn { Section { Button("Yedeklemeyi Kapat", role: .destructive) { vault.turnOff() }.disabled(vault.busy) } }
         }
         .navigationTitle("Yedek")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $backup) { BackupSheet(purpose: $0) }
+        .confirmationDialog("Yedek geri yüklensin mi?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Geri Yükle") { Task { done = await vault.restoreOpen() } }
+        } message: { Text("Bu telefondaki kayıtlar silinmez, eksikler eklenir.") }
     }
 }
 

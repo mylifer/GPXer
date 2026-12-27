@@ -5,21 +5,32 @@ import Observation
 import Security
 import TrackerCore
 
-/// Şifreli yedek: ham günlükler, kullanıcının verdiği bilgiler ve sesler,
-/// seçilen klasörde (iCloud Drive) `GPXer-yedek/` altında tutulur. Anahtar
-/// paroladan üretilir; parola hiçbir yere yazılmaz, unutulursa yedek açılamaz.
+/// Yedek: ham günlükler, kullanıcının verdiği bilgiler ve sesler.
+///
+/// GPXer klasörü seçiliyse kendiliğinden, parolasız yazılır: `OpenVault`.
+/// İstenirse bunun yerine seçilen başka klasörde `GPXer-yedek/` altında şifreli
+/// tutulur (`Vault`). Anahtar paroladan üretilir; parola hiçbir yere yazılmaz,
+/// unutulursa o yedek açılamaz.
 @MainActor @Observable
 final class Backup {
     static let shared = Backup()
     nonisolated static let folder = PickedFolder(key: "yedekKlasoru")
 
+    /// Şifreli yedeğin klasörü.
     private(set) var folderName: String?
+    /// Kullanıcı yedeklemeyi kapattı.
+    private(set) var off = UserDefaults.standard.bool(forKey: "yedekKapali") {
+        didSet { UserDefaults.standard.set(off, forKey: "yedekKapali") }
+    }
     private(set) var last = UserDefaults.standard.object(forKey: "sonYedek") as? Date
     private(set) var status: String?
     private(set) var error: String?
     private(set) var busy = false
     @ObservationIgnored private var store = JSONStore<[String: String]>("yedeklenen")
     @ObservationIgnored private var done: [String: String] = [:]
+    @ObservationIgnored private var openStore = JSONStore<OpenVault.State>("yedeklenen-acik")
+    /// GPXer klasörü değişince artar: eskisine süren yazmanın sonucu sayılmaz.
+    @ObservationIgnored private var generation = 0
 
     private init() { folderName = Self.folder.url?.lastPathComponent }
 
@@ -29,7 +40,11 @@ final class Backup {
         set { UserDefaults.standard.set(newValue, forKey: "yedekKasa") }
     }
 
-    var isOn: Bool { folderName != nil && Vault.key != nil }
+    /// Parolalı yedek açık.
+    var sealed: Bool { folderName != nil && Vault.key != nil }
+    var isOn: Bool { sealed || !off && Transfer.shared.folderName != nil }
+    /// Yedeğin yazıldığı klasör.
+    var place: String? { sealed ? folderName : Transfer.shared.folderName }
 
     /// Yedeklemeyi açar. Klasörde yedek varsa aynı parola gerekir.
     @discardableResult
@@ -58,6 +73,7 @@ final class Backup {
             done = [:]
             _ = store.load()
             store.save(done)
+            off = false
         } catch {
             Self.folder.clear()
             folderName = nil
@@ -68,11 +84,42 @@ final class Backup {
         return true
     }
 
-    func turnOff() {
+    /// Parolalı yedek bırakılır, parolasız olan sürer. Yazılmış dosyalar silinmez.
+    func unseal() {
+        guard !busy else { return }
         Self.folder.clear()
         Vault.forget()
         folderName = nil
         error = nil
+        setLast(nil)
+        now()
+    }
+
+    func turnOff() {
+        guard !busy else { return }
+        off = true
+        Self.folder.clear()
+        Vault.forget()
+        folderName = nil
+        error = nil
+    }
+
+    func turnOn() { off = false; now() }
+
+    /// Başka GPXer klasörü seçildi: orada hiçbir şey yok sayılır.
+    func folderChanged() {
+        generation += 1
+        _ = openStore.load()
+        openStore.save(OpenVault.State())
+        guard !sealed else { return }
+        error = nil
+        setLast(nil)
+        now()
+    }
+
+    private func setLast(_ d: Date?) {
+        last = d
+        UserDefaults.standard.set(d, forKey: "sonYedek")
     }
 
     /// Kendiliğinden: en çok altı saatte bir.
@@ -85,7 +132,49 @@ final class Backup {
         guard isOn, !busy else { return }
         busy = true
         error = nil
-        Task { await write(); busy = false; status = nil }
+        Task {
+            var tried = generation - 1
+            // Yazarken klasör değiştiyse yenisine de yazılır.
+            while tried != generation, isOn { tried = generation; if sealed { await write() } else { await writeOpen() } }
+            busy = false
+            status = nil
+        }
+    }
+
+    /// Parolasız yedek, GPXer klasörüne.
+    private func writeOpen() async {
+        let started = generation
+        let old = openStore.load() ?? OpenVault.State()
+        guard openStore.loaded else { return }
+        status = "Yedekleniyor…"
+        let r = await Task.detached(priority: .utility) { () -> (state: OpenVault.State, error: String?) in
+            var out = old
+            do {
+                try Transfer.folder.use { root in
+                    let dir = root.appending(path: OpenVault.name, directoryHint: .isDirectory).appending(path: old.box, directoryHint: .isDirectory)
+                    // Klasör silinmişse her şey baştan yazılır.
+                    if !FileManager.default.fileExists(atPath: dir.path) { out.done = [:] }
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    try Self.copy(&out.done) { name, d in try Coordinated.write(OpenVault.pack(d), to: dir.appending(path: name + OpenVault.ext)) }
+                }
+                return (out, nil)
+            } catch { return (out, error.localizedDescription) }
+        }.value
+        guard started == generation else { return }
+        openStore.save(r.state)
+        error = r.error
+        if r.error == nil { setLast(Date()) }
+    }
+
+    /// Son yedekten beri değişen dosyaları yazar.
+    private nonisolated static func copy(_ done: inout [String: String], _ write: (String, Data) throws -> Void) throws {
+        for (name, url) in sources() {
+            guard let a = try? FileManager.default.attributesOfItem(atPath: url.path), let size = a[.size] as? Int else { continue }
+            let stamp = "\(size)|\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+            if done[name] == stamp { continue }
+            try autoreleasepool { try write(name, Data(contentsOf: url)) }
+            done[name] = stamp
+        }
     }
 
     private func write() async {
@@ -99,16 +188,7 @@ final class Backup {
                 try Self.folder.use { root in
                     let dir = try Vault.folder(in: root)
                     id = Vault.id(in: root)
-                    for (name, url) in Self.sources() {
-                        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path), let size = a[.size] as? Int else { continue }
-                        let stamp = "\(size)|\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
-                        if out[name] == stamp { continue }
-                        try autoreleasepool {
-                            let sealed = try Vault.seal(Data(contentsOf: url), name: name, key: key)
-                            try Coordinated.write(sealed, to: dir.appending(path: name + Vault.ext))
-                        }
-                        out[name] = stamp
-                    }
+                    try Self.copy(&out) { name, d in try Coordinated.write(Vault.seal(d, name: name, key: key), to: dir.appending(path: name + Vault.ext)) }
                 }
                 return (out, id, nil)
             } catch { return (out, id, error.localizedDescription) }
@@ -117,9 +197,8 @@ final class Backup {
         store.save(done)
         error = r.error
         if r.error == nil {
-            last = Date()
             if let id = r.id { Self.known = id }
-            UserDefaults.standard.set(last, forKey: "sonYedek")
+            setLast(Date())
         }
     }
 
@@ -146,7 +225,7 @@ final class Backup {
             defer { if ok { u.stopAccessingSecurityScopedResource() } }
             let (key, names) = try await Task.detached { (try Vault.open(in: u, password: password, create: false), Vault.names(in: u)) }.value
             let bad = await load(u, names, key)
-            if bad > 0 { error = "\(bad) dosya okunamadı; internet varken yeniden deneyin." }
+            if bad > 0 { error = Self.unread(bad) }
             return bad == 0
         } catch {
             self.error = error.localizedDescription
@@ -154,8 +233,31 @@ final class Backup {
         }
     }
 
-    /// Yedekteki dosyaları buradakilere ekler; okunamayanların sayısını döner.
+    /// GPXer klasöründeki parolasız yedekler, eski telefonlarınkiler dahil.
+    func restoreOpen() async -> Bool {
+        guard !busy, AppData.shared.ready, let u = Transfer.folder.url else { return false }
+        busy = true
+        error = nil
+        status = "Yedek açılıyor…"
+        defer { busy = false; status = nil }
+        let ok = u.startAccessingSecurityScopedResource()
+        defer { if ok { u.stopAccessingSecurityScopedResource() } }
+        let all = await Task.detached { OpenVault.all(in: u) }.value
+        guard !all.isEmpty else { error = Vault.Failure.missing.localizedDescription; return false }
+        var bad = 0
+        for b in all { bad += await load(b.names) { n in try OpenVault.unpack(Coordinated.read(b.dir.appending(path: n + OpenVault.ext))) } }
+        if bad > 0 { error = Self.unread(bad) }
+        return bad == 0
+    }
+
+    private static func unread(_ n: Int) -> String { "\(n) dosya okunamadı; internet varken yeniden deneyin." }
+
     private func load(_ u: URL, _ names: [String], _ key: SymmetricKey) async -> Int {
+        await load(names) { n in try Vault.unseal(Coordinated.read(Vault.folder(in: u).appending(path: n + Vault.ext)), name: n, key: key) }
+    }
+
+    /// Yedekteki dosyaları buradakilere ekler; okunamayanların sayısını döner.
+    private func load(_ names: [String], _ read: @escaping @Sendable (String) throws -> Data) async -> Int {
         var bad = 0, edits = true
         // Önce kullanıcının bilgileri: günler düzeltmeleri olmadan aktarılmasın.
         let order = names.filter { $0.hasPrefix("veri-") } + names.filter { !$0.hasPrefix("veri-") }
@@ -163,10 +265,7 @@ final class Backup {
         Recorder.shared.flush()
         for (i, n) in order.enumerated() {
             status = "Geri yükleniyor: \(i + 1) / \(order.count)"
-            let d = await Task.detached { () -> Data? in
-                guard let dir = try? Vault.folder(in: u), let c = try? Coordinated.read(dir.appending(path: n + Vault.ext)) else { return nil }
-                return try? Vault.unseal(c, name: n, key: key)
-            }.value
+            let d = await Task.detached { try? read(n) }.value
             guard let d, place(n, d) else {
                 bad += 1
                 if n == "veri-duzeltmeler" { edits = false }
@@ -220,6 +319,32 @@ final class Backup {
     }
 }
 
+/// Parolasız yedek: GPXer klasöründe `GPXer-telefon-yedek/<kutu>/`. Kutunun adı
+/// telefondaki kayıtların yanında durur: uygulama silinip kurulur, telefon değişir
+/// ya da kayıtlar kaybolursa yeni kutu açılır, eskisinin üzerine yazılmaz.
+enum OpenVault {
+    static let name = "GPXer-telefon-yedek", ext = ".yedek"
+
+    struct State: Codable, Sendable {
+        /// "2026-12-27-3F9A2C"
+        var box = "\(LogStore.dayName(Date()))-\(UUID().uuidString.prefix(6))"
+        /// Yazılan dosya → boyutu ve değişme zamanı.
+        var done: [String: String] = [:]
+    }
+
+    /// Klasördeki yedekler, yeniden eskiye: aynı öğede yeni olan geçerlidir.
+    static func all(in root: URL) -> [(dir: URL, names: [String])] {
+        let top = root.appending(path: name, directoryHint: .isDirectory)
+        return ((try? FileManager.default.contentsOfDirectory(atPath: top.path)) ?? []).sorted(by: >).map { n in
+            let dir = top.appending(path: n, directoryHint: .isDirectory)
+            return (dir, Vault.names(at: dir, ext))
+        }.filter { !$0.names.isEmpty }
+    }
+
+    static func pack(_ d: Data) throws -> Data { d.isEmpty ? d : try (d as NSData).compressed(using: .zlib) as Data }
+    static func unpack(_ d: Data) throws -> Data { d.isEmpty ? d : try (d as NSData).decompressed(using: .zlib) as Data }
+}
+
 /// Yedeğin şifrelemesi: paroladan PBKDF2 ile anahtar, dosya başına AES-GCM.
 enum Vault {
     static let ext = ".gpxyedek"
@@ -248,7 +373,11 @@ enum Vault {
 
     /// Yedekteki dosyaların adları.
     static func names(in root: URL) -> [String] {
-        guard let dir = try? folder(in: root), let all = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+        (try? folder(in: root)).map { names(at: $0, ext) } ?? []
+    }
+
+    static func names(at dir: URL, _ ext: String) -> [String] {
+        guard let all = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
         // Henüz inmemiş iCloud dosyası: ".ad.gpxyedek.icloud"
         return all.map { $0.hasPrefix(".") && $0.hasSuffix(".icloud") ? String($0.dropFirst().dropLast(7)) : $0 }
             .filter { $0.hasSuffix(ext) }.map { String($0.dropLast(ext.count)) }.sorted()
@@ -292,15 +421,12 @@ enum Vault {
 
     /// Dosyanın adı da doğrulanır: yedekteki dosyalar yer değiştirilemez.
     static func seal(_ d: Data, name: String, key: SymmetricKey) throws -> Data {
-        // Boş veri sıkıştırılamaz.
-        let packed = d.isEmpty ? Data() : try (d as NSData).compressed(using: .zlib) as Data
-        guard let c = try AES.GCM.seal(packed, using: key, authenticating: Data(name.utf8)).combined else { throw Failure.broken }
+        guard let c = try AES.GCM.seal(OpenVault.pack(d), using: key, authenticating: Data(name.utf8)).combined else { throw Failure.broken }
         return c
     }
 
     static func unseal(_ c: Data, name: String, key: SymmetricKey) throws -> Data {
-        let packed = try AES.GCM.open(AES.GCM.SealedBox(combined: c), using: key, authenticating: Data(name.utf8))
-        return packed.isEmpty ? Data() : try (packed as NSData).decompressed(using: .zlib) as Data
+        try OpenVault.unpack(AES.GCM.open(AES.GCM.SealedBox(combined: c), using: key, authenticating: Data(name.utf8)))
     }
 
     // MARK: Anahtar zinciri

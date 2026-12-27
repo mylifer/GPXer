@@ -15,3 +15,4 @@ extension URL { static var cachesDirectory: URL { temporaryDirectory }; static v
     static let shared = Recorder()
     @discardableResult func live(start: Bool = false, again: Bool = false) -> Task<Void, Never>? { nil }
 }
+@MainActor final class Backup { static let shared = Backup(); func folderChanged() {} }
