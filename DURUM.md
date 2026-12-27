@@ -6,7 +6,7 @@
 
 - **Şu an:** 0.19.3 TestFlight'ta, yarım iş yok. Benzeticide `dokun` ve `dokun-geri` iki
   temada düzgün: kart yarıya iniyor, yolun tamamı görünüyor, geri dönünce liste tam boy.
-  "Kayıt ve veri" (iş 52129383057) sürüyor; kalırsa sonraki sürümde düzeltilir.
+  "Kayıt ve veri" de geçti (iş 52129383057).
   Sıradaki adım: kullanıcının geri bildirimi.
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
