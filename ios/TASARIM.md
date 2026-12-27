@@ -24,11 +24,13 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 - Bütün listeler sistemin gruplu listesidir (`screenList()`); elle çerçeve,
   gölge ve renk geçişi yoktur. Renkli kart Pasaport'tadır; öteki ekranlarda
-  yalnızca **bir** tane olur (günün kartı, Gezilen Bölgeler).
+  yalnızca **bir** tane olur (günün kartı, Gezdiğim Yerler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
-- Yolu olan ekran (gün, kayıt, gezi) açılınca kart tam boydaysa yarıya iner ki yol
-  haritada görünsün; geri dönünce liste eski boyundadır (`Nav.opened`).
+- Aynı bilgiyi gösteren ikinci ekran açılmaz: yenisi varolanın seçeneği ya da sırası olur.
+  Yerler'de üç giriş vardır: Gezdiğim Yerler, Yolculuklar, Rekorlar; altında Durduğum Yerler.
+- Asıl bilgisi haritada olan ekran (gün, kayıt, gezi, Gezdiğim Yerler, Yolculuklar) açılınca kart tam boydaysa yarıya iner ki harita
+  görünsün; geri dönünce liste eski boyundadır (`Nav.opened`).
 - Kaydın adı nereden nereye gidildiğidir (`RouteName`): "Bornova → Çeşme". Dosya adı,
   yalnız yıl ya da sıra numarası başlık olmaz; kullanıcının verdiği ad korunur.
 - Listede bölümün köşesi yuvarlak kesilir: kenara dayanan yazı 12 punto içeride durur.

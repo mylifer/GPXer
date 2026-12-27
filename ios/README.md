@@ -14,19 +14,17 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Görünüm | Arkada tek harita, önünde yarım ya da tam boyda duran ve aşağı çekilince gezinme çubuğuna dek küçülen kart; Bugün, Geçmiş, Yerler ve Pasaport kartın içindedir. Kurallar [TASARIM.md](TASARIM.md) içinde. |
 | Ayrıntılar | Gün, kayıt ve ay ekranlarında ortalama ve en yüksek hız, hareket süresi, tempo, tırmanış, iniş, en yüksek ve en alçak rakım, nabız; yol boyunca rakım ve hız grafiği. Uçuş ve durulan süre hıza katılmaz. |
 | Buraya ne zaman geldim? | Haritada basılı tutulan yerin (100 m, 500 m ya da 2 km) içinden geçilen günler: ilk ve son geliş, gün sayısı, telefonun günlerinde durulan süre. Aylar süren kayıtta hangi gün gelindiği dosyası okunarak bulunur; okunana dek kaydın tarih aralığı yazar. |
-| Keşif Haritası | Dünya ~460 m'lik karelere bölünür, içinden geçilen kare açılır, gerisi sislidir (`Explored`); il ve ilçelerin gezilen payı. Uçuşlar sayılmaz. |
-| Şehirlerim | Her ildeki gidişler, gün sayısı, ilçeler, durulan yerler, fotoğraflar (`City`). |
-| Uçuşlarım | Uçuşlar haritada yay, listede yıl yıl (`Flight`). Telefonun günlerinde kayıttan; bilgisayarın kayıtlarında hızdan ve iki havalimanı arasındaki boşluktan bulunur, eksik olabilir. |
-| Yollarım | Şehirler arasında kaç kez gidip gelindiği, ilki, en hızlısı (`Road`). Bir şehirde toplam iki saatten az durmak moladır. Saatler bilgisayar kayıtlarının dosyasından bir kez okunur (`Trace`, `Traces`); okunana dek kısa kaydın iki ucu kullanılır. Arada kayıt yoksa yolculuk sayılmaz. |
+| Gezdiğim Yerler | Ülkeler, iller ve ilçeler tek ekranda (`VisitedView`): kaçına gidildiği, ne kadarının gezildiği, gün sayısı, ilk gidiş, gidilmeyenler. Sıra ve harita (boyalı ya da sisli) sağ üstteki menüdedir. Dünya ~460 m'lik karelere bölünür, içinden geçilen kare gezilmiştir (`Explored`); uçuşlar sayılmaz. |
+| İl sayfası | Bir ildeki gidişler, gün sayısı, ilçeler, durulan yerler, fotoğraflar (`City`). |
+| Yolculuklar: Uçuşlar | Uçuşlar haritada yay, listede yıl yıl (`Flight`). Telefonun günlerinde kayıttan; bilgisayarın kayıtlarında hızdan ve iki havalimanı arasındaki boşluktan bulunur, eksik olabilir. |
+| Yolculuklar: Yollar | Şehirler arasında kaç kez gidip gelindiği, ilki, en hızlısı (`Road`). Bir şehirde toplam iki saatten az durmak moladır. Saatler bilgisayar kayıtlarının dosyasından bir kez okunur (`Trace`, `Traces`); okunana dek kısa kaydın iki ucu kullanılır. Arada kayıt yoksa yolculuk sayılmaz. |
 | Rekorlar | En kuzey, güney, doğu ve batı nokta, evden en uzak yer, en yüksek rakım, arka arkaya yola çıkılan günler (`Bests`). Ev, "Ev" adlı yer, yoksa en çok kalınandır. Rakım için bütün dosyalar bir kez okunur; tek ölçümün sıçraması ve uçaktaki yükseklik sayılmaz. |
 | Fotoğraflardan geçmiş | Açılırsa, kaydı olmayan günlerde fotoğraf çekilen yerler gösterilir (`PhotoDay`, `PhotoLife`). Yalnızca yer ve saat okunur, resimler açılmaz; aynı gün yetişilemeyecek kadar uzaktaki (başkasından gelen) fotoğraf atılır, yanlış gün elle çıkarılır. Kilometrelere katılmaz. |
-| İlkler | Ülke, il ve ilçelere ilk gidişler, yıl yıl. |
 | Pasaport | Haftanın, ayın, yılın ve bütün zamanların renkli kartları: izlerin haritası, illerin ve ülkelerin damgaları, gezilen iller, en uzun gün, ulaşım, yerler. Resimler kullanıcının verisinden çizilir. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Resim olarak paylaşılır. |
-| Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
+| Durduğum Yerler | Yerler sekmesinde: bu hafta, bu ay, bu yıl ya da bütün zamanlarda her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
 | Geçen yıllarda bugün | Kendi günlerinden ve arşivden: nereden nereye, tam tarih ve saatler. |
 | Geziler | Birkaç gün bir gezide toplanır; PDF ya da resim olarak paylaşılır. Gizli yerler her zaman çıkarılır. |
-| Bölge haritası | Gezilen ülke, il ve ilçeler boyanır, yüzdesi yazar. |
 | Rota izleme | Eski bir iz izlenir; dört ölçüm ve 15 sn süren sapmada bildirim gelir. GPS izleme boyunca açık kalır. |
 | Siri ve Kısayollar | Buraya not, bugün ne kadar, kaydı başlat/durdur; Eylem düğmesine de atanabilir. |
 | Kayıt güvencesi | Uygulama 45 dakika ses vermezse, kayıt kapalı unutulursa, izin değişirse ya da disk dolarsa bildirim. "Sustu" bildirimi önceden kurulup ertelenir; uygulama ölse de çalar. |

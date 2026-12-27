@@ -12,49 +12,6 @@ extension City {
     @MainActor static var key: String { "\(Archive.shared.edition)|\(LongRecords.shared.edition)|\(PhotoLife.shared.edition)|\(History.shared.past)|\(AppData.shared.districts != nil)" }
 }
 
-/// Gidilen iller: çok gün geçirilenden aza.
-struct CitiesView: View {
-    @State private var cities: [City]?
-
-    var body: some View {
-        List {
-            if let cities {
-                if cities.isEmpty { ContentUnavailableView(History.shared.loading || Archive.shared.progress != nil ? "Okunuyor…" : "Henüz şehir yok", systemImage: "building.2").bareRow() }
-                if let s = Exploring.shared.shares, !cities.isEmpty {
-                    Section {
-                        FactGrid(facts: [Fact(label: "Gidilen İl", value: "\(cities.count) / \(max(cities.count, s.wards.count))"), Fact(label: "Gezilen Alan", value: Explored.Share.km2(s.provinces.reduce(0) { $0 + $1.area }))])
-                    } footer: { Text("Yüzde, ilin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır.") }
-                }
-                Section {
-                    ForEach(cities) { c in
-                        NavigationLink(value: Route.city(c.name)) {
-                            ShareRow(icon: "building.2.fill", title: c.name, subtitle: "\(c.districts.count)\((Exploring.shared.shares?.wards[c.name]).map { " / \($0)" } ?? "") ilçe · \(c.days) gün", share: Exploring.shared.province(c.name))
-                        }
-                    }
-                }
-            } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
-        }
-        .screenList()
-        .navigationTitle("Şehirlerim")
-        .navigationBarTitleDisplayMode(.inline)
-        .stage(scene)
-        .task { Regions.shared.load(); Archive.shared.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
-        .task(id: City.key) {
-            LongRecords.shared.load()
-            let c = await City.collect()
-            if !Task.isCancelled { cities = c }
-        }
-        .task(id: Exploring.key) { await Exploring.shared.load() }
-    }
-
-    private var scene: MapScene {
-        let areas = Regions.shared.provinces, key = "sehirler-\(cities?.count ?? 0)-\(areas != nil)"
-        var s = MapScene(key: key, fitKey: key)
-        if let areas, let cities { s.regions = .init(id: key, areas: areas, seen: Set(cities.map(\.name)), onlySeen: false) } else { s.fit = .none }
-        return s
-    }
-}
-
 /// Bir ildeki bütün geçmiş: gidişler, ilçeler, durulan yerler, fotoğraflar.
 struct CityView: View {
     let name: String

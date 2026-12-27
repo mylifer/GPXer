@@ -4,16 +4,15 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** 0.19.3 TestFlight'ta, yarım iş yok. Benzeticide `dokun` ve `dokun-geri` iki
-  temada düzgün: kart yarıya iniyor, yolun tamamı görünüyor, geri dönünce liste tam boy.
-  "Kayıt ve veri" de geçti (iş 52129383057).
-  Sıradaki adım: **sadeleştirme**. Kullanıcı "başla, önce HTML olarak göster" dedi; öncesi/sonrası
-  sayfası gösterildi, onayı bekleniyor, uygulama kodu değişmedi. Plan (hiçbir özellik silinmez):
-  Gezilen Bölgeler + Keşif Haritası + Şehirlerim + İlkler → tek "Gezdiğim Yerler" (Ülke/İl/İlçe;
-  sıra ve sisli harita menüde). Uçuşlarım + Yollarım → "Yolculuklar". "Buraya Ne Zaman Geldim?" →
-  Durduğum Yerler'in ilk satırı; dönem o bölümün menüsünde (hafta/ay/yıl/tümü). Geçmiş'te Kaynak ve
-  Fotoğraflardan → Süz menüsü. Pasaport'tan Gezilen Bölgeler ve En Çok Kalınan Yerler kartları
-  çıkar (Yerler'de var), ötekiler aynı kalır: Pasaport beğenilmişti. Bugün, gün ekranı, Ayarlar değişmez.
+- **Şu an:** iPhone **0.20.0** (derleme 54), sadeleştirme. Kod gönderildi; derleme geçince
+  `ios/SURUM.md` gönderilip TestFlight'a yüklenecek, sonra ekranlara ve "Kayıt ve veri"ye bakılacak.
+  Kullanıcı HTML örneğini görüp onayladı, **"Pasaport'a dokunmadan"** dedi: oradaki kartlar seçilen
+  döneme göre değişiyor, Yerler'de karşılığı yok. Hiçbir özellik silinmedi:
+  - Gezilen Bölgeler + Keşif Haritası + Şehirlerim + İlkler → `VisitedView` (Gezdiğim Yerler).
+    Sıra ve sisli harita menüde, seçim hatırlanır; Pasaport'un Damgalar kartı ilk gidiş sırasıyla açar.
+  - Uçuşlarım + Yollarım → `TravelsView` (Yolculuklar). İki liste ekran açık kaldıkça saklanır.
+  - Yerler: Durduğum Yerler'in dönemi (hafta/ay/yıl/tümü) bölümün menüsünde; ilk satır "Şu An
+    Bulunduğunuz Yer". Geçmiş: Kaynak ve Fotoğraflardan, Süz menüsünde.
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
@@ -256,6 +255,7 @@
 
 ### Kullanıcıdan beklenen
 
+- 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?
 - 0.19.0'da çizgi kalınlığı iyi mi, kesikli/noktalı stilde harita akıcı mı?

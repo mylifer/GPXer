@@ -56,7 +56,24 @@ final class Nav {
     /// 0: bütün yıllar.
     var year = 0
     var calendarDay = UserDefaults.standard.string(forKey: "takvimGun") ?? LogStore.dayName(Date())
-    var placesThisMonth = true
+    /// Durduğum Yerler'in dönemi.
+    enum Span: String, CaseIterable {
+        case week = "Bu Hafta", month = "Bu Ay", year = "Bu Yıl", all = "Tüm Zamanlar"
+        /// Dönemin başı; nil: sınır yok.
+        var start: Double? {
+            let c: Calendar.Component
+            switch self {
+            case .week: c = .weekOfYear
+            case .month: c = .month
+            case .year: c = .year
+            case .all: return nil
+            }
+            return (Calendar.current.dateInterval(of: c, for: Date())?.start ?? Date()).timeIntervalSince1970
+        }
+    }
+    var span = Span.month
+    /// Benzetici denemesi: `-ac ucuslar` uçuşlarla açar.
+    var travels = UserDefaults.standard.string(forKey: "ac") == "ucuslar" ? TravelsView.Kind.flights : .roads
     var unit = Unit(rawValue: UserDefaults.standard.string(forKey: "donem") ?? "") ?? .all
     /// 0: içinde bulunulan dönem, -1: önceki…
     var offset = 0
@@ -114,7 +131,7 @@ final class Nav {
         return Front(tab: tab, route: path.last)
     }
 
-    /// Tam boydaki kartta yolu olan bir ekran açılınca kart yarıya iner, yol haritada
+    /// Tam boydaki kartta haritası önemli bir ekran açılınca kart yarıya iner, harita
     /// görünür. Geri dönünce liste yine tam boydadır.
     func opened(from old: Front, to new: Front) {
         guard old.tab == new.tab else { lowered = false; return }

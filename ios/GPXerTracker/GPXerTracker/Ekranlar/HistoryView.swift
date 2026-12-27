@@ -124,9 +124,7 @@ struct HistoryView: View {
         NavigationStack(path: $nav.history) {
             List {
                 if searching { SearchResults(query: query) } else {
-                    if mixed { Section { Segments(title: "Kaynak", selection: $nav.source, options: Nav.Source.allCases.map { ($0, $0.rawValue) }).bareRow() } }
                     Section { NavigationLink(value: Route.journeys) { ItemRow(icon: "suitcase.fill", color: .orange, title: "Geziler", value: AppData.shared.journeys.isEmpty ? nil : "\(AppData.shared.journeys.count)") } } footer: { ArchiveStatus() }
-                    Section { NavigationLink(value: Route.photos) { ItemRow(icon: "photo.fill", color: .pink, title: "Fotoğraflardan", subtitle: "Kaydı olmayan günler") } }
                     // Bağlanmış ama iz gelmiyorsa üstte; hiç bağlanmamışsa öneri olarak sonda.
                     if source != .phone, !archive.hidden, archive.folderName != nil { computer }
                     ForEach(shown.months, id: \.id) { m in
@@ -167,7 +165,11 @@ struct HistoryView: View {
     }
 
     private var filter: some View {
-        Menu("Süz", systemImage: year != 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
+        Menu("Süz", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
+            if mixed {
+                Picker("Kaynak", selection: $nav.source) { ForEach(Nav.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.inline)
+            }
+            Section { Button("Fotoğraflardan", systemImage: "photo") { nav.history.append(.photos) } }
             Picker("Yıl", selection: $nav.year) {
                 Text("Bütün Yıllar").tag(0)
                 ForEach(shown.years, id: \.self) { Text(String($0)).tag($0) }
@@ -420,7 +422,9 @@ struct RecordDayView: View {
     }
 }
 
+/// Bütün ilçeler, il il: gidilenler ve gidilmeyenler.
 struct DistrictsView: View {
+    let seen: Set<String>
     private var data: AppData { .shared }
 
     private struct Province { let name: String; let seen: [String]; let missing: [String] }
@@ -433,7 +437,6 @@ struct DistrictsView: View {
             groups[il, default: []].append(d.key)
         }
         var out: [Province] = []
-        let seen = data.seen
         for (il, keys) in groups {
             let sorted = keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             out.append(Province(name: il, seen: sorted.filter { seen.contains($0) }, missing: sorted.filter { !seen.contains($0) }))
@@ -454,7 +457,7 @@ struct DistrictsView: View {
             }
         }
         .screenList()
-        .navigationTitle("Gezilen İlçeler")
+        .navigationTitle("Bütün İlçeler")
         .navigationBarTitleDisplayMode(.inline)
     }
 

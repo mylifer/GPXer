@@ -3,9 +3,9 @@ import TrackerCore
 
 /// Bütün uçuşlar: haritada yaylar, listede yıl yıl.
 struct FlightsView: View {
-    private struct Row: Identifiable, Sendable { let flight: Flight; let title: String; let subtitle: String; var id: String { flight.id } }
-    private struct Year: Identifiable, Sendable { let id: String; var rows: [Row] }
-    private struct Sums: Sendable {
+    struct Row: Identifiable, Sendable { let flight: Flight; let title: String; let subtitle: String; var id: String { flight.id } }
+    struct Year: Identifiable, Sendable { let id: String; var rows: [Row] }
+    struct Sums: Sendable {
         var years: [Year] = []
         var facts: [Fact] = []
         var arcs: [[Double]] = []
@@ -13,13 +13,16 @@ struct FlightsView: View {
         var estimated = false
     }
 
+    let kept: TravelsView.Kept<Sums>
     @State private var sums: Sums?
+    private var key: String { "\(archive.edition)|\(long.edition)|\(history.past)|\(Regions.shared.countries != nil)|\(AppData.shared.districts != nil)" }
     private var history: History { .shared }
     private var archive: Archive { .shared }
     private var long: LongRecords { .shared }
 
     var body: some View {
         List {
+            TravelsView.Choice()
             if let s = sums {
                 if s.years.isEmpty {
                     ContentUnavailableView(history.loading || archive.progress != nil || long.busy ? "Okunuyor…" : "Henüz uçuş yok", systemImage: "airplane").bareRow()
@@ -36,11 +39,9 @@ struct FlightsView: View {
             } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
         }
         .screenList()
-        .navigationTitle("Uçuşlarım")
-        .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         .task { archive.refreshIfOld(); Regions.shared.load() }
-        .task(id: "\(archive.edition)|\(long.edition)|\(history.past)|\(Regions.shared.countries != nil)") { long.load(); await load() }
+        .task(id: key) { long.load(); await load() }
     }
 
     private func row(_ r: Row) -> some View {
@@ -62,6 +63,8 @@ struct FlightsView: View {
     }
 
     private func load() async {
+        let key = key
+        if kept.key == key, let v = kept.value { sums = v; return }
         let days = history.days, lines = history.lines, records = archive.records, long = long.days, airports = AppData.shared.airports
         let districts = AppData.shared.districts, countries = Regions.shared.countries
         let r = await Task.detached(priority: .userInitiated) { () -> Sums in
@@ -93,6 +96,9 @@ struct FlightsView: View {
             s.ports = ports.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.prefix(60).map { (id: $0.key, lat: $0.value.end.lat, lon: $0.value.end.lon, name: name($0.value.end)) }
             return s
         }.value
-        if !Task.isCancelled { sums = r }
+        guard !Task.isCancelled else { return }
+        sums = r
+        kept.key = key
+        kept.value = r
     }
 }

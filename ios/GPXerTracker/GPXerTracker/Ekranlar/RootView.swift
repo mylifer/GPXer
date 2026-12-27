@@ -32,14 +32,14 @@ enum Route: Hashable {
     /// Haritada basılı tutulan yer.
     case spot(Spot)
     case firsts, photos, photoDay(String)
-    case cities, city(String), explore, flights, bests, roads
+    case city(String), travels, bests
     /// İki şehir arasındaki yol (`Road.id`).
     case road(String)
 
-    /// Haritada tek bir yolu gösteren ekran.
+    /// Gösterdiği asıl haritada olan ekran.
     var onMap: Bool {
         switch self {
-        case .day, .record, .part, .road, .journey, .photoDay: true
+        case .day, .record, .part, .road, .journey, .photoDay, .regions, .firsts, .city, .travels, .bests: true
         default: false
         }
     }
@@ -52,21 +52,18 @@ enum Route: Hashable {
         case .journeys: JourneysView()
         case .journey(let id): JourneyView(id: id)
         case .calendar: CalendarView()
-        case .regions: RegionsView()
+        case .regions: VisitedView()
         case .record(let id): RecordView(id: id)
         case .part(let ids, let day): RecordDayView(ids: ids, day: day)
         case .month(let m): MonthView(month: m)
         // Haritada başka yere basılınca ekran o yer için baştan kurulur.
         case .spot(let s): SpotView(spot: s).id(s)
-        case .firsts: FirstsView()
+        case .firsts: VisitedView(order: .first)
         case .photos: PhotosView()
         case .photoDay(let d): PhotoDayView(day: d)
-        case .cities: CitiesView()
         case .city(let n): CityView(name: n)
-        case .explore: ExploreView()
-        case .flights: FlightsView()
+        case .travels: TravelsView()
         case .bests: BestsView()
-        case .roads: RoadsView()
         case .road(let id): RoadView(id: id)
         }
     }
@@ -103,16 +100,13 @@ enum Route: Hashable {
         case "takvim": return [.calendar]
         case "gezi": return [.journeys, .journey("deneme")]
         case "geziler": return [.journeys]
-        case "bolge": return [.regions]
+        case "bolge", "sehirler", "kesif": return [.regions]
         case "burasi": return [.spot(Spot(lat: 41.037, lon: 28.985))]
         case "ilkler": return [.firsts]
         case "foto": return [.photos]
-        case "sehirler": return [.cities]
         case "sehir": return [.city("İstanbul")]
-        case "kesif": return [.explore]
-        case "ucuslar": return [.flights]
+        case "ucuslar", "yollar": return [.travels]
         case "rekorlar": return [.bests]
-        case "yollar": return [.roads]
         case "yol": return [.road("Ankara|İstanbul")]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]

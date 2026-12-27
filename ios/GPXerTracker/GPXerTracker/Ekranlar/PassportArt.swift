@@ -375,16 +375,17 @@ struct DayCard: View {
 
 /// Gezilen illerin küçük kartı.
 struct RegionsCard: View {
-    let subtitle: String
+    let facts: [(label: String, value: String)]
     let art: MapArt?
 
     var body: some View {
-        ArtCard(color: .forest, title: "Gezilen Bölgeler", subtitle: subtitle) {
-            HStack(alignment: .top, spacing: 8) {
-                ProvinceDrawing(art: art ?? MapArt(size: CGSize(width: 321, height: 142))).frame(width: 132)
-                CardArrow()
+        ArtCard(color: .forest, title: "Gezdiğim Yerler", trailing: { CardArrow() }) {
+            VStack(alignment: .leading, spacing: 16) {
+                ProvinceDrawing(art: art ?? MapArt(size: CGSize(width: 321, height: 142)))
+                CardFacts(items: facts)
             }
-        } content: { Color.clear.frame(height: 16) }
+            .padding(20)
+        }
     }
 }
 

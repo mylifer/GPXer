@@ -24,25 +24,27 @@ extension Road {
 
 /// Şehirler arasında gidip gelinen yollar: çok gidilenden aza.
 struct RoadsView: View {
-    private struct Row: Identifiable, Sendable { let id: String; let title: String; let subtitle: String; let count: Int }
-    private struct Sums: Sendable {
+    struct Row: Identifiable, Sendable { let id: String; let title: String; let subtitle: String; let count: Int }
+    struct Sums: Sendable {
         var rows: [Row] = []
         var facts: [Fact] = []
         var lines: [[Double]] = []
         var cities: [(id: String, lat: Double, lon: Double, name: String)] = []
     }
 
+    let kept: TravelsView.Kept<Sums>
     @Environment(\.scenePhase) private var phase
     @State private var sums: Sums?
 
     var body: some View {
         List {
+            TravelsView.Choice()
             if let s = sums {
                 if s.rows.isEmpty {
                     ContentUnavailableView(History.shared.loading || Archive.shared.progress != nil || Traces.shared.left > 0 ? "Okunuyor…" : "Henüz şehirler arası yol yok", systemImage: "road.lanes").bareRow()
                 } else {
                     Section { FactGrid(facts: s.facts) } footer: {
-                        Text(Traces.shared.note ?? "Bir şehirde iki saatten az durduysanız mola sayılır, yol sürer. Süreye molalar dahildir. Uçuşlar Uçuşlarım'dadır.")
+                        Text(Traces.shared.note ?? "Bir şehirde iki saatten az durduysanız mola sayılır, yol sürer. Süreye molalar dahildir.")
                     }
                     Section {
                         ForEach(s.rows) { r in
@@ -53,8 +55,6 @@ struct RoadsView: View {
             } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
         }
         .screenList()
-        .navigationTitle("Yollarım")
-        .navigationBarTitleDisplayMode(.inline)
         .stage(scene)
         .task { Regions.shared.load(); Archive.shared.refreshIfOld() }
         .task(id: "\(Archive.shared.edition)|\(phase == .active)") { if phase == .active { Traces.shared.load(all: false) } }
@@ -71,6 +71,8 @@ struct RoadsView: View {
     }
 
     private func load() async {
+        let key = Road.key
+        if kept.key == key, let v = kept.value { sums = v; return }
         let roads = await Road.collect(), lines = History.shared.lines, records = Archive.shared.records
         let r = await Task.detached(priority: .userInitiated) { () -> Sums in
             var s = Sums(), cities: [String: (lat: Double, lon: Double, n: Double)] = [:]
@@ -89,7 +91,10 @@ struct RoadsView: View {
             s.lines = Road.tracks(trips, phone: lines, records: records)
             return s
         }.value
-        if !Task.isCancelled { sums = r }
+        guard !Task.isCancelled else { return }
+        sums = r
+        kept.key = key
+        kept.value = r
     }
 }
 
