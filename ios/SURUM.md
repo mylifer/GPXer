@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.19.0
+- Harita Çizgileri (Ayarlar): çizgilerin kalınlığı, rengi ve stili seçilir. Beyaz kenarlı,
+  düz, ışıltılı, kesikli ya da noktalı; iPhone ve bilgisayar kayıtlarının rengi ayrı ayrı.
+- Çizgiler artık kendiliğinden daha ince.
+- Günün haritasında ulaşım türünün renkleri istenirse kapatılır.
+
 0.18.5
 - Yedek kendiliğinden ve parolasız: GPXer klasörü seçiliyse bütün kayıtlar, notlar ve sesler
   günde birkaç kez oraya yazılır. Geri yükleme Ayarlar > Yedek'te; eskisinin üzerine yazılmaz.
