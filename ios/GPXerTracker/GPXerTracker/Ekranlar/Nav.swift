@@ -37,7 +37,7 @@ final class Nav {
     /// Kart çekildi, yalnızca gezinme çubuğu duruyor.
     var folded: Bool { detent == Self.peek }
     /// Ayarlar açık mı.
-    var settings = UserDefaults.standard.string(forKey: "ac") == "ayarlar"
+    var settings = ["ayarlar", "cizgiler"].contains(UserDefaults.standard.string(forKey: "ac"))
     /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
     var tab = AppTab(rawValue: UserDefaults.standard.integer(forKey: "sekme")) ?? .today
 

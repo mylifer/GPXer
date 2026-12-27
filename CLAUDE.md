@@ -103,6 +103,11 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.19.0** (derleme 50): kullanıcı "haritada mavi çizgiler çok kalın, ayarlardan
+  inceltme, renk ve stil değiştirme ekle" dedi: Ayarlar > Harita Çizgileri (`LineLook`,
+  `LineSettings`). Varsayılan kalınlık 5 → 3 (çok izde 2,5 → 1,5). Ekranlar artık renk değil
+  `Paint`/`Size` verir. Kesikli iz `DashPath` (çekirdek) ile kare kare çizilir. Telefonda
+  denenmedi. 0.18.5'ten sonra eklenen küçük yedek önlemi (`ham` klasörü) de bunun içinde.
 - iPhone **0.18.5** (derleme 49): kullanıcının yedeği kapalıydı, parola istemedi: GPXer
   klasörü seçiliyse yedek kendiliğinden ve şifresiz yazılır (`OpenVault`,
   `GPXer-telefon-yedek/<kutu>/`, altı saatte bir). Kutunun adı `veri/yedeklenen-acik.json`'da
@@ -320,6 +325,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.19.0'da çizgi kalınlığı iyi mi, kesikli/noktalı stilde harita akıcı mı?
+- TestFlight'a ayda bir kendiliğinden yükleme kurulsun mu? (Soruldu, yanıt yok.)
 - 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).
 - 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?

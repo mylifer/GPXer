@@ -131,7 +131,7 @@ struct RootView: View {
             let room = g.size.height + g.safeAreaInsets.bottom
             ZStack(alignment: .top) {
                 if asleep { Color(.systemBackground).ignoresSafeArea() } else {
-                    StageMap(scene: stage.scene, satellite: stage.satelliteNow, bottom: max(0, covered(room) - g.safeAreaInsets.bottom), locate: stage.locate).ignoresSafeArea()
+                    StageMap(scene: stage.scene, satellite: stage.satelliteNow, look: stage.lineLook, bottom: max(0, covered(room) - g.safeAreaInsets.bottom), locate: stage.locate).ignoresSafeArea()
                     HStack(alignment: .top) { settings; Spacer(); controls }.padding(.horizontal, 16).padding(.top, 8)
                 }
             }

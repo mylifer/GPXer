@@ -81,7 +81,7 @@ struct BestsView: View {
         m.pins = rows.map { .init(id: $0.id, lat: $0.mark.lat, lon: $0.mark.lon, title: $0.id) }
         if let h = sums?.home, let f = rows.first(where: { $0.mark.meters > 0 }) {
             m.pins.append(.init(id: "ev", lat: h.lat, lon: h.lon, title: "Ev"))
-            m.lines = [.init(id: key, parts: [[h.lat, h.lon, f.mark.lat, f.mark.lon]], color: .systemOrange, width: 2.5, dashed: true, arc: true, edge: false)]
+            m.lines = [.init(id: key, parts: [[h.lat, h.lon, f.mark.lat, f.mark.lon]], paint: .own(.systemOrange), size: .exact(2.5), dashed: true, arc: true)]
         }
         // Bütün dünya telefona sığmaz: çok uzaktaki uç dışarıda kalır, listeden açılır.
         let lons = m.pins.map(\.lon).sorted(), middle = lons[lons.count / 2]

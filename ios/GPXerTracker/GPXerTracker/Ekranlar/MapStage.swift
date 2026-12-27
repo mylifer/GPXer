@@ -6,24 +6,29 @@ import TrackerCore
 /// Kartın arkasındaki tek haritada ne görüneceği. Her ekran kendi sahnesini
 /// verir; harita bir tanedir, ekran değişince yeniden kurulmaz.
 struct MapScene {
+    /// Çizginin rengi. Kullanıcının seçtiği renkler çizerken karışır (`LineLook`).
+    enum Paint { case main, computer, passport, mode(UIColor), own(UIColor) }
+
+    /// Çizginin kalınlığı: `line` ayardaki kalınlık ve stil, `many` çok sayıda izden biri,
+    /// `guide` izin altındaki rota, `gap` kayıt olmayan yer.
+    enum Size { case line, many, guide, gap, exact(Double) }
+
     struct Line {
         /// Değişmeyen çizgi yeniden kurulmaz.
         var id: String
         /// Parça → [enlem, boylam, enlem, boylam…].
         var parts: [[Double]]
-        var color: UIColor
-        var width: CGFloat = 5
+        var paint = Paint.main
+        var size = Size.line
         var dashed = false
         /// Uçuş: dünyanın eğriliğini izler.
         var arc = false
         var alpha: CGFloat = 1
         /// İz değil, tek tek yerler: her parça bir noktadır.
         var dots = false
-        /// Açık renk kenar: uydu görüntüsünde de okunur.
-        var edge = true
-        /// Altına başka renkle çizilen izler. Aynı katmandadırlar: harita her katman
+        /// Altına çizilen bilgisayar izleri. Aynı katmandadırlar: harita her katman
         /// için ekran boyu ayrı resim tutar.
-        var under: (parts: [[Double]], color: UIColor)?
+        var under: [[Double]]?
 
         /// Çok iz ya da çok nokta: hepsini her karede çizdirmek haritayı kasar,
         /// `TrackIndex` ile kare kare çizilir.
@@ -31,18 +36,18 @@ struct MapScene {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
             #endif
-            let low = under?.parts ?? [], points = { (l: [[Double]]) in l.reduce(0) { $0 + $1.count } }
+            let low = under ?? [], points = { (l: [[Double]]) in l.reduce(0) { $0 + $1.count } }
             return !dashed && !arc && (dots || parts.count + low.count > 60 || points(parts) + points(low) > 20_000)
         }
 
         /// Yerler nokta nokta: iki metrelik çizgi, yuvarlak uçlarıyla nokta görünür.
         static func dots(_ id: String, _ at: [(lat: Double, lon: Double)], color: UIColor) -> Line {
-            Line(id: id, parts: at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }, color: color, width: 9, dots: true)
+            Line(id: id, parts: at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }, paint: .own(color), size: .exact(9), dots: true)
         }
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
-        static func tracks(_ id: String, _ parts: [[Double]], color: UIColor = .systemBlue, thin: Bool? = nil) -> Line {
-            thin ?? (parts.count > 60) ? Line(id: id, parts: parts, color: color, width: 2.5, alpha: 0.7, edge: false) : Line(id: id, parts: parts, color: color)
+        static func tracks(_ id: String, _ parts: [[Double]], paint: Paint = .main, thin: Bool? = nil) -> Line {
+            thin ?? (parts.count > 60) ? Line(id: id, parts: parts, paint: paint, size: .many, alpha: 0.7) : Line(id: id, parts: parts, paint: paint)
         }
     }
 
@@ -112,6 +117,7 @@ final class MapStage {
     var look = MapLook(rawValue: UserDefaults.standard.string(forKey: "haritaGorunumu") ?? "") ?? .plain {
         didSet { UserDefaults.standard.set(look.rawValue, forKey: "haritaGorunumu") }
     }
+    var lineLook = LineLook.saved { didSet { lineLook.save() } }
     var satelliteNow: Bool { look == .satellite || scene.satellite }
     /// Artınca kullanıcının yerine gidilir.
     private(set) var locate = 0
@@ -173,6 +179,7 @@ extension [Segment] {
 struct StageMap: UIViewRepresentable {
     let scene: MapScene
     let satellite: Bool
+    let look: LineLook
     /// Kartın örttüğü alt yükseklik.
     let bottom: CGFloat
     let locate: Int
@@ -232,6 +239,7 @@ struct StageMap: UIViewRepresentable {
         private var key: String?
         private var fitKey: String?
         private var satellite: Bool?
+        private var look = LineLook()
         private var bottom: CGFloat = 0
         private var locate = 0
         private var follow = false
@@ -265,7 +273,9 @@ struct StageMap: UIViewRepresentable {
                 m.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: v.bottom, right: 0)
             }
             if m.showsUserLocation != s.user { m.showsUserLocation = s.user }
-            if key != s.key {
+            let repaint = look != v.look
+            if repaint { look = v.look; strip(m) }
+            if repaint || key != s.key {
                 key = s.key
                 draw(s, on: m)
             }
@@ -278,25 +288,35 @@ struct StageMap: UIViewRepresentable {
             if locate != v.locate { locate = v.locate; follow = true; moved = true; center(m, animated: true) }
         }
 
+        /// Çizgi ayarı değişti: çizgiler kalkar, yeniden boyanır. Binlerce izin hazır
+        /// dizini saklanır, yeniden kurulmaz.
+        private func strip(_ m: MKMapView) {
+            for (id, o) in drawn where !id.hasPrefix("bolge-") {
+                if let t = o.first as? TracksOverlay { ready[id] = t.source }
+                m.removeOverlays(o)
+                for x in o { styles[ObjectIdentifier(x)] = nil }
+                drawn[id] = nil
+            }
+        }
+
         private func draw(_ s: MapScene, on m: MKMapView) {
             building?.cancel()
             building = nil
             // Önceki dizin bitmeden sahne değişti: ortalama isteği unutulmaz.
             let owed = fitLater != nil
             fitLater = nil
-            let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy }
+            let missing = s.lines.filter { l in drawn[l.id] == nil && ready[l.id] == nil && l.heavy }
             guard missing.isEmpty else {
                 // Binlerce iz arka planda hazırlanır; o arada ekrandaki çizgiler durur.
                 building = Task { [weak self, weak m] in
                     let new = await Task.detached(priority: .userInitiated) { missing.map { l -> (String, [TrackIndex]) in
                         guard let u = l.under else { return (l.id, [TrackIndex(l.parts)]) }
-                        return (l.id, [TrackIndex(u.parts), TrackIndex(l.parts)])
+                        return (l.id, [TrackIndex(u), TrackIndex(l.parts)])
                     } }.value
                     guard let self, let m, !Task.isCancelled else { return }
                     ready = Dictionary(new) { $1 }
                     building = nil
                     put(s, on: m)
-                    ready = [:]
                     if let f = fitLater { fitLater = nil; fit(f, on: m, animated: true) }
                 }
                 if owed { fitLater = s }
@@ -333,6 +353,7 @@ struct StageMap: UIViewRepresentable {
             let order = (s.regions.map { ["bolge-" + $0.id] } ?? []) + s.lines.map(\.id) + (s.fog.map { ["sis-" + $0.id] } ?? [])
             for id in order where drawn[id] == nil { m.addOverlays(keep[id] ?? [], level: .aboveRoads) }
             drawn = keep
+            ready = [:]
 
             let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ("\($0.id)|\($0.title)|\($0.lat)|\($0.lon)", $0) }, uniquingKeysWith: { a, _ in a })
             m.removeAnnotations(old.filter { wanted[$0.key] == nil })
@@ -347,18 +368,25 @@ struct StageMap: UIViewRepresentable {
             if l.heavy, let i = ready[l.id] {
                 // Çizim başka iş parçacığındadır: renk burada kesinleşir.
                 var layers: [TracksOverlay.Layer] = []
-                for (index, color) in zip(i, l.under == nil ? [l.color] : [l.under!.color, l.color]) where !index.isEmpty {
-                    layers.append(.init(index: index, color: color.resolvedColor(with: dark).cgColor))
+                for (index, paint) in zip(i, l.under == nil ? [l.paint] : [.computer, l.paint]) where !index.isEmpty {
+                    layers.append(.init(index: index, color: look.color(paint).resolvedColor(with: dark).cgColor))
                 }
-                return layers.isEmpty ? [] : [TracksOverlay(layers, width: l.width, alpha: l.alpha, edge: l.edge)]
+                // Işıltı ve kesik burada çizilmez: binlerce izde lekelenir ve telefonu yorar.
+                let p = passes(l, .clear), edge = p.count > 1 && (l.dots || look.style == .edged) ? CGFloat(p[0].width) : nil
+                return layers.isEmpty ? [] : [TracksOverlay(i, layers, width: p[p.count - 1].width, alpha: l.alpha, edge: edge)]
             }
             if let u = l.under {
                 var low = l, high = l
-                low.parts = u.parts
-                low.color = u.color
+                low.parts = u
+                low.paint = .computer
                 low.under = nil
                 high.under = nil
                 return build(low, dark: dark) + build(high, dark: dark)
+            }
+            let strokes = passes(l, look.color(l.paint).withAlphaComponent(l.alpha))
+            if let p = strokes.last, !p.dash.isEmpty, !l.arc {
+                let paths = l.parts.map(DashPath.init).filter { !$0.isEmpty }
+                return paths.isEmpty ? [] : [DashOverlay(paths, color: p.color.resolvedColor(with: dark).cgColor, width: p.width, dash: p.dash)]
             }
             let lines = l.parts.filter { $0.count >= 4 }.map { a -> MKPolyline in
                 var c: [CLLocationCoordinate2D] = []
@@ -367,15 +395,22 @@ struct StageMap: UIViewRepresentable {
                 return l.arc ? MKGeodesicPolyline(coordinates: c, count: c.count) : MKPolyline(coordinates: c, count: c.count)
             }
             guard !lines.isEmpty else { return [] }
-            var out: [MKOverlay] = []
-            if l.edge, !l.dashed {
-                let e = MKMultiPolyline(lines)
-                styles[ObjectIdentifier(e)] = Style(color: .white.withAlphaComponent(0.85), width: l.width + 3)
-                out.append(e)
+            return strokes.map { p -> MKOverlay in
+                let o = MKMultiPolyline(lines)
+                styles[ObjectIdentifier(o)] = Style(color: p.color, width: p.width, dash: l.dashed ? [2, 9] : nil)
+                return o
             }
-            let o = MKMultiPolyline(lines)
-            styles[ObjectIdentifier(o)] = Style(color: l.color.withAlphaComponent(l.alpha), width: l.width, dash: l.dashed ? [2, 9] : nil)
-            return out + [o]
+        }
+
+        /// Çizginin geçişleri, alttaki önce.
+        private func passes(_ l: MapScene.Line, _ color: UIColor) -> [LineLook.Pass] {
+            switch l.size {
+            case .line: look.passes(color)
+            case .many: [.init(color: color, width: look.many)]
+            case .guide: [LineLook.edge(look.width + 4), .init(color: color, width: look.width + 4)]
+            case .gap: [.init(color: color, width: min(4, look.width))]
+            case .exact(let w): l.dots ? [LineLook.edge(w), .init(color: color, width: w)] : [.init(color: color, width: w)]
+            }
         }
 
         private static let fogColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.62) : UIColor(white: 0.32, alpha: 0.55) }
@@ -459,6 +494,7 @@ struct StageMap: UIViewRepresentable {
 
         func mapView(_ m: MKMapView, rendererFor o: MKOverlay) -> MKOverlayRenderer {
             if let t = o as? TracksOverlay { return TracksRenderer(t) }
+            if let d = o as? DashOverlay { return DashRenderer(d) }
             if let f = o as? FogOverlay { return FogRenderer(f) }
             guard let s = styles[ObjectIdentifier(o)] else { return MKOverlayRenderer(overlay: o) }
             let r: MKOverlayPathRenderer
@@ -528,13 +564,15 @@ struct StageMap: UIViewRepresentable {
 /// Binlerce izin tek katmanı. Değişmez: harita onu kendi iş parçacıklarında okur.
 private final class TracksOverlay: NSObject, MKOverlay, @unchecked Sendable {
     struct Layer { let index: TrackIndex, color: CGColor }
-    /// Altta kalan önce.
-    let layers: [Layer], width: CGFloat, alpha: CGFloat, edge: Bool
+    /// Altta kalan önce. `source` boş olanları da tutar: ayar değişince yeniden boyanır.
+    let source: [TrackIndex], layers: [Layer], width: CGFloat, alpha: CGFloat
+    /// Beyaz kenarın kalınlığı.
+    let edge: CGFloat?
     let boundingMapRect: MKMapRect
     let coordinate: CLLocationCoordinate2D
 
-    init(_ l: [Layer], width w: CGFloat, alpha a: CGFloat, edge e: Bool) {
-        layers = l; width = w; alpha = a; edge = e
+    init(_ s: [TrackIndex], _ l: [Layer], width w: CGFloat, alpha a: CGFloat, edge e: CGFloat?) {
+        source = s; layers = l; width = w; alpha = a; edge = e
         var box = MKMapRect.null
         for i in l.map(\.index) {
             box = box.union(MKMapRect(x: Double(i.low.x), y: Double(i.low.y), width: Double(max(1, i.high.x - i.low.x)), height: Double(max(1, i.high.y - i.low.y))))
@@ -557,7 +595,7 @@ private final class TracksRenderer: MKOverlayRenderer {
     }
 
     override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
-        let wide = tracks.width + (tracks.edge ? 3 : 0), scale = Double(z)
+        let wide = tracks.edge ?? tracks.width, scale = Double(z)
         var layers: [(lines: [[TrackIndex.Point]], color: CGColor)] = []
         for l in tracks.layers {
             let lines = l.index.strokes(x: r.minX, y: r.minY, width: r.width, height: r.height, scale: scale, margin: Double(wide))
@@ -579,8 +617,45 @@ private final class TracksRenderer: MKOverlayRenderer {
             }
         }
         for l in layers {
-            if tracks.edge { stroke(l.lines, CGColor(gray: 1, alpha: 0.85), wide) }
+            if tracks.edge != nil { stroke(l.lines, CGColor(gray: 1, alpha: 0.85), wide) }
             stroke(l.lines, l.color, tracks.width)
+        }
+    }
+}
+
+/// Kesikli ve noktalı iz. Değişmez: harita onu kendi iş parçacıklarında okur.
+private final class DashOverlay: NSObject, MKOverlay, @unchecked Sendable {
+    let paths: [DashPath], color: CGColor, width: Double, dash: [Double]
+    let boundingMapRect: MKMapRect
+    let coordinate: CLLocationCoordinate2D
+
+    init(_ p: [DashPath], color c: CGColor, width w: Double, dash d: [Double]) {
+        paths = p; color = c; width = w; dash = d
+        let box = p.reduce(MKMapRect.null) { $0.union(MKMapRect(x: $1.low.x, y: $1.low.y, width: max(1, $1.high.x - $1.low.x), height: max(1, $1.high.y - $1.low.y))) }
+        boundingMapRect = box
+        coordinate = MKMapPoint(x: box.midX, y: box.midY).coordinate
+    }
+}
+
+/// Karede yalnızca kareden geçen parça kesiklere bölünür.
+private final class DashRenderer: MKOverlayRenderer {
+    private let line: DashOverlay
+    init(_ l: DashOverlay) { line = l; super.init(overlay: l) }
+
+    override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
+        let from = point(for: r.origin), scale = Double(z), lengths = line.dash.map { CGFloat($0 / scale) }, period = line.dash.reduce(0, +) / scale
+        c.translateBy(x: from.x, y: from.y)
+        c.setLineCap(.round)
+        c.setLineJoin(.round)
+        c.setStrokeColor(line.color)
+        c.setLineWidth(line.width / scale)
+        for p in line.paths {
+            for run in p.runs(x: r.minX, y: r.minY, width: r.width, height: r.height, margin: line.width / scale) {
+                c.setLineDash(phase: run.from.truncatingRemainder(dividingBy: period), lengths: lengths)
+                c.beginPath()
+                c.addLines(between: run.points.map { CGPoint(x: $0.x - r.minX, y: $0.y - r.minY) })
+                c.strokePath()
+            }
         }
     }
 }

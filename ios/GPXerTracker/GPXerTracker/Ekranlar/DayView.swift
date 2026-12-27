@@ -302,7 +302,7 @@ private struct DayStage: ViewModifier {
             s.user = true
             s.fit = .user
             if let g = recorder.guide {
-                s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], color: .systemOrange, width: 9, alpha: 0.75))
+                s.lines.append(.init(id: "rota-\(g.id)", parts: [g.follower.line.flatMap { [$0.lat, $0.lon] }], paint: .own(.systemOrange), size: .guide, alpha: 0.75))
             }
         } else if track == nil { s.fit = .none }
         // Süren günde bitmiş parçalar yeniden çizilmez, yalnızca izin sonu uzar.
@@ -310,21 +310,21 @@ private struct DayStage: ViewModifier {
         for i in live ? Array(items.dropLast()) : items {
             switch i.kind {
             case .trip(let m):
-                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: dayLines(i, track).flat, color: UIColor(m.color), arc: m == .flight))
+                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: dayLines(i, track).flat, paint: .mode(UIColor(m.color)), arc: m == .flight))
             case .gap:
-                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [dayEnds(i)].flat, color: .systemGray, width: 4, dashed: true, edge: false))
+                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [dayEnds(i)].flat, paint: .own(.systemGray), size: .gap, dashed: true))
             case .stay:
                 s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
             }
         }
         if live {
-            var color = UIColor.systemBlue
-            if case .trip(let m) = items.last?.kind { color = UIColor(m.color) }
-            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(color.hash)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, color: color))
+            var paint = MapScene.Paint.main, mode = ""
+            if case .trip(let m) = items.last?.kind { paint = .mode(UIColor(m.color)); mode = m.rawValue }
+            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(mode)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, paint: paint))
             if recorder.showsRaw {
                 // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
                 let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }
-                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, color: .systemRed, width: 5, alpha: 0.6, edge: false))
+                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, paint: .own(.systemRed), size: .exact(5), alpha: 0.6))
             }
         }
         s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }

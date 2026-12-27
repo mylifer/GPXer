@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var denied = false
     @State private var live = LiveTrip.enabled
     @State private var confirmStop = false
+    /// Benzetici denemesi: `-ac cizgiler`.
+    @State private var lines = UserDefaults.standard.string(forKey: "ac") == "cizgiler"
     @Bindable private var stage = MapStage.shared
     @Bindable private var recorder = Recorder.shared
     @Bindable private var archive = Archive.shared
@@ -31,6 +33,7 @@ struct SettingsView: View {
                 Section("Görünüm") {
                     Picker(selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Tema", "circle.lefthalf.filled", .indigo) }
                     Picker(selection: $stage.look) { ForEach(MapLook.allCases, id: \.self) { Text($0.title).tag($0) } } label: { SettingLabel("Harita", "map.fill", .teal) }
+                    link("Harita Çizgileri", "scribble.variable", .blue, stage.lineLook.style.title) { LineSettings() }
                     Toggle(isOn: $recorder.showsRaw) { SettingLabel("Ham GPS Ölçümleri", "circle.dotted", .red) }
                 }
                 Section {
@@ -69,6 +72,7 @@ struct SettingsView: View {
                 Section { LabeledContent("Sürüm", value: version) }
             }
             .navigationTitle("Ayarlar")
+            .navigationDestination(isPresented: $lines) { LineSettings() }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
             .task { denied = await Alerts.denied() }
             .onChange(of: hidesMark) { recorder.markChanged() }

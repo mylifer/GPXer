@@ -104,7 +104,7 @@ struct SpotView: View {
         let id = "burasi-\(spot.lat)-\(spot.lon)-\(Int(spot.radius))", ready = sums.map { $0.spot == spot } ?? false, lines = ready ? sums?.lines ?? [] : []
         var s = MapScene(key: "\(id)-\(lines.count)-\(archive.edition)", fitKey: id)
         if !lines.isEmpty { s.lines.append(.tracks("\(id)-\(lines.count)-\(archive.edition)", lines)) }
-        s.lines.append(.init(id: id, parts: [Self.circle(spot)], color: .systemOrange, width: 3, dashed: true))
+        s.lines.append(.init(id: id, parts: [Self.circle(spot)], paint: .own(.systemOrange), size: .exact(3), dashed: true))
         s.pins = [.init(id: id, lat: spot.lat, lon: spot.lon)]
         let c = MKMapPoint(.init(latitude: spot.lat, longitude: spot.lon)), half = spot.radius * 1.8 * MKMapPointsPerMeterAtLatitude(spot.lat)
         s.fit = .box(MKMapRect(x: c.x - half, y: c.y - half, width: 2 * half, height: 2 * half))

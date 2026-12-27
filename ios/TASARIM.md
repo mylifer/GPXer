@@ -39,8 +39,11 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 
 ## Renk
 
-- Vurgu sistemin mavisidir. İzler haritada mavidir; yalnızca tek günün
-  haritasında yolculuklar ulaşım türünün rengindedir.
+- Vurgu sistemin mavisidir. İzler haritada mavi, bilgisayarın izleri mordur; tek
+  günün haritasında yolculuklar ulaşım türünün rengindedir.
+- İzlerin kalınlığını, rengini ve stilini kullanıcı seçer (Ayarlar > Harita
+  Çizgileri, `LineLook`). Ekran renk ya da kalınlık vermez, çizginin ne olduğunu
+  söyler (`MapScene.Paint`, `MapScene.Size`). Satırların simge renkleri değişmez.
 - Kırmızı yalnızca geri alınması zor işlerde ve hatada, turuncu uyarıda.
 
 ## Pasaport
@@ -71,6 +74,9 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
 - Binlerce iz MapKit'e tek çizgi olarak verilmez (`Line.heavy`): çekirdekteki
   `TrackIndex` arka planda kurulur, harita her kareyi yalnızca bir kez ve
   yalnızca içinden geçen parçalarla çizer; aynı yolun üstünden bir daha geçilmez.
+- Çizgi ayarı değişince hazır dizinler yeniden kurulmaz, yalnızca boyanır. Işıltı ve
+  kesik binlerce izde çizilmez. Kesikli iz `DashPath` ile, yalnızca karedeki parçasıyla
+  çizilir: uzun yolun tamamını kesiklere bölmek telefonu yorardı.
 - Uzun listede her öğe tek görünümdür (`HistoryRow`); `ForEach` içinde `if`
   bütün satırları birden kurdurur. Süzme ve aylara bölme arka plandadır.
 - Arkadayken arşiv okunmaz, harita durur.

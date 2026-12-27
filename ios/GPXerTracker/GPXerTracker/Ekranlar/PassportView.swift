@@ -78,7 +78,7 @@ struct PassportView: View {
     private var scene: MapScene {
         var s = MapScene(key: "pasaport-" + shownKey, fitKey: "pasaport-" + fitted, satellite: true)
         guard let x = sums, !x.lines.isEmpty else { s.fit = .none; return s }
-        s.lines = [.tracks("pasaport-" + shownKey, x.lines, color: UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1))]
+        s.lines = [.tracks("pasaport-" + shownKey, x.lines, paint: .passport)]
         return s
     }
 

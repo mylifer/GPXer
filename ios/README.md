@@ -34,6 +34,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Not | Yazı ya da ses. Masaüstünde kaydın harita notu olur (eski masaüstünde GPX'teki `<wpt>`); ses dosyası aynı klasördeki `notlar/` içinde. |
 | Fotoğraf | O gün çekilenler: konumu olan yerine, olmayan saatine göre ize konur. GPX'e yazılmaz. |
 | Yeni ilçe | İlk kez girilen ilçede bildirim. Sınırlar masaüstünün `tr-ilceler.geojson` dosyasıdır. |
+| Harita çizgileri | Ayarlar > Harita Çizgileri: kalınlık (1-8), telefonun ve bilgisayarın izlerinin rengi, stil (beyaz kenarlı, düz, ışıltılı, kesikli, noktalı). Günün haritasında ulaşım türünün renkleri istenirse kapatılır. Çok kayıtlı haritalarda çizgi yarı kalınlıkta ve düzdür. |
 | Bilgisayardaki izler | GPXer klasöründeki (istenirse ayrı bir klasördeki) GPX'ler bir kez okunur; bilgisayarda “İzlerimi telefonda ve diğer bilgisayarlarda göster” açıksa bütün kütüphane gelir. Geçmiş her açıldığında ve uygulamaya dönünce yeniden bakılır; izler gelmiyorsa eksik adım yazar. Telefonda zaten olan günler ve aynı kaydın kopyaları gösterilmez. İzler 12 m'ye sadeleştirilip saklanır; sonra internet gerekmez (harita zemini dışında). Ayarlar > Pasaport'tan yalnızca Pasaport'un dışında da bırakılabilir. |
 | Tek harita | Geçmiş'te telefonun günleri ve bilgisayarın kayıtları birlikte; yıla ve kaynağa göre süzülür, aranır. |
 | O gün neredeydim? | Takvimde kayıtlı günler işaretlidir; seçilen günün telefon ve arşiv kayıtları birlikte gelir. |

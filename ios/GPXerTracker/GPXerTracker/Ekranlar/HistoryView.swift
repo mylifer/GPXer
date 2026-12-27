@@ -187,11 +187,11 @@ struct HistoryView: View {
     private var scene: MapScene {
         let key = "gecmis-\(shown.choice)-\(shown.count)"
         var s = MapScene(key: "gecmis-\(shown.key)", fitKey: key)
-        // Satırlardaki gibi: telefonun izi mavi, bilgisayarınki mor.
+        // Telefonun ve bilgisayarın izi iki ayrı renktir (`LineLook`).
         let thin = shown.computer.count + shown.phone.count + shown.today.count > 60
         if !shown.computer.isEmpty || !shown.phone.isEmpty {
             var l = MapScene.Line.tracks("gecmis-\(shown.past)", shown.phone, thin: thin)
-            if !shown.computer.isEmpty { l.under = (shown.computer, .systemIndigo) }
+            if !shown.computer.isEmpty { l.under = shown.computer }
             s.lines.append(l)
         }
         if !shown.today.isEmpty { s.lines.append(.tracks(s.key + "-bugun", shown.today, thin: thin)) }
@@ -321,7 +321,7 @@ struct RecordView: View {
             detail = await Archive.shared.detail(id)
             loaded = true
         }
-        .stage(MapScene(key: "kayit-\(detail?.lines != nil)-" + id, lines: [.init(id: "kayit-\(detail?.lines != nil)-" + id, parts: detail?.lines ?? record.lines, color: .systemBlue)], pins: ends(record), fitKey: "kayit-" + id))
+        .stage(MapScene(key: "kayit-\(detail?.lines != nil)-" + id, lines: [.init(id: "kayit-\(detail?.lines != nil)-" + id, parts: detail?.lines ?? record.lines)], pins: ends(record), fitKey: "kayit-" + id))
     }
 
     @ViewBuilder private func details(_ r: ArchiveRecord) -> some View {
@@ -411,7 +411,7 @@ struct RecordDayView: View {
             s.fit = .none
             return s
         }
-        return MapScene(key: key, lines: [.init(id: key, parts: lines, color: .systemBlue)], pins: [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])], fitKey: key)
+        return MapScene(key: key, lines: [.init(id: key, parts: lines)], pins: [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])], fitKey: key)
     }
 }
 

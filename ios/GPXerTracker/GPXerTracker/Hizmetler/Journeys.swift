@@ -225,7 +225,7 @@ enum JourneyExport {
                 UIColor(white: 0.94, alpha: 1).setFill()
                 ctx.fill(CGRect(origin: .zero, size: size))
             }
-            UIColor.systemBlue.setStroke()
+            LineLook.saved.main.ui.setStroke()
             for c in coords {
                 let path = UIBezierPath()
                 for (i, p) in c.enumerated() {

@@ -176,7 +176,7 @@ struct JourneyView: View {
 
     private func scene(_ c: JourneyContent) -> MapScene {
         let key = "gezi-\(c.journey.id)-\(c.journey.from)-\(c.journey.to)"
-        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines), color: .systemBlue)], fitKey: key)
+        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines))], fitKey: key)
     }
 
     private func make(pdf: Bool) {
