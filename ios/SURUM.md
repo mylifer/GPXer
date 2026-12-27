@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.19.2
+- Uygulamaya dönünce harita yeniden ortalanır; yalnızca elle kaydırdıysanız yerinde kalır.
+- Geçen Yıllarda Bugün'de saatler dar ekranda da görünür.
+
 0.19.1
 - Geçen Yıllarda Bugün ve kayıt listeleri dosya adı yerine nereden nereye gidildiğini yazar;
   altında tam tarih ve saatler.
