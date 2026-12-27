@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.19.3
+- Kart tam ekrandayken bir yolculuğa dokununca kart yarıya iner; yolun tamamı haritada
+  görünür. Geri dönünce liste yine tam ekrandır.
+
 0.19.2
 - Uygulamaya dönünce harita yeniden ortalanır; yalnızca elle kaydırdıysanız yerinde kalır.
 - Geçen Yıllarda Bugün'de saatler dar ekranda da görünür.
