@@ -41,12 +41,17 @@ Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dal
 - **iPhone:** `ios/SURUM.md` değişip gönderilince TestFlight'a yüklenir. Önce
   `project.pbxproj` içinde `MARKETING_VERSION` ve `CURRENT_PROJECT_VERSION`
   (hepsi) artırılır. Sıra: kodu SURUM.md'siz gönder → `Derleme` ve `Kayıt
-  motoru` geçince (yaklaşık 10 dk) SURUM.md'yi gönder → ekran, veri ve parmak
-  denemelerine arkadan bak.
-- `ios/**` altına her gönderme süren `iPhone` işini iptal eder: toplu gönder.
-- Ara turda yalnızca değişen ekranlar: gönderi notuna ayrı satırda
-  `denemeler: gun kapali` (ekran adları temasız) yazılır; "Kayıt ve veri" işi de
-  atlanır. SURUM.md gönderisi bu satır olmadan, tam çalışır.
+  motoru` geçince (yaklaşık 10 dk) SURUM.md'yi gönder → kendiliğinden başlayan
+  "Kayıt ve veri" denemesine arkadan bak.
+- `ios/**` altına her gönderme süren derlemeyi iptal eder: toplu gönder.
+- **Uzun benzetici denemeleri her gönderide çalışmaz** (kullanıcının onayı, 27 Aralık
+  2026): bütün projeler aynı 5 Mac'i paylaşıyor, bu denemeler ötekileri saatlerce
+  bekletiyordu. Gönderide `Derleme` ve `Kayıt motoru`; yeni sürümde "Kayıt ve veri";
+  her gece 05.17'de `ios/` değiştiyse hepsi (`ios-denemeler.yml`). Sabahki sonuca
+  oturum başında bakılır, çıkan hata sonraki sürümde düzeltilir.
+- Ara turda bir deneme gerçekten gerekiyorsa gönderi notuna başlığın altında, ayrı
+  satırda yazılır: `denemeler: gun kapali` (yalnızca o ekranlar, adları temasız),
+  `denemeler: ada`, `parmak`, `veri` ya da `yuk`. Hepsi: `gh workflow run ios.yml -f tur=hepsi`.
 - Yayımlanmış sürümler (Releases) silinip değiştirilmez.
 
 ## Denetimler
