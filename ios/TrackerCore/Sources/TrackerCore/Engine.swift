@@ -19,6 +19,8 @@ public struct EngineConfig: Sendable {
     public var maxSpeedAcc = 2.5
     /// "Araçta" bildirimi sürerken yola çıkış bu kadar beklenir.
     public var driveWait = 900.0
+    /// Araç yavaşlayınca ya da durunca "yolda" bu kadar daha sayılır.
+    public var driveHold = 300.0
     /// Uyanınca hareketin doğrulanması için tanınan süre.
     public var probeTime = 75.0
     /// Bu kadar sinyalsizlikten sonra duraklama sayılır (araçta sayılmaz).
@@ -51,6 +53,12 @@ public struct Engine: Sendable {
     public private(set) var inFlight = false
     public private(set) var motion: MotionKind = .unknown
     public private(set) var lastFix: Fix?
+    /// Yolda, araçta: konumdan en üst güç istenir. Algılayıcı araca bindiğini
+    /// iki dakika geç söyleyebildiği için hızdan da anlaşılır; ışıkta ve
+    /// trafikte beklerken düşmez. Yalnızca GPS'in gücünü belirler, izi değil.
+    public private(set) var isDriving = false
+    private var fastFixes = 0
+    private var lastDrive = -Double.infinity
 
     let cfg: EngineConfig
     private var now = 0.0
@@ -134,6 +142,17 @@ public struct Engine: Sendable {
             wake(until: t + cfg.probeTime)
         }
         if !isResting { checkLost() }
+        noteDriving(e)
+    }
+
+    private mutating func noteDriving(_ e: RawEvent) {
+        if case .fix(let f) = e, let v = f.speed, (f.speedAcc ?? 99) <= cfg.maxSpeedAcc {
+            let afoot = motion == .walking || motion == .running || motion == .cycling
+            fastFixes = v >= (afoot ? 8 : 4.5) ? fastFixes + 1 : 0
+            if afoot, v < 3 { isDriving = false }
+        }
+        if motion == .automotive || fastFixes >= 3 { isDriving = true; lastDrive = now }
+        if inFlight || now - lastDrive > cfg.driveHold { isDriving = false }
     }
 
     /// GPS'in şu anki istenen gücü.

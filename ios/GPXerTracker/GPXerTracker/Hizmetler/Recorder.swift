@@ -38,6 +38,11 @@ final class Recorder: NSObject {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var appliedMode: GpsMode?
     @ObservationIgnored private var appliedHot = false
+    /// Navigasyon uygulamalarının istediği en üst GPS gücü mü istendi.
+    @ObservationIgnored private var appliedTop = false
+    /// Hız taşıyan (uydudan gelen) son ölçüm; kopmanın süresi bundan bilinir.
+    @ObservationIgnored private var lastSatellite: (t: Double, moving: Bool)?
+    @ObservationIgnored private var fromCar = false
     @ObservationIgnored private var fence: (lat: Double, lon: Double)?
     @ObservationIgnored private var altimeterOn = false
     @ObservationIgnored private var lastTick = 0.0
@@ -322,9 +327,17 @@ final class Recorder: NSObject {
         // Rota izlenirken konum hep bilinmelidir: GPS uyumaz.
         let want = guide != nil && engineWants == .sleep ? .foot : engineWants
         let hot = hot
-        if want != appliedMode || hot != appliedHot {
+        // Araçta navigasyon gücü: `Best` ile uydu yolda kopup ağ konumuna
+        // düşüyordu. Pili ve ısıyı artırabilir: yürürken, ısınınca ve düşük
+        // güçte istenmez.
+        let top = engine.isDriving && want != .sleep && want != .flight && !hot && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        if want != appliedMode || hot != appliedHot || top != appliedTop {
+            if top != appliedTop { store.append(.note(t: now, text: top ? "gps: en üst güç" : "gps: olağan güç", launch: false)) }
             appliedMode = want
             appliedHot = hot
+            appliedTop = top
+            let activity: CLActivityType = top ? .automotiveNavigation : .otherNavigation
+            if manager.activityType != activity { manager.activityType = activity }
             setAltimeter(want != .sleep && !hot)
             switch want {
             case .sleep:
@@ -338,7 +351,7 @@ final class Recorder: NSObject {
                 manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
                 manager.distanceFilter = kCLDistanceFilterNone
             case .probe, .foot, .vehicle:
-                manager.desiredAccuracy = hot ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
+                manager.desiredAccuracy = hot ? kCLLocationAccuracyNearestTenMeters : top ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
                 manager.distanceFilter = kCLDistanceFilterNone
             }
             schedule(every: want == .sleep ? 60 : 15)
@@ -607,12 +620,26 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
                 alt: l.verticalAccuracy > 0 ? l.altitude : nil, altAcc: l.verticalAccuracy > 0 ? l.verticalAccuracy : nil,
                 speed: l.speed >= 0 ? l.speed : nil, speedAcc: l.speedAccuracy >= 0 ? l.speedAccuracy : nil
             )
+            noteSignal(l)
             send(.fix(f))
             if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
             follow(f)
             if !engine.isResting, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
         }
         if now - lastTick >= 60 { tick() } else { refresh() }
+    }
+
+    /// Yolda uydu kopup dönünce o anki koşullar günlüğe yazılır (konum içermez):
+    /// kopmanın telefonun durumuyla ilgisi ancak böyle anlaşılır.
+    private func noteSignal(_ l: CLLocation) {
+        guard l.speed >= 0, l.horizontalAccuracy > 0 else { return }
+        let t = l.timestamp.timeIntervalSince1970, car = l.sourceInformation?.isProducedByAccessory ?? false
+        if car != fromCar { fromCar = car; jot(car ? "konum: araçtan (CarPlay)" : "konum: telefondan") }
+        if let s = lastSatellite, s.moving, appliedMode != .sleep, t - s.t >= 10 {
+            let p = ProcessInfo.processInfo
+            jot("uydu koptu: \(Int(t - s.t)) sn, güç \(appliedTop ? "en üst" : "olağan"), \(sceneActive ? "önde" : "arkada"), ekran \(UIApplication.shared.isProtectedDataAvailable ? "açık" : "kilitli"), ısı \(p.thermalState.rawValue), düşük güç \(p.isLowPowerModeEnabled ? "açık" : "kapalı")")
+        }
+        lastSatellite = (t, l.speed >= 2)
     }
 
     func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {

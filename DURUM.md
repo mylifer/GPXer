@@ -4,7 +4,18 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.2** (derleme 56) derlendi, testleri geçti; TestFlight'a
+- **Şu an:** iPhone **0.20.3** (derleme 57) hazırlanıyor. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
+  kayda güvenip yola çıkamıyorum." Üç günlük (25-27 Aralık) incelendi:
+  - Kesin: kopma anında GPS'i kısan uygulama değildi (basınç kaydı sürüyor, yani tam güç istenmişti; uyku,
+    yeniden açılma, ısı yok). `CLBackgroundActivitySession`'ın olup olmaması fark etmiyor.
+  - Doğruluk üç sabit kademede: 2 m, 8 m, 14 m. 2 m, hız sabitken bizden bağımsız açılıp kapanıyor:
+    başka bir şey (açık navigasyon ya da CarPlay) daha güçlü konum istiyor. **Tahmin, kanıtlanmadı.**
+  - Biz yalnızca `Best` ve `otherNavigation` istiyorduk. Artık araçta `BestForNavigation` ve
+    `automotiveNavigation` (`Engine.isDriving`: algılayıcı 2 dk geç kaldığı için hızdan da anlaşılır).
+    Kopmayı bitirdiği **doğrulanmadı**; pil ve ısı bedeli de ölçülmedi.
+  - Günlüğe yeni notlar: "gps: en üst güç", "uydu koptu: … sn", "konum: araçtan (CarPlay)".
+    2 m kademesi görülen 26 Aralık'ta da iki kısa kopma var: güç tek neden olmayabilir.
+- iPhone **0.20.2** (derleme 56) derlendi, testleri geçti; TestFlight'a
   yükleniyor (iş 52181729307), "Kayıt ve veri" arkadan çalışıyor (iş 52181741596). Kullanıcı ham günlük atıp "araç sürüşü çok kötü
   çizilmiş" dedi. Neden: yolun başında uydu 2,5 dk kaybolmuş; telefon birkaç saniyede bir ±30-100 m'lik ağ
   konumu vermiş, kaybolurken ve dönerken konum bir saniyede 20-45 m sıçramış, hepsi olduğu gibi birleştirilmiş.
@@ -271,7 +282,8 @@
 
 ### Kullanıcıdan beklenen
 
-- **Sıradaki adım:** 0.20.2'de aynı sürüş düzgün mü? Sonra Bugün ekranının öndeki belleği.
+- **Sıradaki adım:** 0.20.3 ile bir sürüşün ham günlüğü: "uydu koptu" notları, kademe (2/8/14 m), ısı, pil.
+  Sürerse sıradaki seçenek: kopan yolu telefonun içindeki yol verisine oturtmak. Sonra Bugün'ün öndeki belleği.
 - 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?

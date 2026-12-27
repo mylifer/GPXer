@@ -64,6 +64,11 @@ Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
 İşaretini Gizle" kapatılırsa `CLBackgroundActivitySession` ve 3 km kullanılır. Yürüyüş/araç bildirimi, 100 m'lik
 çitten çıkış ya da sistemin kaba konumu GPS'i uyandırır.
 
+**Araçta en üst güç istenir** (`Engine.isDriving`): navigasyon doğruluğu ve "araç" türü. Hareket
+algılayıcısı araca bindiğini iki dakika geç söyleyebildiği için hızdan da anlaşılır; ışıkta beklerken
+beş dakika sürer. Yürürken, telefon ısınınca ve Düşük Güç Modu'nda istenmez. Uydu kopup dönünce
+süresi ve o anki koşullar ham günlüğe yazılır ("uydu koptu: …").
+
 **Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden
 ekrana ait her iş uygulama arkaya geçince durur: harita bellekten kalkar, arşiv
 okuma bekler, ekran değerleri yalnızca değişince yazılır. Aktarma, özet ve yedek
