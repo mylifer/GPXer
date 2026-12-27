@@ -4,10 +4,10 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** 0.19.1 ve 0.19.2 TestFlight'ta. 0.19.3 yükleniyor (iş 52129365637); ekran
-  denemesi (52126877701: `dokun`, `dokun-geri`) ve "Kayıt ve veri" (52129383057) sürüyor.
-  Sıradaki adım: yükleme bitince kullanıcıya haber ver, `dokun` ekranlarında kartın
-  yarıya indiğine ve yolun tamamının göründüğüne bak.
+- **Şu an:** 0.19.3 TestFlight'ta, yarım iş yok. Benzeticide `dokun` ve `dokun-geri` iki
+  temada düzgün: kart yarıya iniyor, yolun tamamı görünüyor, geri dönünce liste tam boy.
+  "Kayıt ve veri" (iş 52129383057) sürüyor; kalırsa sonraki sürümde düzeltilir.
+  Sıradaki adım: kullanıcının geri bildirimi.
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
