@@ -109,8 +109,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   durur: kayıtlar kaybolursa yeni kutu açılır, eskisinin üzerine yazılmaz. Geri yükleme
   kendiliğinden değil, Ayarlar'dan. Parolalı yedek (`Vault`) seçenek olarak durur.
   Kod Linux'ta uydurma veriyle uçtan uca denendi (yazma, yalnızca değişeni yazma, veri
-  kaybı, yeni telefonda birleştirme, bozuk dosya, klasör değişimi): geçti. Benzeticide üç
-  tur da sonuç vermedi (biri denemenin sırası, biri yavaş açılış, biri 40 dk sınırı).
+  kaybı, yeni telefonda birleştirme, bozuk dosya, klasör değişimi): geçti. Benzeticide
+  parolalı ve parolasız yedek yazılıp aynen geri döndü ("Kayıt ve veri"; önceki üç tur
+  denemenin sırası, yavaş açılış ve 40 dk sınırı yüzünden kalmıştı).
   Gerçek telefonda denenmedi. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
   açılmaz olduğu söylendi (ayda bir kendiliğinden yükleme ya da App Store); karar vermedi.
 - iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
