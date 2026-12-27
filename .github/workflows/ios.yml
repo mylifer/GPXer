@@ -370,7 +370,8 @@ jobs:
           if [ $T = light ]; then
             ekran $T-ayarlar -sekme 0 -ac ayarlar
             ekran $T-donus-bos -sekme 0 -uyut 0.1
-            ekran $T-donus -sekme 0 -gun "$GUN" -uyut 9
+            ekran $T-donus-bugun -sekme 0 -uyut 3
+            ekran $T-donus -sekme 0 -gun "$GUN" -uyut 3 -tasindi YES
             ekran $T-cizgiler -sekme 0 -ac cizgiler
             ekran $T-kesik -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/yol-0.gpx -cizgiStili dashed -cizgiRengi red -cizgiKalinlik 4
             ekran $T-yerler -sekme 2 -buyuk YES

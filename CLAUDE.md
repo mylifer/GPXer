@@ -103,6 +103,10 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.19.2** (derleme 52): 0.19.1'in ekranlarına bakınca: dar telefonda tarih satırı
+  sığmayınca saat görünmüyordu (değer artık başlığın hizasında, `ItemRow.tall`). Arkadan
+  dönüşte harita yalnızca kullanıcı eliyle taşıdıysa eski yerini alır, yoksa yeniden
+  ortalanır (`Coordinator.leaving`).
 - iPhone **0.19.1** (derleme 51): kullanıcının iki ekran görüntüsünden. (1) Günün Akışı'nda en
   üstteki saat kesikti: liste bölümün köşesini yuvarlak kesiyor; ilk ve son saat köşeye
   denk gelirse içeri alınır (`DayRulerView.clear`). (2) "Geçen Yıllarda Bugün" ve kayıt

@@ -123,8 +123,8 @@ final class MapStage {
     private(set) var locate = 0
     /// Uygulama arkadayken harita bellekten kalkar; dönünce aynı yer açılır.
     @ObservationIgnored fileprivate var last: Left?
-    /// Harita kalkarken nasıldı: hangi ekranın yeriydi, konumu izliyor muydu.
-    fileprivate struct Left { let camera: MKMapCamera; let fitKey: String; let follow: Bool; let moved: Bool; let locate: Int }
+    /// Kullanıcının eliyle taşıdığı harita kalkarken nereye bakıyordu, hangi ekranınkiydi.
+    fileprivate struct Left { let camera: MKMapCamera; let fitKey: String; let follow: Bool }
     /// Açılış canlandırmasının noktası haritadaki yere konar.
     @ObservationIgnored weak var map: MKMapView?
     @ObservationIgnored private var owner: UUID?
@@ -197,6 +197,8 @@ struct StageMap: UIViewRepresentable {
         let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held))
         m.addGestureRecognizer(hold)
         context.coordinator.left = MapStage.shared.last
+        // Konum düğmesine eskiden basılmış olması haritayı yeniden götürmesin.
+        context.coordinator.locate = locate
         return m
     }
 
@@ -239,14 +241,12 @@ struct StageMap: UIViewRepresentable {
 
         /// Arkaya geçerken kalkan haritadan devralınan.
         fileprivate var left: MapStage.Left?
-        /// Harita bir yere ortalandı; değilse gösterdiği yer rastgeledir.
-        private var placed = false
         private var key: String?
         private var fitKey: String?
         private var satellite: Bool?
         private var look = LineLook()
         private var bottom: CGFloat = 0
-        private var locate = 0
+        fileprivate var locate = 0
         private var follow = false
         /// Kullanıcı haritayı eliyle taşıdı: kart boy değiştirince yeniden ortalanmaz.
         private var moved = false
@@ -254,11 +254,20 @@ struct StageMap: UIViewRepresentable {
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
 
-        /// Hiç ortalanmamış haritanın yeri saklanmaz: dönünce de orada kalırdı.
+        /// Yalnızca kullanıcının taşıdığı yer saklanır; ötekiler dönünce yeniden
+        /// ortalanır. Hiç ortalanmamış harita eskiden başka bir ülkede kalıyordu.
         fileprivate func leaving(_ m: MKMapView) -> MapStage.Left? {
-            guard placed, fitLater == nil, let fitKey, let c = m.camera.copy() as? MKMapCamera else { return nil }
-            return .init(camera: c, fitKey: fitKey, follow: follow, moved: moved, locate: locate)
+            guard moved || Self.testing, let fitKey, let c = m.camera.copy() as? MKMapCamera,
+                  c.centerCoordinateDistance > 50, CLLocationCoordinate2DIsValid(c.centerCoordinate) else { return nil }
+            return .init(camera: c, fitKey: fitKey, follow: follow)
         }
+
+        #if targetEnvironment(simulator)
+        /// `-tasindi YES`: harita elle taşınmış sayılır.
+        private static var testing: Bool { UserDefaults.standard.bool(forKey: "tasindi") }
+        #else
+        private static let testing = false
+        #endif
 
         func stop() { building?.cancel(); ready = [:]; styles = [:]; drawn = [:]; tap = nil }
 
@@ -298,11 +307,8 @@ struct StageMap: UIViewRepresentable {
                 if let l = left, l.fitKey == s.fitKey {
                     m.camera = l.camera
                     follow = l.follow
-                    moved = l.moved
-                    placed = true
+                    moved = true
                 } else { place(s, on: m, animated: !first) }
-                // Konum düğmesine eskiden basılmış olması haritayı yeniden götürmesin.
-                if let l = left { locate = l.locate }
                 left = nil
             } else if resized, !moved { place(s, on: m, animated: true) }
             if locate != v.locate { locate = v.locate; follow = true; moved = true; center(m, animated: true) }
@@ -487,7 +493,6 @@ struct StageMap: UIViewRepresentable {
             // Tek noktaya sokak düzeyinde bakılır.
             let small = 800 * MKMapPointsPerMeterAtLatitude(r.origin.coordinate.latitude)
             let box = r.insetBy(dx: min(0, (r.width - small) / 2), dy: min(0, (r.height - small) / 2))
-            placed = true
             m.setVisibleMapRect(box, edgePadding: UIEdgeInsets(top: 18, left: 30, bottom: 26, right: 48), animated: animated)
         }
 
@@ -499,6 +504,11 @@ struct StageMap: UIViewRepresentable {
         }
 
         func mapView(_ m: MKMapView, didUpdate u: MKUserLocation) {
+            #if targetEnvironment(simulator)
+            if UserDefaults.standard.double(forKey: "uyut") > 0 {
+                Logger(subsystem: "gpxer", category: "ekran").notice("harita: konum \(u.location != nil), izliyor \(self.follow), yükseklik \(Int(m.camera.centerCoordinateDistance)) m, orta \(m.centerCoordinate.latitude, privacy: .public)")
+            }
+            #endif
             guard follow, let l = u.location else { return }
             // Yalnızca ortadan uzaklaşınca: her saniye kaydırma pil ve işlemci yer.
             let at = m.convert(l.coordinate, toPointTo: m), view = m.bounds.insetBy(dx: m.bounds.width * 0.3, dy: 0)
@@ -509,7 +519,7 @@ struct StageMap: UIViewRepresentable {
         func mapView(_ m: MKMapView, regionWillChangeAnimated animated: Bool) {
             // Parmakla kaydırınca izleme bırakılır.
             let hand = m.subviews.first?.gestureRecognizers?.contains { $0.state == .began || $0.state == .changed } ?? false
-            if hand { follow = false; moved = true; placed = true }
+            if hand { follow = false; moved = true }
         }
 
         // MARK: Çizim
