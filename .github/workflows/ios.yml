@@ -195,8 +195,11 @@ jobs:
           # Tek klasör: bilgisayarın kaydı arşivde, telefonun kendi günü ikinci kez değil.
           python3 - "$DATA/Library/Application Support/arsiv.json" <<'PY'
           import json, sys
-          r = json.load(open(sys.argv[1]))["records"]
+          a = json.load(open(sys.argv[1]))
+          r = a["records"]
           assert list(r) == ["GPXer-esitleme/kayitlar/eski-gezi.gpx"], list(r)
+          # Çizgiler sıkı yazılır.
+          assert a["packed"] and all(isinstance(x["lines"], str) for x in r.values()), a
           PY
           # Dosyadan okunan ayrıntılar: hız, rakım, nabız; kaydın ve ayının ekranı.
           ekran kayit-detay -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/eski-gezi.gpx -deneme YES -buyuk YES

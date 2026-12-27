@@ -21,6 +21,9 @@ struct MapScene {
         var dots = false
         /// Açık renk kenar: uydu görüntüsünde de okunur.
         var edge = true
+        /// Altına başka renkle çizilen izler. Aynı katmandadırlar: harita her katman
+        /// için ekran boyu ayrı resim tutar.
+        var under: (parts: [[Double]], color: UIColor)?
 
         /// Çok iz ya da çok nokta: hepsini her karede çizdirmek haritayı kasar,
         /// `TrackIndex` ile kare kare çizilir.
@@ -28,7 +31,8 @@ struct MapScene {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
             #endif
-            return !dashed && !arc && (dots || parts.count > 60 || parts.reduce(0) { $0 + $1.count } > 20_000)
+            let low = under?.parts ?? [], points = { (l: [[Double]]) in l.reduce(0) { $0 + $1.count } }
+            return !dashed && !arc && (dots || parts.count + low.count > 60 || points(parts) + points(low) > 20_000)
         }
 
         /// Yerler nokta nokta: iki metrelik çizgi, yuvarlak uçlarıyla nokta görünür.
@@ -216,8 +220,9 @@ struct StageMap: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, MKMapViewDelegate {
-        /// Hazırlanan dizinler: sekmeler arasında gidip gelince yeniden kurulmaz.
-        private static var ready: [(id: String, index: TrackIndex)] = []
+        /// Hazırlanan ama haritaya henüz konmamış dizinler (altta kalan önce). Konunca
+        /// yalnızca katman tutar: ekrandan kalkan izler bellekte de kalmaz.
+        private var ready: [String: [TrackIndex]] = [:]
         private var building: Task<Void, Never>?
         /// Dizin hazırlanırken istenen ortalama.
         private var fitLater: MapScene?
@@ -236,7 +241,7 @@ struct StageMap: UIViewRepresentable {
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
 
-        func stop() { building?.cancel(); Self.ready = []; styles = [:]; drawn = [:]; tap = nil }
+        func stop() { building?.cancel(); ready = [:]; styles = [:]; drawn = [:]; tap = nil }
 
         func show(_ v: StageMap, on m: MKMapView) {
             if satellite != v.satellite {
@@ -279,15 +284,19 @@ struct StageMap: UIViewRepresentable {
             // Önceki dizin bitmeden sahne değişti: ortalama isteği unutulmaz.
             let owed = fitLater != nil
             fitLater = nil
-            let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy && !Self.ready.contains { $0.id == l.id } }
+            let missing = s.lines.filter { l in drawn[l.id] == nil && l.heavy }
             guard missing.isEmpty else {
                 // Binlerce iz arka planda hazırlanır; o arada ekrandaki çizgiler durur.
                 building = Task { [weak self, weak m] in
-                    let new = await Task.detached(priority: .userInitiated) { missing.map { ($0.id, TrackIndex($0.parts)) } }.value
+                    let new = await Task.detached(priority: .userInitiated) { missing.map { l -> (String, [TrackIndex]) in
+                        guard let u = l.under else { return (l.id, [TrackIndex(l.parts)]) }
+                        return (l.id, [TrackIndex(u.parts), TrackIndex(l.parts)])
+                    } }.value
                     guard let self, let m, !Task.isCancelled else { return }
-                    Self.ready = Array((Self.ready + new.map { (id: $0.0, index: $0.1) }).suffix(4))
+                    ready = Dictionary(new) { $1 }
                     building = nil
                     put(s, on: m)
+                    ready = [:]
                     if let f = fitLater { fitLater = nil; fit(f, on: m, animated: true) }
                 }
                 if owed { fitLater = s }
@@ -335,9 +344,21 @@ struct StageMap: UIViewRepresentable {
         }
 
         private func build(_ l: MapScene.Line, dark: UITraitCollection) -> [MKOverlay] {
-            if l.heavy, let i = Self.ready.last(where: { $0.id == l.id })?.index {
+            if l.heavy, let i = ready[l.id] {
                 // Çizim başka iş parçacığındadır: renk burada kesinleşir.
-                return i.isEmpty ? [] : [TracksOverlay(i, color: l.color.resolvedColor(with: dark).cgColor, width: l.width, alpha: l.alpha, edge: l.edge)]
+                var layers: [TracksOverlay.Layer] = []
+                for (index, color) in zip(i, l.under == nil ? [l.color] : [l.under!.color, l.color]) where !index.isEmpty {
+                    layers.append(.init(index: index, color: color.resolvedColor(with: dark).cgColor))
+                }
+                return layers.isEmpty ? [] : [TracksOverlay(layers, width: l.width, alpha: l.alpha, edge: l.edge)]
+            }
+            if let u = l.under {
+                var low = l, high = l
+                low.parts = u.parts
+                low.color = u.color
+                low.under = nil
+                high.under = nil
+                return build(low, dark: dark) + build(high, dark: dark)
             }
             let lines = l.parts.filter { $0.count >= 4 }.map { a -> MKPolyline in
                 var c: [CLLocationCoordinate2D] = []
@@ -506,13 +527,19 @@ struct StageMap: UIViewRepresentable {
 
 /// Binlerce izin tek katmanı. Değişmez: harita onu kendi iş parçacıklarında okur.
 private final class TracksOverlay: NSObject, MKOverlay, @unchecked Sendable {
-    let index: TrackIndex, color: CGColor, width: CGFloat, alpha: CGFloat, edge: Bool
+    struct Layer { let index: TrackIndex, color: CGColor }
+    /// Altta kalan önce.
+    let layers: [Layer], width: CGFloat, alpha: CGFloat, edge: Bool
     let boundingMapRect: MKMapRect
     let coordinate: CLLocationCoordinate2D
 
-    init(_ i: TrackIndex, color c: CGColor, width w: CGFloat, alpha a: CGFloat, edge e: Bool) {
-        index = i; color = c; width = w; alpha = a; edge = e
-        boundingMapRect = MKMapRect(x: Double(i.low.x), y: Double(i.low.y), width: Double(max(1, i.high.x - i.low.x)), height: Double(max(1, i.high.y - i.low.y)))
+    init(_ l: [Layer], width w: CGFloat, alpha a: CGFloat, edge e: Bool) {
+        layers = l; width = w; alpha = a; edge = e
+        var box = MKMapRect.null
+        for i in l.map(\.index) {
+            box = box.union(MKMapRect(x: Double(i.low.x), y: Double(i.low.y), width: Double(max(1, i.high.x - i.low.x)), height: Double(max(1, i.high.y - i.low.y))))
+        }
+        boundingMapRect = box
         coordinate = MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate
     }
 }
@@ -531,14 +558,18 @@ private final class TracksRenderer: MKOverlayRenderer {
 
     override func draw(_ r: MKMapRect, zoomScale z: MKZoomScale, in c: CGContext) {
         let wide = tracks.width + (tracks.edge ? 3 : 0), scale = Double(z)
-        let lines = tracks.index.strokes(x: r.minX, y: r.minY, width: r.width, height: r.height, scale: scale, margin: Double(wide))
-        guard !lines.isEmpty else { return }
+        var layers: [(lines: [[TrackIndex.Point]], color: CGColor)] = []
+        for l in tracks.layers {
+            let lines = l.index.strokes(x: r.minX, y: r.minY, width: r.width, height: r.height, scale: scale, margin: Double(wide))
+            if !lines.isEmpty { layers.append((lines, l.color)) }
+        }
+        guard !layers.isEmpty else { return }
         // Kare içindeki yer: büyük sayılarla çizince çizgi titrer.
         let from = point(for: r.origin)
         c.translateBy(x: from.x, y: from.y)
         c.setLineCap(.round)
         c.setLineJoin(.round)
-        func stroke(_ color: CGColor, _ width: CGFloat) {
+        func stroke(_ lines: [[TrackIndex.Point]], _ color: CGColor, _ width: CGFloat) {
             c.setStrokeColor(color)
             c.setLineWidth(width / z)
             for l in lines {
@@ -547,8 +578,10 @@ private final class TracksRenderer: MKOverlayRenderer {
                 c.strokePath()
             }
         }
-        if tracks.edge { stroke(CGColor(gray: 1, alpha: 0.85), wide) }
-        stroke(tracks.color, tracks.width)
+        for l in layers {
+            if tracks.edge { stroke(l.lines, CGColor(gray: 1, alpha: 0.85), wide) }
+            stroke(l.lines, l.color, tracks.width)
+        }
     }
 }
 

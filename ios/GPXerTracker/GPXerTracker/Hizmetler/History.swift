@@ -24,7 +24,7 @@ final class History {
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var again = false
 
-    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary; var lines: [[Double]] }
+    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary; var lines: PackedLines }
     private nonisolated static let file = URL.cachesDirectory.appending(path: "ozetler.json")
 
     private init() {}
@@ -67,7 +67,7 @@ final class History {
                     // Süren günün yolculuğu bitmemiş olabilir: kaydedilmez.
                     if to < Date().timeIntervalSince1970 { found += more }
                     let items = DayFlow.items(track, fixes: more + myFixes, airports: airports)
-                    out[name] = Entry(key: key, day: DaySummary(day: name, items: items, track: track, districts: districts), lines: track.simpleLines())
+                    out[name] = Entry(key: key, day: DaySummary(day: name, items: items, track: track, districts: districts), lines: PackedLines(track.simpleLines()))
                 }
             }
             if changed || out.count != old.count, let d = try? JSONEncoder().encode(out) { try? d.write(to: Self.file, options: .atomic) }
@@ -75,7 +75,7 @@ final class History {
         }.value
         cache = r.cache
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
-        let drawn = r.cache.mapValues(\.lines), today = LogStore.dayName(Date())
+        let drawn = r.cache.mapValues(\.lines.parts), today = LogStore.dayName(Date())
         let newDays = list != days, newLines = drawn != lines
         if newDays || newLines {
             // Sayaçlar en sonda artar: bakan ekran günleri ve izleri birlikte yeni görür.

@@ -16,18 +16,14 @@ struct HistoryView: View {
         let lines: [[Double]]
         let day: DaySummary?
         let record: ArchiveRecord?
-        /// İzin küçük resmi.
-        let thumb: Path?
     }
 
     @Bindable private var nav = Nav.shared
     private var query: String { nav.query }
     private var source: Nav.Source { nav.source }
     private var year: Int { nav.year }
-    @State private var items: [Item] = []
+    @State private var list = Listed()
     @State private var shown = Shown()
-    /// `items` her hazırlandığında artar.
-    @State private var edition = 0
     @State private var picking = false
     @State private var pickingMain = false
     @Environment(\.scenePhase) private var phase
@@ -37,25 +33,42 @@ struct HistoryView: View {
 
     private func pick(main: Bool) { pickingMain = main; picking = true }
 
+    /// Telefonun günleri ve bilgisayarın kayıtları, ne zamanki oldukları.
+    private struct Listed: Sendable {
+        var key = ""
+        var items: [Item] = []
+        /// Bilgisayar kayıtları telefonda yürüdükçe yeniden hazırlanmaz.
+        var records: [Item] = []
+        var archive = -1
+        /// Bugünden öncesi değişmedikçe aynı kalır: haritanın izleri buna göre yenilenir.
+        var past = ""
+        var today = ""
+    }
+
     /// Liste her çizimde yeniden kurulmaz: binlerce kayıt olabilir.
     private var itemsKey: String { "\(archive.edition)|\(history.edition)" }
 
-    /// Binlerce kayıt olabilir: arka planda hazırlanır.
+    /// Binlerce kayıt olabilir: arka planda hazırlanır. Sekmeye her gelişte
+    /// çağrılır; değişen bir şey yoksa eldeki kalır.
     private func collect() async {
-        let days = history.days, lines = history.lines, records = archive.records
-        let list = await Task.detached(priority: .userInitiated) { () -> [Item] in
+        let key = itemsKey, old = list
+        guard key != old.key else { return }
+        let days = history.days, lines = history.lines, records = archive.records, edition = archive.edition, today = LogStore.dayName(Date())
+        let past = "\(edition)|\(history.past)|\(today)"
+        let new = await Task.detached(priority: .userInitiated) { () -> Listed in
             let cal = Calendar.current
-            // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
-            return (days.map { d in
-                let l = lines[d.day] ?? []
-                return Item(id: d.day, year: Int(d.day.prefix(4)), month: String(d.day.prefix(7)), start: LogStore.date(d.day)?.timeIntervalSince1970 ?? 0, phone: true, meters: PeriodStats([d]).ground, lines: l, day: d, record: nil, thumb: MapArt.thumb(l))
-            } + records.map { r in
+            let kept: [Item] = old.archive == edition ? old.records : records.map { r in
                 Item(id: r.id, year: r.start.map { cal.component(.year, from: Date(timeIntervalSince1970: $0)) }, month: r.start.map { String(LogStore.dayName(Date(timeIntervalSince1970: $0)).prefix(7)) }, start: r.start ?? 0,
                      // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.
-                     phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r, thumb: MapArt.thumb(r.lines))
-            }).sorted { ($0.start, $0.id) > ($1.start, $1.id) }
+                     phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r)
+            }
+            // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
+            let all: [Item] = days.map { d in
+                Item(id: d.day, year: Int(d.day.prefix(4)), month: String(d.day.prefix(7)), start: LogStore.date(d.day)?.timeIntervalSince1970 ?? 0, phone: true, meters: PeriodStats([d]).ground, lines: lines[d.day] ?? [], day: d, record: nil)
+            } + kept
+            return Listed(key: key, items: all.sorted { ($0.start, $0.id) > ($1.start, $1.id) }, records: kept, archive: edition, past: past, today: today)
         }.value
-        if !Task.isCancelled { items = list; edition += 1 }
+        if !Task.isCancelled { list = new }
     }
 
     private struct Month: Sendable { let id: String; let title: String; var items: [Item] = []; var meters = 0.0 }
@@ -64,22 +77,29 @@ struct HistoryView: View {
     /// kaydı her çizimde süzüp aylara bölmek listeyi ve haritayı kasardı.
     private struct Shown: Sendable {
         var key = ""
+        /// Bugün dışındaki izler değişince değişir.
+        var past = ""
+        /// Yıl ve kaynak: değişince harita yeniden ortalanır.
+        var choice = ""
         var months: [Month] = []
         var count = 0
         var phone: [[Double]] = []
         var computer: [[Double]] = []
+        /// Bugünün izi ayrıdır: yürüdükçe yalnızca o yenilenir.
+        var today: [[Double]] = []
         var years: [Int] = []
         var hasComputer = false
     }
 
-    private var shownKey: String { "\(edition)|\(year)|\(source.rawValue)" }
+    private var shownKey: String { "\(list.key)|\(year)|\(source.rawValue)" }
 
     private func arrange() async {
-        let items = items, year = year, source = source, key = shownKey
-        guard edition > 0 else { return }
+        let list = list, year = year, source = source, key = shownKey
+        guard !list.key.isEmpty, key != shown.key else { return }
         let s = await Task.detached(priority: .userInitiated) { () -> Shown in
-            var s = Shown(key: key)
-            for i in items {
+            let choice = "\(year)-\(source.rawValue)"
+            var s = Shown(key: key, past: "\(list.past)|\(choice)", choice: choice)
+            for i in list.items {
                 if !i.phone { s.hasComputer = true }
                 guard year == 0 || i.year == year, source == .all || i.phone == (source == .phone) else { continue }
                 let id = i.month ?? ""
@@ -87,9 +107,9 @@ struct HistoryView: View {
                 s.months[s.months.count - 1].items.append(i)
                 s.months[s.months.count - 1].meters += i.meters
                 s.count += 1
-                if i.phone { s.phone += i.lines } else { s.computer += i.lines }
+                if i.day?.day == list.today { s.today = i.lines } else if i.phone { s.phone += i.lines } else { s.computer += i.lines }
             }
-            s.years = Set(items.compactMap(\.year)).sorted(by: >)
+            s.years = Set(list.items.compactMap(\.year)).sorted(by: >)
             return s
         }.value
         if !Task.isCancelled { shown = s }
@@ -165,12 +185,16 @@ struct HistoryView: View {
     }
 
     private var scene: MapScene {
-        let key = "gecmis-\(shown.key.split(separator: "|").dropFirst().joined(separator: "-"))-\(shown.count)"
+        let key = "gecmis-\(shown.choice)-\(shown.count)"
         var s = MapScene(key: "gecmis-\(shown.key)", fitKey: key)
         // Satırlardaki gibi: telefonun izi mavi, bilgisayarınki mor.
-        let thin = shown.computer.count + shown.phone.count > 60
-        if !shown.computer.isEmpty { s.lines.append(.tracks(s.key + "-b", shown.computer, color: .systemIndigo, thin: thin)) }
-        if !shown.phone.isEmpty { s.lines.append(.tracks(s.key + "-t", shown.phone, thin: thin)) }
+        let thin = shown.computer.count + shown.phone.count + shown.today.count > 60
+        if !shown.computer.isEmpty || !shown.phone.isEmpty {
+            var l = MapScene.Line.tracks("gecmis-\(shown.past)", shown.phone, thin: thin)
+            if !shown.computer.isEmpty { l.under = (shown.computer, .systemIndigo) }
+            s.lines.append(l)
+        }
+        if !shown.today.isEmpty { s.lines.append(.tracks(s.key + "-bugun", shown.today, thin: thin)) }
         if shown.count == 0 { s.fit = .none }
         return s
     }
@@ -214,12 +238,29 @@ private struct ArchiveStatus: View {
     }
 }
 
+/// Satırların küçük iz resimleri: yalnızca ekrana gelen satır için hazırlanır,
+/// son görülenler saklanır.
+@MainActor private enum Thumbs {
+    private final class Box { let path: Path?; init(_ p: Path?) { path = p } }
+    private static let kept: NSCache<NSString, Box> = { let c = NSCache<NSString, Box>(); c.countLimit = 200; return c }()
+
+    static func of(_ id: String, _ lines: [[Double]]) -> Path? {
+        let last = lines.last?.suffix(2).map { "\($0)" }.joined(separator: ",") ?? ""
+        let key = NSString(string: "\(id)|\(lines.reduce(0) { $0 + $1.count })|\(last)")
+        if let b = kept.object(forKey: key) { return b.path }
+        let p = MapArt.thumb(lines)
+        kept.setObject(Box(p), forKey: key)
+        return p
+    }
+}
+
 private struct HistoryRow: View {
     let item: HistoryView.Item
 
     var body: some View {
         NavigationLink(value: item.record.map { Route.record($0.id) } ?? .day(item.id)) {
-            if let r = item.record { RecordRow(record: r, thumb: item.thumb, slot: true) } else { DayRow(day: item.id, summary: item.day, thumb: item.thumb, slot: true) }
+            let thumb = Thumbs.of(item.id, item.lines)
+            if let r = item.record { RecordRow(record: r, thumb: thumb, slot: true) } else { DayRow(day: item.id, summary: item.day, thumb: thumb, slot: true) }
         }
     }
 }

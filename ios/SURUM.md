@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.4
+- Geçmiş hafifledi. Ekrana her girişte bütün izler baştan hazırlanmaz, eskileri bellekte
+  kalmaz; yürürken yalnızca bugünün izi yenilenir. Küçük resimler satır göründükçe çizilir.
+- Bilgisayardan gelen kayıtlar telefonda daha sıkı saklanır: uygulama açılırken çok daha
+  çabuk ve az bellekle okunur.
+
 0.18.3
 - İlçe bildirimi geri geldi: telefonla bir ilçeye ilk girişinizde haber verir. Bilgisayardaki
   kayıtlarınızda olan ilçeler artık bunu susturmaz; bildirimde önceki kaydın ayı da yazar.

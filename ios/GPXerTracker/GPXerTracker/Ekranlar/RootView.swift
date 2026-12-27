@@ -153,6 +153,16 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(6))
             nav.detent = Nav.edge
         }
+        #if targetEnvironment(simulator)
+        // `-gez YES`: sekmeler arasında gidip gelir; Geçmiş'e her girişte bellek büyümemeli.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "gez") else { return }
+            for i in 0..<14 {
+                try? await Task.sleep(for: .seconds(4))
+                nav.tab = i % 2 == 0 ? .today : .history
+            }
+        }
+        #endif
         // Rota izleme başlayınca bugüne dönülür.
         .onChange(of: recorder.guide?.id) { _, g in if g != nil { nav.tab = .today; nav.show() } }
         .onAppear {

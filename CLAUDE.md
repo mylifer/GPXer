@@ -98,11 +98,19 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 `GPXer-telefon/` altına yazar (süren gün `gpxer:open="1"` ile), masaüstü izlerini
 `GPXer-esitleme/kayitlar/` altına kopyalar.
 
-## Son durum (26 Aralık 2026)
+## Son durum (27 Aralık 2026)
 
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
+  öndeyken donup kapanmış). Sekmeye her girişte liste ve bütün izler yeniden hazırlanıyor,
+  dört eski dizin bellekte kalıyordu: artık anahtar değişmedikçe hazırlanmaz (`Listed`),
+  dizini yalnızca haritadaki katman tutar, bugünün izi ayrı çizgidir, iki renk tek katmanda
+  (`Line.under`), küçük resimler satır görününce (`Thumbs`). `arsiv.json` çizgileri sıkı
+  yazar (`PackedLines`; eski biçim okunur, bir kez çevrilir): 2.500 uydurma kayıtta (Linux)
+  açılışta okuma 1 sn → 0,1 sn, tepe 150 → 53 MB. Telefonda ne kadar düştüğü ölçülmedi;
+  yeni günlükte "yük:" satırındaki Geçmiş değeri 704 ile karşılaştırılır.
 - iPhone **0.18.3** (derleme 47): kullanıcı "yeni ilçeye girince bildirim geliyordu, artık
   gelmiyor" dedi. Algılama sağlam (onun gününde 14 giriş yakalandı); bilgisayardaki bütün
   kayıtların ilçeleri de "bilinen" sayıldığı için hiçbiri yeni çıkmıyordu. Bildirim artık
@@ -299,6 +307,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).
 - 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?
 - 0.18.0'da grafikte parmakla gezmek rahat mı, liste kaydırmayı bozuyor mu? Yeni başlık iyi mi?

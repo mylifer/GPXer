@@ -14,7 +14,7 @@ bellek() { # ad, açılış seçenekleri…
   kapat
   PID=$(sinirli 90 xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
   [ -n "$PID" ] || { echo "BELLEK $S $AD açılmadı"; return; }
-  sleep 30; ONDE=$(mb "$PID")
+  sleep "${SURE:-30}"; ONDE=$(mb "$PID")
   sinirli 60 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 12
   echo "BELLEK $S $AD önde $ONDE, arkada $(mb "$PID")"
 }
@@ -58,6 +58,8 @@ for S in "$@" yeni; do
   python3 ios/deneme/sahte-bugun.py "$DATA/Documents"
   bellek bugun -sekme 0 -buyuk YES
   bellek gecmis -sekme 1
+  # Geçmiş'e yedi kez girip çıkar: `gecmis`ten belirgin büyük çıkmamalı.
+  SURE=75 bellek gecis -sekme 1 -gez YES
   bellek yerler -sekme 2
   bellek pasaport -sekme 3 -buyuk YES
   bellek kesif -sekme 2 -ac kesif

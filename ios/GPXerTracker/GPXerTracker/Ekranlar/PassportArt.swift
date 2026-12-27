@@ -201,7 +201,17 @@ struct MapArt: Sendable {
     static let thumbSide = 44.0
 
     /// Listedeki küçük resim; bir yere gidilmediyse nil.
-    static func thumb(_ lines: [[Double]]) -> Path? {
+    static func thumb(_ all: [[Double]]) -> Path? {
+        // Aylar süren kaydın her noktası küçük resimde görünmez: satır gelirken liste takılmasın.
+        let skip = all.reduce(0) { $0 + $1.count } / 4000 + 1
+        var lines = all
+        if skip > 1 {
+            lines = all.map { (l: [Double]) -> [Double] in
+                var out: [Double] = []
+                for i in stride(from: 0, to: l.count - 1, by: 2 * skip) { out.append(l[i]); out.append(l[i + 1]) }
+                return out
+            }
+        }
         guard let b = box(lines, []), b.n - b.s > 0.002 || b.e - b.w > 0.002 else { return nil }
         return Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: CGSize(width: thumbSide, height: thumbSide), pad: 9).path(lines, step: 1.5, join: true)
     }

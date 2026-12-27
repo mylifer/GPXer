@@ -22,6 +22,8 @@ final class Archive {
         var records: [String: ArchiveRecord] = [:]
         /// Göreli yol → boyut ve değişme zamanı.
         var stamps: [String: String] = [:]
+        /// Çizgileri sıkı yazılmış dosya; nil: eski biçim.
+        var packed: Bool?
     }
 
     private(set) var records: [ArchiveRecord] = []
@@ -73,7 +75,11 @@ final class Archive {
         name()
         loading = Task {
             let saved = await Task.detached { (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Index.self, from: $0) } ?? Index() }.value
-            if generation == 0 { index = saved; await publish() }
+            guard generation == 0 else { return }
+            index = saved
+            await publish()
+            // Eski biçim bir kez yeniden yazılır: her açılışta yavaş ve bellek yiyerek okunuyordu.
+            if saved.packed == nil, !saved.records.isEmpty, generation == 0 { await save(saved) }
         }
     }
 
@@ -245,10 +251,13 @@ final class Archive {
     }
 
     private func save(_ i: Index) async {
+        var i = i
+        i.packed = true
+        let new = i
         let e = await Task.detached(priority: .utility) { () -> String? in
             do {
                 try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-                try JSONEncoder().encode(i).write(to: Self.file, options: .atomic)
+                try JSONEncoder().encode(new).write(to: Self.file, options: .atomic)
                 return nil
             } catch { return error.localizedDescription }
         }.value
