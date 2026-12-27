@@ -289,6 +289,7 @@ final class Backup {
                 let day = String(name.dropFirst(4)), to = LogStore.file(day: day)
                 guard !day.contains("/") else { return false }
                 guard fm.fileExists(atPath: to.path) else {
+                    try fm.createDirectory(at: LogStore.raw, withIntermediateDirectories: true)
                     try d.write(to: to, options: [.atomic, protection])
                     touched(day)
                     return true

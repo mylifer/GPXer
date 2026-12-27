@@ -108,6 +108,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   `GPXer-telefon-yedek/<kutu>/`, altı saatte bir). Kutunun adı `veri/yedeklenen-acik.json`'da
   durur: kayıtlar kaybolursa yeni kutu açılır, eskisinin üzerine yazılmaz. Geri yükleme
   kendiliğinden değil, Ayarlar'dan. Parolalı yedek (`Vault`) seçenek olarak durur.
+  Kod Linux'ta uydurma veriyle uçtan uca denendi (yazma, yalnızca değişeni yazma, veri
+  kaybı, yeni telefonda birleştirme, bozuk dosya, klasör değişimi): geçti. Benzeticide üç
+  tur da sonuç vermedi (biri denemenin sırası, biri yavaş açılış, biri 40 dk sınırı).
   Gerçek telefonda denenmedi. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
   açılmaz olduğu söylendi (ayda bir kendiliğinden yükleme ya da App Store); karar vermedi.
 - iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
@@ -118,6 +121,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   yazar (`PackedLines`; eski biçim okunur, bir kez çevrilir): 2.500 uydurma kayıtta (Linux)
   açılışta okuma 1 sn → 0,1 sn, tepe 150 → 53 MB. Telefonda ne kadar düştüğü ölçülmedi;
   yeni günlükte "yük:" satırındaki Geçmiş değeri 704 ile karşılaştırılır.
+  Benzeticide (2.500 uydurma kayıt) Geçmiş 191 MB, yedi kez girip çıkınca 154 MB: birikmiyor.
 - iPhone **0.18.3** (derleme 47): kullanıcı "yeni ilçeye girince bildirim geliyordu, artık
   gelmiyor" dedi. Algılama sağlam (onun gününde 14 giriş yakalandı); bilgisayardaki bütün
   kayıtların ilçeleri de "bilinen" sayıldığı için hiçbiri yeni çıkmıyordu. Bildirim artık
