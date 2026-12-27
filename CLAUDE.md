@@ -107,6 +107,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   Bilgisayar kayıtları çok kayıtlı haritalarda 12 m'de kaldı: değişirse bütün dosyalar
   yeniden okunur. Çizginin yolun üstüne oturması ölçülmedi (yol verisi yok); GPS'in kendi
   hatası ±8 m sürer.
+  "Kayıt ve veri" işi bu sürümde kaldı: ayrıntıya eklenen `lines` alanı denemenin
+  yanlış dosyayı seçmesine yol açtı; uygulamanın değil denemenin eksiğiydi, düzeltildi.
 - iPhone **0.18.1** (derleme 45): 0.18.0'ın tam denemesinde uygulama bir kez, ülke
   sınırları (`ulkeler.geojson`) okunurken kapandı (`Districts.init`). Dosya sağlam, Linux'ta
   60 eşzamanlı okumada yinelenmedi, neden **bulunmadı**; eksik nokta artık kapatmaz, okuma
