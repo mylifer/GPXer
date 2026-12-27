@@ -7,7 +7,13 @@
 - **Şu an:** 0.19.3 TestFlight'ta, yarım iş yok. Benzeticide `dokun` ve `dokun-geri` iki
   temada düzgün: kart yarıya iniyor, yolun tamamı görünüyor, geri dönünce liste tam boy.
   "Kayıt ve veri" de geçti (iş 52129383057).
-  Sıradaki adım: kullanıcının geri bildirimi.
+  Sıradaki adım: **sadeleştirme**. Kullanıcı "başla, önce HTML olarak göster" dedi; öncesi/sonrası
+  sayfası gösterildi, onayı bekleniyor, uygulama kodu değişmedi. Plan (hiçbir özellik silinmez):
+  Gezilen Bölgeler + Keşif Haritası + Şehirlerim + İlkler → tek "Gezdiğim Yerler" (Ülke/İl/İlçe;
+  sıra ve sisli harita menüde). Uçuşlarım + Yollarım → "Yolculuklar". "Buraya Ne Zaman Geldim?" →
+  Durduğum Yerler'in ilk satırı; dönem o bölümün menüsünde (hafta/ay/yıl/tümü). Geçmiş'te Kaynak ve
+  Fotoğraflardan → Süz menüsü. Pasaport'tan Gezilen Bölgeler ve En Çok Kalınan Yerler kartları
+  çıkar (Yerler'de var), ötekiler aynı kalır: Pasaport beğenilmişti. Bugün, gün ekranı, Ayarlar değişmez.
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
