@@ -131,7 +131,13 @@ jobs:
           }
           ekran bugun -sekme 0 -deneme YES -buyuk YES
           # Biten gün aktarılmış olmalı; süren gün yazılmamalı.
-          D="$DATA/Documents/deneme"; ls -la "$D"
+          D="$DATA/Documents/deneme"
+          # Yavaş makinede açılış 20 saniyeyi aşıyor: yazılana dek beklenir, süresi yazılır.
+          for i in $(seq 1 90); do
+            if [ -f "$D/GPXer-$GUN.gpx" ] && [ -f "$D/GPXer-telefon/telefon.veri" ] && [ -f "$D/yedek/GPXer-yedek/veri-notlar.gpxyedek" ]; then break; fi
+            sleep 2
+          done
+          echo "ilk yazışma $((i * 2)) sn'de"; ls -la "$D"
           # Notlar artık eşitleme dosyasında; bilgisayarın yeri ve türü telefona gelmiş olmalı.
           python3 - "$DATA/Documents" <<'PY'
           import json, sys
