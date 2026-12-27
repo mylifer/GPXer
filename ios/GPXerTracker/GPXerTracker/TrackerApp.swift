@@ -37,8 +37,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Transfer.shared.choose(d)
             let y = d.appending(path: "yedek", directoryHint: .isDirectory)
             try? FileManager.default.createDirectory(at: y, withIntermediateDirectories: true)
-            // `-parolasiz YES`: yedek GPXer klasörüne kendiliğinden yazılır.
-            if UserDefaults.standard.bool(forKey: "parolasiz") { Backup.shared.unseal() } else { Task { await Backup.shared.enable(folder: y, password: "deneme-parola") } }
+            // `-parolasiz YES`: yedek GPXer klasörüne kendiliğinden yazılır. Klasör
+            // seçilince başlayan yedek bitmeden parola konamaz ya da kaldırılamaz.
+            Task {
+                while Backup.shared.busy { try? await Task.sleep(for: .milliseconds(300)) }
+                if !UserDefaults.standard.bool(forKey: "parolasiz") { await Backup.shared.enable(folder: y, password: "deneme-parola") } else if Backup.shared.sealed { Backup.shared.unseal() }
+            }
         }
         if UserDefaults.standard.bool(forKey: "rota") {
             recorder.startGuide(name: "Deneme rotası", line: [(41.0082, 28.9784), (41.0122, 28.9760), (41.0170, 28.9740), (41.0400, 28.9800)])

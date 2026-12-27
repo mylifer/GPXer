@@ -170,6 +170,7 @@ jobs:
           grep -q 'Kahveci' "$DATA/Documents/veri/yerler.json"
           # Parolasız yedek: GPXer klasörüne kendiliğinden yazılır, oradan aynen döner.
           sinirli 60 xcrun simctl terminate "$UDID" $ID || true
+          rm -rf "$D/GPXer-telefon-yedek"
           sim launch "$UDID" $ID -deneme YES -parolasiz YES
           for i in $(seq 1 90); do
             A=$(ls "$D"/GPXer-telefon-yedek/*/"ham-$GUN.yedek" 2>/dev/null | head -1) || true
