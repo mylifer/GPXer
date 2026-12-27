@@ -4,7 +4,7 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" arkadan çalışıyor (iş 52184294359). Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
+- **Şu an:** iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" (iş 52184294359) ilk turda 36 dk sınırına takıldı: kayıt, yedek, aktarma geçti, sonra `simctl launch` yanıtsız kaldı; yeniden çalıştırıldı. Aynı yerde yine takılırsa 0.20.3 kuşkulu. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
   kayda güvenip yola çıkamıyorum." Üç günlük (25-27 Aralık) incelendi:
   - Kesin: kopma anında GPS'i kısan uygulama değildi (basınç kaydı sürüyor, yani tam güç istenmişti; uyku,
     yeniden açılma, ısı yok). `CLBackgroundActivitySession`'ın olup olmaması fark etmiyor.
