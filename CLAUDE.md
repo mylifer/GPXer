@@ -112,7 +112,8 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
   kaybı, yeni telefonda birleştirme, bozuk dosya, klasör değişimi): geçti. Benzeticide
   parolalı ve parolasız yedek yazılıp aynen geri döndü ("Kayıt ve veri"; önceki üç tur
   denemenin sırası, yavaş açılış ve 40 dk sınırı yüzünden kalmıştı).
-  Gerçek telefonda denenmedi. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
+  Kullanıcı gerçek telefonda doğruladı: "Son Yedek" doluyor, geri yükleme "Geri yüklendi"
+  diyor. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
   açılmaz olduğu söylendi (ayda bir kendiliğinden yükleme ya da App Store); karar vermedi.
 - iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
   öndeyken donup kapanmış). Sekmeye her girişte liste ve bütün izler yeniden hazırlanıyor,
@@ -319,7 +320,6 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
-- 0.18.5'te Ayarlar > Yedek'te "Son Yedek" doluyor mu, geri yükleme "Geri yüklendi" diyor mu?
 - 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).
 - 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?
