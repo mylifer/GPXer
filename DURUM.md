@@ -4,7 +4,9 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.2** (derleme 56) hazırlanıyor. Kullanıcı ham günlük atıp "araç sürüşü çok kötü
+- **Şu an:** iPhone **0.20.2** (derleme 56) kodu gönderildi, derlemesi sürüyor (iş 52180070432).
+  Geçince `ios/SURUM.md`'ye 0.20.2 notu eklenip gönderilecek ("Araçtayken uydu bağlantısı kısa süre
+  kaybolunca yol artık çengelli ve zikzaklı çizilmez. Geçmiş günler de yeni kuralla yeniden çizilir."). Kullanıcı ham günlük atıp "araç sürüşü çok kötü
   çizilmiş" dedi. Neden: yolun başında uydu 2,5 dk kaybolmuş; telefon birkaç saniyede bir ±30-100 m'lik ağ
   konumu vermiş, kaybolurken ve dönerken konum bir saniyede 20-45 m sıçramış, hepsi olduğu gibi birleştirilmiş.
   Artık araçta sıçramanın çevresindeki kaba ölçümler komşularının gidişine oturtulur (`Engine.drifted`,
