@@ -1,5 +1,14 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.20.0
+- Yerler sadeleşti; hiçbir özellik silinmedi, aynı bilgiyi gösteren ekranlar birleşti.
+- Gezdiğim Yerler: Gezilen Bölgeler, Keşif Haritası, Şehirlerim ve İlkler tek ekranda.
+  Sıralama ve sisli harita sağ üstteki menüde; seçiminiz hatırlanır.
+- Yolculuklar: şehirler arası yollar ve uçuşlar bir arada.
+- Durduğum Yerler: bu hafta, bu ay, bu yıl ya da tüm zamanlar. İlk satırı şu an
+  bulunduğunuz yer; dokununca buraya ne zaman geldiğiniz çıkar.
+- Geçmiş: iPhone/Bilgisayar seçimi ve Fotoğraflardan artık sağ üstteki süzme menüsünde.
+
 0.19.3
 - Kart tam ekrandayken bir yolculuğa dokununca kart yarıya iner; yolun tamamı haritada
   görünür. Geri dönünce liste yine tam ekrandır.

@@ -4,8 +4,8 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.0** (derleme 54), sadeleştirme. Kod gönderildi; derleme geçince
-  `ios/SURUM.md` gönderilip TestFlight'a yüklenecek, sonra ekranlara ve "Kayıt ve veri"ye bakılacak.
+- **Şu an:** iPhone **0.20.0** (derleme 54), sadeleştirme. Derleme ve Kayıt motoru geçti,
+  TestFlight'a yükleniyor; ekranlara ve "Kayıt ve veri"ye arkadan bakılacak.
   Kullanıcı HTML örneğini görüp onayladı, **"Pasaport'a dokunmadan"** dedi: oradaki kartlar seçilen
   döneme göre değişiyor, Yerler'de karşılığı yok. Hiçbir özellik silinmedi:
   - Gezilen Bölgeler + Keşif Haritası + Şehirlerim + İlkler → `VisitedView` (Gezdiğim Yerler).
