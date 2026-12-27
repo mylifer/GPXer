@@ -369,7 +369,7 @@ jobs:
           if [ $T = light ]; then
             ekran $T-ayarlar -sekme 0 -ac ayarlar
             ekran $T-cizgiler -sekme 0 -ac cizgiler
-            ekran $T-kesik -sekme 0 -gun "$GUN" -cizgiStili dashed -cizgiRengi red -cizgiTureGore NO -cizgiKalinlik 4
+            ekran $T-kesik -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/yol-0.gpx -cizgiStili dashed -cizgiRengi red -cizgiKalinlik 4
             ekran $T-yerler -sekme 2 -buyuk YES
             ekran $T-rota -sekme 0 -rota YES
             ekran $T-geziler -sekme 1 -ac geziler
@@ -392,7 +392,7 @@ jobs:
             ekran $T-bugun-buyuk -sekme 0 -buyuk YES
             ekran $T-cizgiler -sekme 0 -ac cizgiler -cizgiStili glow -cizgiRengi orange -cizgiKalinlik 5
             ekran $T-isilti -sekme 0 -gun "$GUN" -cizgiStili glow -cizgiRengi cyan -cizgiTureGore NO -cizgiKalinlik 2
-            ekran $T-nokta -sekme 1 -cizgiStili dotted -cizgiRengi green
+            ekran $T-nokta -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/yol-0.gpx -cizgiStili dotted -cizgiRengi green
             ekran $T-gecmis-buyuk -sekme 1 -buyuk YES
             ekran $T-burasi-buyuk -sekme 2 -ac burasi -buyuk YES
             ekran $T-kesif -sekme 2 -ac kesif
