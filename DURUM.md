@@ -4,7 +4,19 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.1** (derleme 55) TestFlight'ta; "Kayıt ve veri" geçti (iş 52165632334;
+- **Şu an:** iPhone **0.20.2** (derleme 56) hazırlanıyor. Kullanıcı ham günlük atıp "araç sürüşü çok kötü
+  çizilmiş" dedi. Neden: yolun başında uydu 2,5 dk kaybolmuş; telefon birkaç saniyede bir ±30-100 m'lik ağ
+  konumu vermiş, kaybolurken ve dönerken konum bir saniyede 20-45 m sıçramış, hepsi olduğu gibi birleştirilmiş.
+  Artık araçta sıçramanın çevresindeki kaba ölçümler komşularının gidişine oturtulur (`Engine.drifted`,
+  `DriftTests`; eski kod bu denemede kalıyor). `engineVersion` 6: geçmiş günler de yeniden çizilir. Eski üç
+  günlükte iz en çok 8 m oynadı. Denenip bırakılan: pencereyi "hızsız ölçüm var mı"ya göre seçmek
+  (`coarseMost` denemesi kaldı); şimdi ölçüm sıklığına göre. Uydunun olmadığı yerde hangi sokaktan
+  geçildiği bilinemez, çizgi yalnızca düzgün geçer.
+- **Aynı günlükten:** sürüş arkada, ısı 0, saatte 25 sn işlemci. GPS günün %8'inde açık. Arkada bellek
+  çoğunlukla 50-250 MB; önde Bugün'de en çok 658 MB (yüksek, bakılacak). Isı 2 yalnızca telefon şarjda ve
+  uygulama uyurken görüldü. Uygulama gün içinde 8 kez yeniden açıldı (nedeni günlükten belli değil),
+  en uzun sessizlik 35 dk (şarjdayken).
+- iPhone **0.20.1** (derleme 55) TestFlight'ta; "Kayıt ve veri" geçti (iş 52165632334;
   ilk turda Mac'in bağlantısı kopmuştu, günlüğü yok): 0.20.0'ın ekranlarında görülen iki kusur
   (Yerler kartı, kayıtlar okunurken açtığı ekrandan az il sayıyordu; açıklama yarım kartta listeyi
   aşağı itiyordu).
@@ -258,8 +270,7 @@
 
 ### Kullanıcıdan beklenen
 
-- **Sıradaki adım:** 0.20.1 ile en az yarım saatlik, ara sokaklı bir yolun ham günlüğü istendi
-  (doğruluk, ısı, bellek, kapanmalar). Yeni özellikten önce buna bakılacak.
+- **Sıradaki adım:** 0.20.2'de aynı sürüş düzgün mü? Sonra Bugün ekranının öndeki belleği.
 - 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?

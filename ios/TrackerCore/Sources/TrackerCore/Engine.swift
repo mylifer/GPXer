@@ -813,6 +813,7 @@ public struct Engine: Sendable {
         var f = a[i]
         // Tahmin zaten düzgündür.
         if f.guessed { return f }
+        if let d = drifted(i, in: a) { return d }
         let v = speed(i, in: a), shake = f.acc > 15 && !inFlight ? jitter(i, in: a) : 0, rough = shake < 1.5 ? 0 : min(f.acc, 4 * shake)
         // Uçlarda pencere simetrik daralır: baş ve son nokta yerinde kalır.
         let h = min((4 + rough) / max(v, 0.5), 20, f.t - a[0].t, a[a.count - 1].t - f.t)
@@ -825,6 +826,45 @@ public struct Engine: Sendable {
         let c = center(Array(a[(i - k)...(i + k)]))
         f.lat = c.lat; f.lon = c.lon
         return f
+    }
+
+    /// Araçta uydu kaybolurken ve dönerken konum bir saniyede onlarca metre
+    /// sıçrar, arada yalnızca seyrek ağ konumu gelir; hepsi birleştirilince
+    /// çizgi çengelli olur. Sıçramanın çevresindeki kaba ölçüm, önündeki ve
+    /// arkasındakilerin zamana göre gidişine oturtulur. Kesin ölçümler ağır
+    /// basar, kendileri yerinden oynamaz.
+    private func drifted(_ i: Int, in a: [Fix]) -> Fix? {
+        var f = a[i]
+        guard f.acc > 15, !inFlight, f.motion == .automotive || speed(i, in: a) >= 3 else { return nil }
+        // Ölçüm sıksa dar bakılır ki dönüş düzlenmesin.
+        let from = max(0, i - 3), to = min(a.count - 1, i + 3)
+        let span = min(max(8, 4 * (a[to].t - a[from].t) / Double(max(1, to - from))), 20)
+        var lo = i, hi = i
+        while lo > 0, f.t - a[lo - 1].t <= span { lo -= 1 }
+        while hi < a.count - 1, a[hi + 1].t - f.t <= span { hi += 1 }
+        // Uçta tek yandan bakılmaz: kuyruk uydurulmasın.
+        guard hi > i, lo < i, hi - lo >= 4, (lo..<hi).contains(where: { leaps(a[$0], a[$0 + 1]) }) else { return nil }
+        // Ağırlıklı doğru: konum = p + q · (t - f.t); sıfırdaki değeri aranır.
+        let k = cos(f.lat * .pi / 180)
+        var s = 0.0, st = 0.0, stt = 0.0, sx = 0.0, sy = 0.0, stx = 0.0, sty = 0.0
+        for g in a[lo...hi] {
+            let dt = g.t - f.t, u = 1 - pow(abs(dt) / (span + 1), 3), w = weight(g) * u * u * u
+            let x = (g.lon - f.lon) * k, y = g.lat - f.lat
+            s += w; st += w * dt; stt += w * dt * dt; sx += w * x; sy += w * y; stx += w * dt * x; sty += w * dt * y
+        }
+        let q = s * stt - st * st
+        guard q > 1e-9 * s * stt else { return nil }
+        f.lat += (stt * sy - st * sty) / q
+        f.lon += (stt * sx - st * stx) / q / k
+        return f
+    }
+
+    /// Biri kaba iki ardışık ölçümün arası, bildirilen hızla alınamayacak kadar açık;
+    /// ya da uydu yok, konum ağdan geliyor.
+    private func leaps(_ a: Fix, _ b: Fix) -> Bool {
+        guard max(a.acc, b.acc) > 20 else { return false }
+        guard let v = [a.speed, b.speed].compactMap({ $0 }).max() else { return b.t - a.t > 3 }
+        return meters(a, b) > (v * 1.5 + 3) * max(b.t - a.t, 1) + 5
     }
 
     /// Çizgi ölçümlerden en çok bu kadar sapabilir (m). Araçta 3 iken ara
