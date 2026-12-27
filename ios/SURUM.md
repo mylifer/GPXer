@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.20.2
+- Araçtayken uydu bağlantısı kısa süre kaybolunca yol artık çengelli ve zikzaklı çizilmez.
+- Geçmiş günler de yeni kuralla yeniden çizilir.
+
 0.20.1
 - Yerler'deki Gezdiğim Yerler kartı, bilgisayar kayıtları okunurken de doğru sayıyı gösterir.
 - Gezdiğim Yerler'de liste kart yarım boydayken de görünür; açıklama listenin altında.
