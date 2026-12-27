@@ -4,6 +4,10 @@
 
 ## Son durum (27 Aralık 2026)
 
+- **Şu an:** 0.19.1 ve 0.19.2 TestFlight'ta. 0.19.3 yükleniyor (iş 52129365637); ekran
+  denemesi (52126877701: `dokun`, `dokun-geri`) ve "Kayıt ve veri" (52129383057) sürüyor.
+  Sıradaki adım: yükleme bitince kullanıcıya haber ver, `dokun` ekranlarında kartın
+  yarıya indiğine ve yolun tamamının göründüğüne bak.
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
@@ -14,7 +18,7 @@
 - iPhone **0.19.2** (derleme 52): 0.19.1'in ekranlarına bakınca: dar telefonda tarih satırı
   sığmayınca saat görünmüyordu (değer artık başlığın hizasında, `ItemRow.tall`). Arkadan
   dönüşte harita yalnızca kullanıcı eliyle taşıdıysa eski yerini alır, yoksa yeniden
-  ortalanır (`Coordinator.leaving`).
+  ortalanır (`Coordinator.leaving`). Benzeticide üç dönüş denemesinde de doğru yere geldi.
 - iPhone **0.19.1** (derleme 51): kullanıcının iki ekran görüntüsünden. (1) Günün Akışı'nda en
   üstteki saat kesikti: liste bölümün köşesini yuvarlak kesiyor; ilk ve son saat köşeye
   denk gelirse içeri alınır (`DayRulerView.clear`). (2) "Geçen Yıllarda Bugün" ve kayıt
@@ -28,7 +32,7 @@
   `LineSettings`). Varsayılan kalınlık 5 → 3 (çok izde 2,5 → 1,5). Ekranlar artık renk değil
   `Paint`/`Size` verir. Kesikli iz `DashPath` (çekirdek) ile kare kare çizilir. Benzeticide
   ayar ekranı iki temada, kesikli ve noktalı iz haritada görüldü, düzgün; telefonda denenmedi.
-  Noktalar soluk kaldığı için irileştirildi (yüklenmedi, sonraki sürümde). 0.18.5'ten sonra eklenen küçük yedek önlemi (`ham` klasörü) de bunun içinde.
+  Noktalar soluk kaldığı için irileştirildi (0.19.1'de). 0.18.5'ten sonra eklenen küçük yedek önlemi (`ham` klasörü) de bunun içinde.
 - iPhone **0.18.5** (derleme 49): kullanıcının yedeği kapalıydı, parola istemedi: GPXer
   klasörü seçiliyse yedek kendiliğinden ve şifresiz yazılır (`OpenVault`,
   `GPXer-telefon-yedek/<kutu>/`, altı saatte bir). Kutunun adı `veri/yedeklenen-acik.json`'da
@@ -246,6 +250,7 @@
 
 ### Kullanıcıdan beklenen
 
+- 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?
 - 0.19.0'da çizgi kalınlığı iyi mi, kesikli/noktalı stilde harita akıcı mı?
 - TestFlight'a ayda bir kendiliğinden yükleme kurulsun mu? (Soruldu, yanıt yok.)
