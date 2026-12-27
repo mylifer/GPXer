@@ -106,8 +106,9 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - iPhone **0.19.0** (derleme 50): kullanıcı "haritada mavi çizgiler çok kalın, ayarlardan
   inceltme, renk ve stil değiştirme ekle" dedi: Ayarlar > Harita Çizgileri (`LineLook`,
   `LineSettings`). Varsayılan kalınlık 5 → 3 (çok izde 2,5 → 1,5). Ekranlar artık renk değil
-  `Paint`/`Size` verir. Kesikli iz `DashPath` (çekirdek) ile kare kare çizilir. Telefonda
-  denenmedi. 0.18.5'ten sonra eklenen küçük yedek önlemi (`ham` klasörü) de bunun içinde.
+  `Paint`/`Size` verir. Kesikli iz `DashPath` (çekirdek) ile kare kare çizilir. Benzeticide
+  ayar ekranı iki temada, kesikli ve noktalı iz haritada görüldü, düzgün; telefonda denenmedi.
+  Noktalar soluk kaldığı için irileştirildi (yüklenmedi, sonraki sürümde). 0.18.5'ten sonra eklenen küçük yedek önlemi (`ham` klasörü) de bunun içinde.
 - iPhone **0.18.5** (derleme 49): kullanıcının yedeği kapalıydı, parola istemedi: GPXer
   klasörü seçiliyse yedek kendiliğinden ve şifresiz yazılır (`OpenVault`,
   `GPXer-telefon-yedek/<kutu>/`, altı saatte bir). Kutunun adı `veri/yedeklenen-acik.json`'da

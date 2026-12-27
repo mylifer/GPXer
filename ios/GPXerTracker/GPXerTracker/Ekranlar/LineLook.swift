@@ -106,7 +106,8 @@ struct LineLook: Equatable {
         case .glow: [Pass(color: color.withAlphaComponent(0.3), width: width * 2 + 3), Pass(color: color, width: width)]
         // Yuvarlak uçlar kesiği kalınlık kadar uzatır.
         case .dashed: [Pass(color: color, width: width, dash: [4 + 2 * width, 3 + 1.6 * width])]
-        case .dotted: [Pass(color: color, width: width, dash: [0.01, 2 * width + 1])]
+        // Noktalar arası boş olduğu için çizgi soluk kalır: noktalar biraz iridir.
+        case .dotted: [Pass(color: color, width: 1.4 * width, dash: [0.01, 2.6 * width + 1])]
         }
     }
 
