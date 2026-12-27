@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.20.1
+- Yerler'deki Gezdiğim Yerler kartı, bilgisayar kayıtları okunurken de doğru sayıyı gösterir.
+- Gezdiğim Yerler'de liste kart yarım boydayken de görünür; açıklama listenin altında.
+
 0.20.0
 - Yerler sadeleşti; hiçbir özellik silinmedi, aynı bilgiyi gösteren ekranlar birleşti.
 - Gezdiğim Yerler: Gezilen Bölgeler, Keşif Haritası, Şehirlerim ve İlkler tek ekranda.
