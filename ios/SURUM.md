@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.19.1
+- Geçen Yıllarda Bugün ve kayıt listeleri dosya adı yerine nereden nereye gidildiğini yazar;
+  altında tam tarih ve saatler.
+- Günün Akışı'nda en üstteki ve en alttaki saat artık kesilmez.
+- Uygulamaya dönünce haritanın başka bir yerde kalması düzeltildi.
+
 0.19.0
 - Harita Çizgileri (Ayarlar): çizgilerin kalınlığı, rengi ve stili seçilir. Beyaz kenarlı,
   düz, ışıltılı, kesikli ya da noktalı; iPhone ve bilgisayar kayıtlarının rengi ayrı ayrı.
