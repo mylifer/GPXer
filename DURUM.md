@@ -44,7 +44,7 @@
   denemenin sırası, yavaş açılış ve 40 dk sınırı yüzünden kalmıştı).
   Kullanıcı gerçek telefonda doğruladı: "Son Yedek" doluyor, geri yükleme "Geri yüklendi"
   diyor. Kullanıcıya ayrıca TestFlight sürümlerinin 90 günde
-  açılmaz olduğu söylendi (ayda bir kendiliğinden yükleme ya da App Store); karar vermedi.
+  açılmaz olduğu söylendi; aylık kendiliğinden yükleme için "şimdilik kalsın" dedi (27 Aralık), yeniden sorulmaz.
 - iPhone **0.18.4** (derleme 48): Geçmiş hafifletildi (günlükte 704 MB tutuyordu, bir kez
   öndeyken donup kapanmış). Sekmeye her girişte liste ve bütün izler yeniden hazırlanıyor,
   dört eski dizin bellekte kalıyordu: artık anahtar değişmedikçe hazırlanmaz (`Listed`),
@@ -253,7 +253,6 @@
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?
 - 0.19.0'da çizgi kalınlığı iyi mi, kesikli/noktalı stilde harita akıcı mı?
-- TestFlight'a ayda bir kendiliğinden yükleme kurulsun mu? (Soruldu, yanıt yok.)
 - 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).
 - 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?
