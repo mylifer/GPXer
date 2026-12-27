@@ -330,12 +330,12 @@ struct DayRow: View {
 
     var body: some View {
         let main = summary?.trips.max { $0.to - $0.from < $1.to - $1.from }?.mode
-        ItemRow(icon: main?.icon ?? "mappin", color: main?.color ?? .gray, title: LogStore.date(day).map(Fmt.day) ?? day, subtitle: route, value: summary.map { Fmt.distance(PeriodStats([$0]).ground) },
+        ItemRow(icon: main?.icon ?? "mappin", color: main?.color ?? .gray, title: LogStore.date(day).map(Fmt.day) ?? day, subtitle: Self.route(summary), value: summary.map { Fmt.distance(PeriodStats([$0]).ground) },
                 thumb: main == nil ? nil : thumb, slot: slot, mark: slot ? "iphone" : nil)
     }
 
     /// "Ev → İş → Ev"
-    private var route: String {
+    static func route(_ summary: DaySummary?) -> String {
         guard let s = summary else { return History.shared.loading ? "Okunuyor…" : "Kayıt sürüyor" }
         var names: [String] = []
         for x in s.stays {
@@ -348,40 +348,81 @@ struct DayRow: View {
 
 /// Geçen yıllarda bugün: telefonun kendi günleri ve arşiv.
 struct OnThisDay: View {
-    private struct Found: Identifiable {
+    fileprivate struct Found: Identifiable {
         let id: String
-        let year: Int
-        let title: String
+        let day: String
+        let start: Double
         let meters: Double
         let route: Route
-        let thumb: Path?
+        let lines: [[Double]]
+        var summary: DaySummary?
+        var record: ArchiveRecord?
     }
 
     private var found: [Found] {
-        let cal = Calendar.current, now = cal.dateComponents([.year, .month, .day], from: Date())
-        let tail = String(DayIndex.name(now).dropFirst(4))
+        let today = LogStore.dayName(Date()), tail = String(today.dropFirst(4)), byDay = Archive.shared.byDay
         var out: [Found] = [], own = Set<String>()
-        for d in History.shared.days where d.day.hasSuffix(tail) {
-            guard let y = Int(d.day.prefix(4)), y != now.year else { continue }
+        for d in History.shared.days where d.day.hasSuffix(tail) && d.day != today {
             own.insert(d.day)
-            let names = d.districts.prefix(2).map { $0.components(separatedBy: ", ")[0] }
-            out.append(Found(id: d.day, year: y, title: names.isEmpty ? "Kayıtlı gün" : names.joined(separator: ", "), meters: PeriodStats([d]).ground, route: .day(d.day), thumb: MapArt.thumb(History.shared.lines[d.day] ?? [])))
+            out.append(Found(id: d.day, day: d.day, start: 0, meters: PeriodStats([d]).ground, route: .day(d.day), lines: History.shared.lines[d.day] ?? [], summary: d))
         }
-        for (day, list) in Archive.shared.byDay where day.hasSuffix(tail) && !own.contains(day) {
-            guard let y = Int(day.prefix(4)), y != now.year else { continue }
-            out += list.prefix(5).map { Found(id: $0.id, year: y, title: $0.name, meters: $0.daily(day)[day] ?? 0, route: Route.piece($0, on: day), thumb: MapArt.thumb($0.lines)) }
+        // Binlerce günün hepsine değil, yalnızca bu güne bakılır.
+        for y in 1990..<(Int(today.prefix(4)) ?? 1990) {
+            let day = "\(y)\(tail)"
+            guard !own.contains(day), let list = byDay[day] else { continue }
+            out += list.prefix(5).map { Found(id: $0.id, day: day, start: $0.start ?? 0, meters: $0.daily(day)[day] ?? 0, route: Route.piece($0, on: day), lines: $0.lines, record: $0) }
         }
-        return out.sorted { ($0.year, $1.id) > ($1.year, $0.id) }
+        // Yeni yıl üstte, günün içinde sabahtan akşama.
+        return out.sorted { $0.day != $1.day ? $0.day > $1.day : ($0.start, $0.id) < ($1.start, $1.id) }
     }
 
     var body: some View {
         let list = Array(found.prefix(5))
         if !list.isEmpty {
             Section("Geçen Yıllarda Bugün") {
-                ForEach(list) { f in
-                    NavigationLink(value: f.route) { ItemRow(icon: "mappin", color: .indigo, title: String(f.year), subtitle: f.title, value: Fmt.distance(f.meters), thumb: f.thumb, slot: true) }
-                }
+                ForEach(list) { f in NavigationLink(value: f.route) { PastRow(found: f) } }
             }
         }
+    }
+}
+
+/// "Bornova → Çeşme", altında tam tarih ve saatler.
+private struct PastRow: View {
+    let found: OnThisDay.Found
+    /// Çok günlük kaydın yalnızca o günü: dosyasından bir kez okunur, saklanır.
+    @State private var part: DayPart?
+
+    /// Birden çok gün süren kayıt.
+    private var long: ArchiveRecord? { found.record.flatMap { ($0.days?.count ?? 1) > 1 ? $0 : nil } }
+
+    private var title: String {
+        guard let r = found.record else { return DayRow.route(found.summary) }
+        if let part { return RouteName.of(r.id + "#" + found.day, part.lines) ?? r.name }
+        return RouteName.of(r.id, r.lines) ?? r.name
+    }
+
+    private var hours: String? {
+        var a = found.summary?.trips.first?.from, b = found.summary?.trips.last?.to
+        if let part { a = part.detail.total.start; b = part.detail.total.end } else if long == nil, let r = found.record { a = r.start; b = r.end }
+        guard let a, let b, b > a else { return nil }
+        return "\(Fmt.clock(a)) – \(Fmt.clock(b))"
+    }
+
+    private var subtitle: String {
+        // Günün izi okunana dek ad kaydın tamamınındır: tarihi de öyle yazılır.
+        if part == nil, let k = long?.days?.keys.filter({ !$0.isEmpty }).sorted(), let a = k.first, let b = k.last { return "\(SpotView.span(a, b))\n\(k.count) günlük kayıt" }
+        let date = LogStore.date(found.day)?.formatted(.dateTime.day().month(.wide).year().weekday(.wide)) ?? found.day
+        let given = found.record.flatMap { TripName.given($0.name) ? $0.name : nil }
+        let more = [hours, given].compactMap { $0 }.joined(separator: " · ")
+        return more.isEmpty ? date : date + "\n" + more
+    }
+
+    var body: some View {
+        ItemRow(icon: "mappin", color: found.record == nil ? .blue : .indigo, title: title, subtitle: subtitle, value: Fmt.distance(found.meters),
+                thumb: Thumbs.of(found.id + (part == nil ? "" : "#" + found.day), part?.lines ?? found.lines), slot: true, tall: true)
+            .task(id: found.id) {
+                // Aylar süren dosya bir ad için okunmaz.
+                if let l = long, (l.days?.count ?? 0) <= 31 { part = await Archive.shared.part(l.id, day: found.day) }
+            }
     }
 }

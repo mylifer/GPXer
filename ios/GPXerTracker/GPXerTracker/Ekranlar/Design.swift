@@ -63,14 +63,16 @@ struct ItemRow: View {
     var slot = false
     /// Alt yazının başındaki küçük simge: kaydı yapan cihaz.
     var mark: String?
+    /// Başlık ve alt yazı ikişer satır olabilir.
+    var tall = false
     @ScaledMetric(relativeTo: .headline) private var wide = 44
 
     var body: some View {
         HStack(spacing: 12) {
             if let thumb { RouteThumb(path: thumb, color: color, side: wide) } else if let icon { RowIcon(name: icon, color: color).frame(minWidth: slot ? wide : 0) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).lineLimit(1)
-                if let subtitle { (mark.map { Text(Image(systemName: $0)) + Text(" ") + Text(subtitle) } ?? Text(subtitle)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                Text(title).font(.headline).lineLimit(tall ? 2 : 1)
+                if let subtitle { (mark.map { Text(Image(systemName: $0)) + Text(" ") + Text(subtitle) } ?? Text(subtitle)).font(.subheadline).foregroundStyle(.secondary).lineLimit(tall ? 2 : 1) }
             }
             Spacer(minLength: 8)
             if let value { Text(value).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).layoutPriority(1) }

@@ -122,7 +122,7 @@ struct SpotView: View {
     // MARK: Hesap
 
     private func load() async {
-        let spot = spot, days = history.days, lines = history.lines, records = archive.records
+        let spot = spot, days = history.days, lines = history.lines, records = archive.records, names = RouteName.source
         let name = await title(), photos = await PhotoLife.shared.gaps()
         func work(_ exact: [String: [String]]) async -> Sums {
             await Task.detached(priority: .userInitiated) {
@@ -144,7 +144,7 @@ struct SpotView: View {
                     case .phone: s.lines += lines[v.day] ?? []
                     }
                 }
-                for r in records where used.contains(r.id) { s.names[r.id] = r.name; s.lines += r.lines }
+                for r in records where used.contains(r.id) { s.names[r.id] = names.title(r); s.lines += r.lines }
                 return s
             }.value
         }

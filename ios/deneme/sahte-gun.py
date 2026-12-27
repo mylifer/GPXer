@@ -3,7 +3,8 @@ Yerler herkese açık noktalardır. Kullanım: sahte-gun.py BELGELER_KLASÖRÜ""
 import datetime as dt, json, math, os, random, sys
 
 docs, rnd, out = sys.argv[1], random.Random(1), {}
-day = dt.datetime.now(dt.timezone.utc).replace(hour=5, minute=0, second=0, microsecond=0) - dt.timedelta(days=1)
+# İlk çıkış 07.37'de: cetvelin ilk saati (07) tam üst kenara gelir, kesilmemeli.
+day = dt.datetime.now(dt.timezone.utc).replace(hour=5, minute=37, second=0, microsecond=0) - dt.timedelta(days=1)
 t, lat, lon, motion = day.timestamp(), 41.0370, 28.9850, "stationary"
 
 def put(**e):

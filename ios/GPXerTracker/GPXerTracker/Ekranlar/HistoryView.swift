@@ -240,7 +240,7 @@ private struct ArchiveStatus: View {
 
 /// Satırların küçük iz resimleri: yalnızca ekrana gelen satır için hazırlanır,
 /// son görülenler saklanır.
-@MainActor private enum Thumbs {
+@MainActor enum Thumbs {
     private final class Box { let path: Path?; init(_ p: Path?) { path = p } }
     private static let kept: NSCache<NSString, Box> = { let c = NSCache<NSString, Box>(); c.countLimit = 200; return c }()
 
@@ -276,7 +276,7 @@ struct RecordRow: View {
         let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
         let phone = ArchiveRecord.phoneDay(record.id) != nil, one = n > 1 ? day.flatMap { record.days?[$0] } : nil
         ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: phone ? .blue : .indigo, title: one != nil ? day.flatMap(LogStore.date).map(Fmt.day) ?? record.name : date ?? record.name,
-                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : record.name), value: Fmt.distance(one ?? record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
+                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : RouteName.title(record)), value: Fmt.distance(one ?? record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
     }
 }
 
@@ -300,23 +300,26 @@ struct RecordView: View {
     }
 
     private func page(_ record: ArchiveRecord) -> some View {
-        List {
+        let name = RouteName.title(record)
+        return List {
             Section {
                 DayCard(title: record.start.map { Date(timeIntervalSince1970: $0).formatted(.dateTime.day().month(.wide).year()) } ?? "Tarihsiz", distance: Fmt.distance(record.total), facts: facts(record)).bareRow()
             }
             details(record)
             Section {
                 LabeledContent("Kaynak", value: ArchiveRecord.phoneDay(record.id) == nil ? "Bilgisayar" : "iPhone")
+                // Bilgisayarda aynı kaydı bulmak için.
+                if name != record.name { LabeledContent("Dosya", value: record.name).lineLimit(1).truncationMode(.middle) }
             }
             Section {
-                Button("Bu Rotayı İzle") { recorder.startGuide(name: record.name, line: line(record)) }
+                Button("Bu Rotayı İzle") { recorder.startGuide(name: name, line: line(record)) }
             } footer: { Text("Haritada rotayı gösterir, uzaklaşınca uyarır.") }
             if !record.districts.isEmpty {
                 Section("Geçtiği İlçeler") { ForEach(record.districts, id: \.self) { Text($0) } }
             }
         }
         .screenList()
-        .screenTitle(record.name)
+        .screenTitle(name)
         .task(id: "\(id)|\(record.distance)|\(record.end ?? 0)") {
             detail = await Archive.shared.detail(id)
             loaded = true

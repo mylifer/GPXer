@@ -357,6 +357,7 @@ jobs:
           ekran $T-acilis-simge -sekme 0 -acilisAn 0.8
           ekran $T-acilis-ucan -sekme 0 -acilisAn 1.08
           ekran $T-bugun -sekme 0
+          ekran $T-gecen -sekme 0 -buyuk YES -in GPXer-esitleme/kayitlar/gecen-0.gpx
           ekran $T-dun -sekme 0 -bak "$GUN"
           ekran $T-bak-ay -sekme 0 -bakAy "${GUN%-*}"
           ekran $T-grafik -sekme 0 -bak "$GUN" -buyuk YES -grafikSec YES
@@ -368,6 +369,8 @@ jobs:
           ekran $T-pasaport-orta -sekme 3 -buyuk YES -kaydir 0.45
           if [ $T = light ]; then
             ekran $T-ayarlar -sekme 0 -ac ayarlar
+            ekran $T-donus-bos -sekme 0 -uyut 0.1
+            ekran $T-donus -sekme 0 -gun "$GUN" -uyut 9
             ekran $T-cizgiler -sekme 0 -ac cizgiler
             ekran $T-kesik -sekme 1 -ac kayit -kayit GPXer-esitleme/kayitlar/yol-0.gpx -cizgiStili dashed -cizgiRengi red -cizgiKalinlik 4
             ekran $T-yerler -sekme 2 -buyuk YES

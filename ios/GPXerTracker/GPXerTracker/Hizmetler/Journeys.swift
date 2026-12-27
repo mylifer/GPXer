@@ -30,6 +30,9 @@ struct JourneyContent {
         var date = LogStore.date(j.from) ?? Date()
         // Eski geziler için telefonda kayıt olmayan günler arşivden tamamlanır.
         let records = Dictionary(grouping: Archive.shared.records.filter { $0.start != nil }) { LogStore.dayName(Date(timeIntervalSince1970: $0.start!)) }
+        // Paylaşılan gezide gizli yerin adı geçmez.
+        var names = RouteName.source
+        names.places.removeAll(where: \.private)
         while LogStore.dayName(date) <= j.to, out.count < 120 {
             let name = LogStore.dayName(date), (from, to) = LogStore.dayRange(date), day = date
             let full = await Task.detached { LogStore.track(localDay: day, edits: edits) }.value
@@ -47,8 +50,9 @@ struct JourneyContent {
                 meters = full.distance
             } else {
                 for r in records[name] ?? [] {
-                    lines += r.lines.flatMap { visible($0, places) }
-                    parts.append(r.name)
+                    let seen = r.lines.flatMap { visible($0, places) }
+                    lines += seen
+                    parts.append(TripName.given(r.name) ? r.name : names.route(seen) ?? r.name)
                     meters += r.daily(name)[name] ?? 0
                 }
                 extra += meters

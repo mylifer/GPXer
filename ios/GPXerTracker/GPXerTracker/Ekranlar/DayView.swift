@@ -81,12 +81,12 @@ struct DayView: View {
             if live { OnThisDay(); if recorder.recording { RecordingSwitch() } }
         }
         .task(id: detail != nil) {
-            // Benzetici denemesi: `-akis YES` akışı gösterir.
+            // Benzetici denemesi: `-akis YES` akışı, `-in KİMLİK` o satırı gösterir.
             // `-grafikSec YES` rakım grafiğine iner, ortasını seçer.
-            let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec")
-            guard detail != nil, chart || d.bool(forKey: "akis") else { return }
+            let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec"), row = d.string(forKey: "in")
+            guard detail != nil, chart || row != nil || d.bool(forKey: "akis") else { return }
             try? await Task.sleep(for: .seconds(1))
-            scroll.scrollTo(chart ? "grafik-m" : "akis", anchor: UnitPoint(x: 0.5, y: 0.25))
+            scroll.scrollTo(chart ? "grafik-m" : row ?? "akis", anchor: UnitPoint(x: 0.5, y: 0.25))
         } }
         .screenList()
         .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)

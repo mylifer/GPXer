@@ -27,6 +27,9 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
   yalnızca **bir** tane olur (günün kartı, Gezilen Bölgeler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
+- Kaydın adı nereden nereye gidildiğidir (`RouteName`): "Bornova → Çeşme". Dosya adı,
+  yalnız yıl ya da sıra numarası başlık olmaz; kullanıcının verdiği ad korunur.
+- Listede bölümün köşesi yuvarlak kesilir: kenara dayanan yazı 12 punto içeride durur.
 - Gün ekranında Günün Akışı satır listesi değil, saat cetvelidir (`DayRulerView`,
   hesabı çekirdekte `DayRuler`): uzun süren uzun görünür, renk ulaşım türüdür.
   Kart zemini yoktur. Tam saatler, satıra dokununca açılan menünün başındadır.

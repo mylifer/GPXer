@@ -103,6 +103,14 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.19.1** (derleme 51): kullanıcının iki ekran görüntüsünden. (1) Günün Akışı'nda en
+  üstteki saat kesikti: liste bölümün köşesini yuvarlak kesiyor; ilk ve son saat köşeye
+  denk gelirse içeri alınır (`DayRulerView.clear`). (2) "Geçen Yıllarda Bugün" ve kayıt
+  listeleri dosya adı gösteriyordu: artık nereden nereye (`TripName` çekirdekte, `RouteName`),
+  altında tam tarih ve saatler; kullanıcının verdiği ad korunur, dosya adı kaydın ekranında
+  "Dosya" satırında. (3) Görüntüde harita bulunduğu yeri değil, başka bir ülkeyi gösteriyordu: arkaya
+  geçince kalkan harita, hiç ortalanmamışsa ya da o arada ekran değişmişse de eski yerini
+  alıyordu (`MapStage.Left`). Nedenin onda da bu olduğu kesin değil. Deneme: `-uyut SANİYE`.
 - iPhone **0.19.0** (derleme 50): kullanıcı "haritada mavi çizgiler çok kalın, ayarlardan
   inceltme, renk ve stil değiştirme ekle" dedi: Ayarlar > Harita Çizgileri (`LineLook`,
   `LineSettings`). Varsayılan kalınlık 5 → 3 (çok izde 2,5 → 1,5). Ekranlar artık renk değil
@@ -326,6 +334,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?
 - 0.19.0'da çizgi kalınlığı iyi mi, kesikli/noktalı stilde harita akıcı mı?
 - TestFlight'a ayda bir kendiliğinden yükleme kurulsun mu? (Soruldu, yanıt yok.)
 - 0.18.4'te Geçmiş daha akıcı mı? Bir günlük ham kayıt (Geçmiş'in belleği).

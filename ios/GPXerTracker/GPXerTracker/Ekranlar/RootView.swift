@@ -154,6 +154,15 @@ struct RootView: View {
             nav.detent = Nav.edge
         }
         #if targetEnvironment(simulator)
+        // `-uyut SANİYE`: uygulama arkaya geçip dönmüş gibi haritayı kaldırıp yeniden kurar.
+        .task {
+            let s = UserDefaults.standard.double(forKey: "uyut")
+            guard s > 0 else { return }
+            try? await Task.sleep(for: .seconds(s))
+            asleep = true
+            try? await Task.sleep(for: .seconds(1))
+            asleep = false
+        }
         // `-gez YES`: sekmeler arasında gidip gelir; Geçmiş'e her girişte bellek büyümemeli.
         .task {
             guard UserDefaults.standard.bool(forKey: "gez") else { return }

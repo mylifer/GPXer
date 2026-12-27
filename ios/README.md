@@ -24,7 +24,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Pasaport | Haftanın, ayın, yılın ve bütün zamanların renkli kartları: izlerin haritası, illerin ve ülkelerin damgaları, gezilen iller, en uzun gün, ulaşım, yerler. Resimler kullanıcının verisinden çizilir. Telefonun günleri ve bilgisayarın kayıtları birlikte; ikisinde de olan gün bir kez sayılır. Resim olarak paylaşılır. |
 | Yerler | Her yerde geçen süre, ziyaretler ve son gidiş. |
 | Arama | Yer, ilçe, not ve arşiv kayıtlarında; Türkçe harflere duyarsız. |
-| Geçen yıllarda bugün | Kendi günlerinden ve arşivden. |
+| Geçen yıllarda bugün | Kendi günlerinden ve arşivden: nereden nereye, tam tarih ve saatler. |
 | Geziler | Birkaç gün bir gezide toplanır; PDF ya da resim olarak paylaşılır. Gizli yerler her zaman çıkarılır. |
 | Bölge haritası | Gezilen ülke, il ve ilçeler boyanır, yüzdesi yazar. |
 | Rota izleme | Eski bir iz izlenir; dört ölçüm ve 15 sn süren sapmada bildirim gelir. GPS izleme boyunca açık kalır. |

@@ -13,7 +13,11 @@ struct DayRulerView<Actions: View>: View {
     private var bar: Double { gutter + 14 }
     private var text: Double { bar + 24 }
 
-    private static var edge: Double { 8 }
+    /// Liste, bölümün köşesini yuvarlak keser: köşeye denk gelen saat yazısı bu
+    /// kadar içeride durursa kesilmez.
+    private var clear: Double { 12 + gutter / 5 }
+    private func top(_ r: DayRuler) -> Double { max(8, clear - (r.hours.first?.y ?? .infinity)) }
+    private func bottom(_ r: DayRuler) -> Double { max(8, clear - (r.height - (r.hours.last?.y ?? -.infinity))) }
 
     var body: some View {
         let r = DayRuler(items, unit: unit)
@@ -35,13 +39,13 @@ struct DayRulerView<Actions: View>: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: r.height, alignment: .topLeading)
         // Liste satırı taşanı keser: ilk ve son saatin yazısına yer.
-        .padding(.vertical, Self.edge)
+        .padding(.top, top(r)).padding(.bottom, bottom(r))
     }
 
     /// Saat çizgileri ve çubuklar tek çizimdir.
     private func back(_ r: DayRuler) -> some View {
         Canvas { c, size in
-            c.translateBy(x: 0, y: Self.edge)
+            c.translateBy(x: 0, y: top(r))
             for h in r.hours {
                 c.fill(Path(CGRect(x: gutter, y: h.y, width: size.width - gutter, height: 0.5)), with: .color(Color(.separator)))
                 c.draw(Text(h.hour, format: .number.precision(.integerLength(2))).font(.footnote).monospacedDigit().foregroundStyle(.secondary), at: CGPoint(x: 0, y: h.y), anchor: .leading)
@@ -55,7 +59,7 @@ struct DayRulerView<Actions: View>: View {
             }
         }
         // Saat yazısı ilk ve son çizgide kesilmesin.
-        .padding(.vertical, -Self.edge)
+        .padding(.top, -top(r)).padding(.bottom, -bottom(r))
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

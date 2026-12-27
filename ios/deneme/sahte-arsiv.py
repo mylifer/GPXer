@@ -56,6 +56,19 @@ for i, (a, b, saat) in enumerate([(0, 1, 5.2), (0, 2, 5.6), (0, 4, 2.4), (1, 5, 
         yol = 115000 * math.hypot(b[0] - a[0], (b[1] - a[1]) * 0.77)
         kayitlar[ad] = dict(id=ad, name=f"{x[2].split(', ')[1]} – {y[2].split(', ')[1]}", start=bas, end=bas + (saat + r.uniform(-0.4, 0.9)) * 3600, distance=yol, lines=[iz], districts=sorted([a[2], b[2]]))
         damga[ad] = "1|1"
+# Geçen yıllarda bugün: gidiş, dönüşlü gezi, ilçe içi ve iki gün süren kayıt; adları dosya adı gibi.
+bugun = time.localtime()
+for i, (yil, saat, sure, yol, ad, iz) in enumerate([
+        (1, 9.5, 1.2, 81000, "WayLog-GPX-20250101093000", [38.462, 27.220, 38.40, 26.80, 38.323, 26.305]),
+        (1, 14, 3.5, 130000, "1 Oca 2025 14:00:00", [38.462, 27.220, 38.60, 27.05, 38.668, 26.760, 38.60, 27.05, 38.463, 27.221]),
+        (2, 12, 0.3, 700, "Track 004", [38.462, 27.220, 38.465, 27.223]),
+        (4, 15, 26, 240000, "31 Ara 2020 15:00:00", [38.462, 27.220, 38.61, 27.43, 39.65, 27.88])]):
+    bas, kimlik = time.mktime((bugun.tm_year - yil, bugun.tm_mon, bugun.tm_mday, 0, 0, 0, 0, 0, -1)) + saat * 3600, f"GPXer-esitleme/kayitlar/gecen-{i}.gpx"
+    kayitlar[kimlik] = dict(id=kimlik, name=ad, start=bas, end=bas + sure * 3600, distance=yol, lines=[iz], districts=["Bornova, İzmir"])
+    if sure > 24:
+        kayitlar[kimlik]["days"] = {time.strftime("%Y-%m-%d", time.localtime(bas + k * 86400)): yol / 2 for k in (0, 1)}
+        kayitlar[kimlik]["rule"] = 3
+    damga[kimlik] = "1|1"
 for i in range(int(sys.argv[2]) if len(sys.argv) > 2 else 0):
     a, ad, m = yerler[0], f"GPXer-esitleme/kayitlar/cok-{i}.gpx", i % 40
     iz = []
