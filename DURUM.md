@@ -4,8 +4,10 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.0** (derleme 54), sadeleştirme. Derleme ve Kayıt motoru geçti,
-  TestFlight'a yükleniyor; ekranlara ve "Kayıt ve veri"ye arkadan bakılacak.
+- **Şu an:** iPhone **0.20.1** (derleme 55) gönderildi: 0.20.0'ın ekranlarında görülen iki kusur
+  (Yerler kartı, kayıtlar okunurken açtığı ekrandan az il sayıyordu; açıklama yarım kartta listeyi
+  aşağı itiyordu). Derleme geçince `ios/SURUM.md` ile yüklenecek.
+- iPhone **0.20.0** (derleme 54), sadeleştirme: TestFlight'a yükleniyor. Ekranlar benzeticide düzgün.
   Kullanıcı HTML örneğini görüp onayladı, **"Pasaport'a dokunmadan"** dedi: oradaki kartlar seçilen
   döneme göre değişiyor, Yerler'de karşılığı yok. Hiçbir özellik silinmedi:
   - Gezilen Bölgeler + Keşif Haritası + Şehirlerim + İlkler → `VisitedView` (Gezdiğim Yerler).

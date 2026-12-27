@@ -71,9 +71,7 @@ struct VisitedView: View {
             Section { Segments(title: "Bölge", selection: $level, options: Level.allCases.map { ($0, $0.rawValue) }).bareRow() }
             if let s = shown {
                 if s.groups.isEmpty { ContentUnavailableView(history.loading || archive.progress != nil ? "Okunuyor…" : "Henüz gezilen yer yok", systemImage: "map").bareRow() } else {
-                    Section { FactGrid(facts: facts(s.level)) } footer: {
-                        if s.level != .country { Text("Yüzde, yerin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır. Uçuşlar sayılmaz.") }
-                    }
+                    Section { FactGrid(facts: facts(s.level)) }
                     ForEach(s.groups) { g in
                         Section {
                             ForEach(g.rows) { VisitedRow(row: $0, level: s.level, first: s.order == .first) }
@@ -81,7 +79,9 @@ struct VisitedView: View {
                             if !g.id.isEmpty { SectionHead(title: g.id, detail: "\(g.rows.count) yeni \(s.level.rawValue.lowercased(with: Locale(identifier: "tr")))") }
                         }
                     }
-                    if s.level != .country { Section { rest(s.level) } }
+                    if s.level != .country {
+                        Section { rest(s.level) } footer: { Text("Yüzde, yerin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır. Uçuşlar sayılmaz.") }
+                    }
                 }
             } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
         }

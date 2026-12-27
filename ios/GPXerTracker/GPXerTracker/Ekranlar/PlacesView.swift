@@ -34,9 +34,10 @@ struct PlacesView: View {
     @Bindable private var nav = Nav.shared
     @State private var turkey: MapArt?
     @State private var facts: [(label: String, value: String)] = [("İl", "–"), ("İlçe", "–")]
-    /// Fotoğraflardan bilinen ilçeler; kart, açtığı ekranla aynı sayıyı göstersin.
+    /// Fotoğraflardan bilinen ilçeler. Kart, bilgisayarın kayıtları okunurken de
+    /// açtığı ekranla aynı sayıyı gösterir.
     @State private var photos: Set<String> = []
-    private var visited: Set<String> { AppData.shared.seen.union(photos) }
+    private var visited: Set<String> { AppData.shared.seen.union(Archive.shared.districts).union(photos) }
 
     var body: some View {
         let from = nav.span.start
