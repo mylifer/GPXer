@@ -114,6 +114,18 @@ final class DayTests: XCTestCase {
         XCTAssertNil(w.visit(lat: 39.91, lon: 32.85, in: Self.districts))
     }
 
+    /// Bildirimde yazan önceki kayıt: en sonuncusu; telefonun günü ve ayı belirsiz uzun kayıt sayılmaz.
+    func testLastRecordInDistrict() {
+        let d = 86_400.0
+        func rec(_ id: String, _ a: Double?, _ b: Double?, _ n: [String]) -> ArchiveRecord { ArchiveRecord(id: id, name: id, start: a, end: b, distance: 0, lines: [], districts: n) }
+        let l = [rec("a.gpx", 10 * d, 11 * d, ["A"]), rec("b.gpx", 30 * d, 31 * d, ["A", "B"]), rec("GPXer-2026-01-02.gpx", 90 * d, 90 * d, ["A"]),
+                 rec("c.gpx", nil, nil, ["B"]), rec("uzun.gpx", 5 * d, 80 * d, ["C"]), rec("d.gpx", 6 * d, 7 * d, ["C"])]
+        XCTAssertEqual(ArchiveRecord.last(in: "A", l), 30 * d)
+        XCTAssertEqual(ArchiveRecord.last(in: "B", l), 30 * d)
+        XCTAssertNil(ArchiveRecord.last(in: "C", l))
+        XCTAssertNil(ArchiveRecord.last(in: "Yok", l))
+    }
+
     func testHeart() {
         let e: [RawEvent] = [.heart(t: 100, bpm: 120), .heart(t: 110, bpm: 140)]
         XCTAssertEqual(e.compactMap { RawLog.decode(RawLog.encode($0)) }, e)

@@ -91,6 +91,7 @@ final class History {
             if older { past += 1 }
             if first { Recorder.shared.live(again: true) }
         }
+        data.phoneDistricts(past: Set(list.filter { $0.day != today }.flatMap(\.districts)), today: Set(list.filter { $0.day == today }.flatMap(\.districts)))
         data.learn(r.found)
     }
 

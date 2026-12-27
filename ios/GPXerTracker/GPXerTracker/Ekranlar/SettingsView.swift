@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(Recorder.markKey) private var hidesMark = true
     @State private var alerts = Alerts.enabled
     @State private var districts = Alerts.districtsEnabled
+    @State private var denied = false
     @State private var live = LiveTrip.enabled
     @State private var confirmStop = false
     @Bindable private var stage = MapStage.shared
@@ -43,7 +44,11 @@ struct SettingsView: View {
                 Section {
                     Toggle(isOn: $alerts) { SettingLabel("Kayıt Durursa Uyar", "exclamationmark.triangle.fill", .orange) }
                     Toggle(isOn: $districts) { SettingLabel("Yeni İlçeye Girince Bildir", "mappin.and.ellipse", .pink) }
-                } header: { Text("Bildirimler") } footer: { Text("Kayıt 45 dakika kesilirse ya da kapalı unutulursa bildirim gelir.") }
+                } header: { Text("Bildirimler") } footer: {
+                    Text(denied
+                        ? "iPhone'un Ayarlar uygulamasında bu uygulamanın bildirimleri kapalı; ikisi de gelmez."
+                        : "Kayıt 45 dakika kesilirse ya da kapalı unutulursa, bir de telefonla bir ilçeye ilk girişinizde bildirim gelir.")
+                }
                 Section("Veriler") {
                     link("GPXer Klasörü", "folder.fill", .blue, Transfer.shared.folderName ?? "Seçilmedi", Transfer.shared.error != nil) { FolderSettings() }
                     link("Yedek", "externaldrive.fill", .gray, Backup.shared.isOn ? "Açık" : "Kapalı", Backup.shared.error != nil) { BackupSettings() }
@@ -65,6 +70,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Ayarlar")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            .task { denied = await Alerts.denied() }
             .onChange(of: hidesMark) { recorder.markChanged() }
             .onChange(of: theme) { _, t in t.apply() }
             .onChange(of: alerts) { _, v in Alerts.enabled = v; if v { Alerts.ask() } }

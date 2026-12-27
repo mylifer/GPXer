@@ -103,6 +103,13 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 - Masaüstü **0.9.56**: yeni simge. **0.9.55**: sistem genelinde hata denetimi. Yarım güzergâh dökümü
   saklanmaz (`roads.rs`, `Cached.whole`), çevrimdışı karo adresi hatırlanır, okunamayan
   dosyanın sağlık izi silinmez. 0.9.54: telefonun süren gününü gün bitmeden alır.
+- iPhone **0.18.3** (derleme 47): kullanıcı "yeni ilçeye girince bildirim geliyordu, artık
+  gelmiyor" dedi. Algılama sağlam (onun gününde 14 giriş yakalandı); bilgisayardaki bütün
+  kayıtların ilçeleri de "bilinen" sayıldığı için hiçbiri yeni çıkmıyordu. Bildirim artık
+  yalnızca telefonun günlerine bakar (`AppData.phoneDistricts`, `veri/telefon-ilceleri.json`),
+  bilgisayar kaydında olan ilçede önceki kaydın ayı yazar (`ArchiveRecord.last`). Uygulama
+  açıkken de görünür (`Alerts.Front`). Telefonunda bildirim izninin açık olduğu bilinmiyor:
+  kapalıysa Ayarlar'da yazar.
 - iPhone **0.18.2** (derleme 46): kullanıcı "ara sokaklarda köşeleri kesiyor, düz çizgiyle
   dönüyor" dedi ve ham günlük gönderdi. Telefon her saniye ±8 m'lik düzgün konum vermiş;
   köşeyi biz kesiyorduk. Motorun payı araçta 3 m'ydi (`Engine.detail` artık 0,7), Geçmiş ve
@@ -292,6 +299,7 @@ Telefon ve masaüstü, iCloud'daki tek "GPXer klasörü" ile konuşur: telefon g
 
 ### Kullanıcıdan beklenen
 
+- 0.18.3'te telefonla ilk kez girilen ilçede bildirim geliyor mu?
 - 0.18.2'de ara sokak köşeleri düzeldi mi? Sürerse hangi ekranda (Bugün, geçmiş gün, Geçmiş)?
 - 0.18.0'da grafikte parmakla gezmek rahat mı, liste kaydırmayı bozuyor mu? Yeni başlık iyi mi?
 - 0.17.6'da uzun yolda ısınma azaldı mı? Bir günlük ham kayıt ("ısı", "sistem:", "takılma").

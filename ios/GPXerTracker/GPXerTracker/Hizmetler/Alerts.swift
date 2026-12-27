@@ -66,10 +66,30 @@ enum Alerts {
 
     static func route(_ title: String, _ body: String) { post("rota", title, body, nil) }
 
-    static func newDistrict(_ name: String) {
+    /// - Parameters:
+    ///   - known: bilgisayardaki kayıtlarda var, telefonla ilk kez.
+    ///   - last: oradan geçen son kaydın zamanı.
+    static func newDistrict(_ name: String, known: Bool, last: Double?) {
         guard districtsEnabled else { return }
-        post("ilce-\(name)", "Yeni ilçe: \(name)", "Buraya ilk kez geldiniz.", nil)
+        if known {
+            let old = last.map { " Önceki kaydınız: " + Date(timeIntervalSince1970: $0).formatted(.dateTime.month(.wide).year()) + "." } ?? ""
+            post("ilce-\(name)", name, "Telefonla ilk gelişiniz." + old, nil)
+        } else {
+            post("ilce-\(name)", "Yeni ilçe: \(name)", "Buraya ilk kez geldiniz.", nil)
+        }
     }
+
+    /// iPhone'un Ayarlar'ında bildirim izni kapatılmış.
+    static func denied() async -> Bool { await center.notificationSettings().authorizationStatus == .denied }
+
+    /// Uygulama açıkken iOS bildirimi göstermez; ilçe bildirimi yolda, harita açıkken de görünsün.
+    private final class Front: NSObject, UNUserNotificationCenterDelegate, Sendable {
+        func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+            done(n.request.identifier.hasPrefix("ilce-") ? [.banner, .sound] : [])
+        }
+    }
+    private static let front = Front()
+    static func start() { center.delegate = front }
 
     private static func post(_ id: String, _ title: String, _ body: String, _ trigger: UNNotificationTrigger?) {
         let c = UNMutableNotificationContent()

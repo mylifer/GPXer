@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.18.3
+- İlçe bildirimi geri geldi: telefonla bir ilçeye ilk girişinizde haber verir. Bilgisayardaki
+  kayıtlarınızda olan ilçeler artık bunu susturmaz; bildirimde önceki kaydın ayı da yazar.
+- İlçe bildirimi uygulama açıkken de görünür. Bildirim izni kapalıysa Ayarlar'da yazar.
+
 0.18.2
 - Ara sokaklarda köşeler artık kesilmez: çizgi, telefonun saniyelik ölçümlerini çok daha
   yakından izler (3 metrelik pay 0,7 metreye indi). Eski günler de yeniden çizilir.

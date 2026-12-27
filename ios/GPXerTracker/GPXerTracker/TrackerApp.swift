@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Splash.shared.start()
         Lock.shared.start()
         SystemReport.shared.start()
+        Alerts.start()
         LoadMeter.shared.watch()
         recorder.appLaunched(byLocation: options?[.location] != nil)
         #if targetEnvironment(simulator)

@@ -181,6 +181,17 @@ jobs:
           grep -q 'gpxtpx:hr' "$D/GPXer-$GUN.gpx"
           test ! -e "$D/GPXer-$(date +%F).gpx"
           ekran gecmis -sekme 1 -deneme YES
+          # İlçe bildirimi yalnızca telefonun günlerine bakar; bilgisayarın kaydı bunu susturmaz.
+          python3 - "$DATA/Documents/veri" <<'PY'
+          import json, os, sys, time
+          p = sys.argv[1] + "/telefon-ilceleri.json"
+          for i in range(30):
+              if os.path.exists(p): break
+              time.sleep(3)
+          mine, all = set(json.load(open(p))), set(json.load(open(sys.argv[1] + "/ilceler.json")))
+          print("telefonun ilçeleri", len(mine), "hepsi", len(all))
+          assert mine and mine <= all, (mine, all)
+          PY
           # Tek klasör: bilgisayarın kaydı arşivde, telefonun kendi günü ikinci kez değil.
           python3 - "$DATA/Library/Application Support/arsiv.json" <<'PY'
           import json, sys

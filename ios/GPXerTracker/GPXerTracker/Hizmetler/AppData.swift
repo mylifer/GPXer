@@ -75,8 +75,12 @@ final class AppData {
     /// "hepsi silindi" sayılmaz.
     @ObservationIgnored private(set) var lost: (places: Bool, notes: Bool, fixes: Bool) = (false, false, false)
     @ObservationIgnored private var visitedStore = JSONStore<[String]>("ilceler")
-    @ObservationIgnored private var watcher = DistrictWatcher(visited: [])
     @ObservationIgnored private var seeded = false
+    /// Telefonla gidilen ilçeler. Bildirim yalnızca buna bakar: bilgisayarın
+    /// kayıtları da sayılsaydı eskiden gezilen yerde hiç bildirim gelmezdi.
+    @ObservationIgnored private var phoneStore = JSONStore<[String]>("telefon-ilceleri")
+    @ObservationIgnored private var watcher = DistrictWatcher(visited: [])
+    @ObservationIgnored private var watching = false
 
     private init() {
         airports = Bundle.main.url(forResource: "havalimanlari", withExtension: "tsv").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(Airports.init)
@@ -101,7 +105,11 @@ final class AppData {
             let v = visitedStore.load()
             seeded = v != nil
             visited = Set(v ?? [])
-            watcher.add(visited)
+        }
+        if !phoneStore.loaded {
+            let v = phoneStore.load()
+            watching = v != nil
+            watcher.add(v ?? [])
         }
     }
 
@@ -258,21 +266,33 @@ final class AppData {
     // MARK: İlçeler
 
     func passed(lat: Double, lon: Double) {
-        guard seeded, let districts, let new = watcher.visit(lat: lat, lon: lon, in: districts) else { return }
-        visited.insert(new)
-        visitedStore.save(visited.sorted())
-        Alerts.newDistrict(new)
+        guard watching, let districts, let new = watcher.visit(lat: lat, lon: lon, in: districts) else { return }
+        phoneStore.save(watcher.visited.sorted())
+        let known = !visited.insert(new).inserted
+        if !known, seeded { visitedStore.save(visited.sorted()) }
+        Alerts.newDistrict(new, known: known, last: known ? ArchiveRecord.last(in: new, Archive.shared.records) : nil)
+    }
+
+    /// Telefonun günlerinde geçilen ilçeler bilinir sayılır. Bugünküler yalnızca ilk
+    /// seferde katılır: sonra katılsalardı az önce girilen ilçe bildirilmeden bilinirdi.
+    func phoneDistricts(past: Set<String>, today: Set<String>) {
+        guard phoneStore.loaded else { return }
+        let more = watching ? past : past.union(today)
+        if seeded { addVisited(more) }
+        // Hiç kayıt yoksa ilk görülen ilçe başlangıç sayılır, sonra bildirilir.
+        guard !more.isSubset(of: watcher.visited) else { return }
+        watching = true
+        watcher.add(more)
+        phoneStore.save(watcher.visited.sorted())
     }
 
     func addVisited(_ names: some Sequence<String>) {
         let before = visited.count
         visited.formUnion(names)
-        watcher.add(visited)
         if visited.count != before { visitedStore.save(visited.sorted()) }
     }
 
-    /// İlk kurulumda kayıtlı günlerde gezilenler bilinir sayılır; ev her gün
-    /// "yeni ilçe" diye bildirilmez.
+    /// İlk kurulumda kayıtlı günlerde gezilenler gezilmiş sayılır.
     private func seedVisited() async {
         guard !seeded, visitedStore.loaded, let districts else { return }
         let found = await Task.detached {
@@ -282,11 +302,9 @@ final class AppData {
             }
             return s
         }.value
-        // Hiç kayıt yoksa ilk görülen ilçe başlangıç sayılır, sonra bildirilir.
         guard !found.isEmpty else { return }
         seeded = true
         visited.formUnion(found)
-        watcher.add(visited)
         visitedStore.save(visited.sorted())
     }
 

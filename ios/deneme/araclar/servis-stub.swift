@@ -8,7 +8,7 @@ extension URL { func startAccessingSecurityScopedResource() -> Bool { true }; fu
  init(resolvingBookmarkData d: Data, bookmarkDataIsStale: inout Bool) throws { self = URL(filePath: "") }; func bookmarkData() throws -> Data { Data() } }
 func autoreleasepool<T>(_ f: () throws -> T) rethrows -> T { try f() }
 extension Data.WritingOptions { static var completeFileProtectionUntilFirstUserAuthentication: Data.WritingOptions { [] } }
-enum Alerts { @MainActor static func newDistrict(_ s: String) {}; static func transfer(_ s: String) {}; static func route(_ a: String, _ b: String) {} }
+enum Alerts { @MainActor static func newDistrict(_ s: String, known: Bool, last: Double?) {}; static func transfer(_ s: String) {}; static func route(_ a: String, _ b: String) {} }
 extension URL { static var cachesDirectory: URL { temporaryDirectory }; static var applicationSupportDirectory: URL { temporaryDirectory } }
 
 @MainActor final class Recorder {
