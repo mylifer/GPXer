@@ -4,7 +4,8 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.1** (derleme 55) TestFlight'ta; "Kayıt ve veri" denemesi sürüyor (iş 52158015833): 0.20.0'ın ekranlarında görülen iki kusur
+- **Şu an:** iPhone **0.20.1** (derleme 55) TestFlight'ta; "Kayıt ve veri" geçti (iş 52165632334;
+  ilk turda Mac'in bağlantısı kopmuştu, günlüğü yok): 0.20.0'ın ekranlarında görülen iki kusur
   (Yerler kartı, kayıtlar okunurken açtığı ekrandan az il sayıyordu; açıklama yarım kartta listeyi
   aşağı itiyordu).
 - iPhone **0.20.0** (derleme 54), sadeleştirme: TestFlight'ta. Ekranlar benzeticide düzgün.
@@ -257,6 +258,8 @@
 
 ### Kullanıcıdan beklenen
 
+- **Sıradaki adım:** 0.20.1 ile en az yarım saatlik, ara sokaklı bir yolun ham günlüğü istendi
+  (doğruluk, ısı, bellek, kapanmalar). Yeni özellikten önce buna bakılacak.
 - 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?
