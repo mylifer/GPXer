@@ -381,7 +381,9 @@ struct RecordDayView: View {
     private var records: [ArchiveRecord] { (Archive.shared.byDay[day] ?? []).filter { ids.contains($0.id) } }
 
     var body: some View {
-        let records = records, key = "kayit-gun-" + day + "-" + ids.joined(separator: "|"), lines = parts.flatMap(\.lines)
+        let records = records, whole = parts.isEmpty && loaded, key = "kayit-gun-\(whole)-" + day + "-" + ids.joined(separator: "|")
+        // Dosyaya ulaşılamıyorsa harita boş kalmasın: kaydın tamamı çizilir.
+        let lines = whole ? records.flatMap(\.lines) : parts.flatMap(\.lines)
         List {
             Section {
                 DayCard(title: LogStore.date(day)?.formatted(.dateTime.day().month(.wide).year()) ?? day, distance: Fmt.distance(records.reduce(0) { $0 + ($1.daily(day)[day] ?? 0) }), facts: []).bareRow()
@@ -398,7 +400,7 @@ struct RecordDayView: View {
         }
         .screenList()
         .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
-        .task(id: key) {
+        .task(id: day + ids.joined(separator: "|")) {
             var out: [DayPart] = []
             for id in ids { if let p = await Archive.shared.part(id, day: day) { out.append(p) } }
             guard !Task.isCancelled else { return }

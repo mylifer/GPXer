@@ -358,6 +358,8 @@ jobs:
           ekran $T-acilis-ucan -sekme 0 -acilisAn 1.08
           ekran $T-bugun -sekme 0
           ekran $T-gecen -sekme 0 -buyuk YES -in GPXer-esitleme/kayitlar/gecen-0.gpx
+          ekran $T-dokun -sekme 0 -buyuk YES -dokun GPXer-esitleme/kayitlar/gecen-1.gpx
+          ekran $T-dokun-geri -sekme 0 -buyuk YES -dokun GPXer-esitleme/kayitlar/gecen-1.gpx -dokunGeri YES
           ekran $T-dun -sekme 0 -bak "$GUN"
           ekran $T-bak-ay -sekme 0 -bakAy "${GUN%-*}"
           ekran $T-grafik -sekme 0 -bak "$GUN" -buyuk YES -grafikSec YES

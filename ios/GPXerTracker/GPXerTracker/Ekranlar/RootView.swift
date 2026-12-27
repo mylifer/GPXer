@@ -36,6 +36,14 @@ enum Route: Hashable {
     /// İki şehir arasındaki yol (`Road.id`).
     case road(String)
 
+    /// Haritada tek bir yolu gösteren ekran.
+    var onMap: Bool {
+        switch self {
+        case .day, .record, .part, .road, .journey, .photoDay: true
+        default: false
+        }
+    }
+
     @MainActor @ViewBuilder var screen: some View {
         switch self {
         case .day(let d): DayView(day: d)
@@ -146,6 +154,7 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
                 .interactiveDismissDisabled()
                 .onChange(of: nav.detent) { nav.resized(from: $0, to: $1) }
+                .onChange(of: nav.front) { nav.opened(from: $0, to: $1) }
         }
         // Benzetici denemesi: `-cek YES` kartı parmakla kısa çekilmiş gibi bırakır.
         .task {
@@ -162,6 +171,15 @@ struct RootView: View {
             asleep = true
             try? await Task.sleep(for: .seconds(1))
             asleep = false
+        }
+        // `-dokun KAYIT`: listeden o kayda dokunulmuş gibi açar; `-dokunGeri YES` sonra geri döner.
+        .task {
+            guard let id = UserDefaults.standard.string(forKey: "dokun") else { return }
+            try? await Task.sleep(for: .seconds(5))
+            nav.today.append(.record(id))
+            guard UserDefaults.standard.bool(forKey: "dokunGeri") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            nav.today.removeAll()
         }
         // `-gez YES`: sekmeler arasında gidip gelir; Geçmiş'e her girişte bellek büyümemeli.
         .task {

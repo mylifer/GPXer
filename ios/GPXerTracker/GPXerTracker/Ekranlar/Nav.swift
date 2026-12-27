@@ -107,12 +107,38 @@ final class Nav {
         show()
     }
 
+    /// Önde duran: hangi sekme, içinde hangi ekran.
+    struct Front: Equatable { let tab: AppTab; let route: Route? }
+    var front: Front {
+        let path = switch tab { case .today: today; case .history: history; case .places: places; case .passport: passport }
+        return Front(tab: tab, route: path.last)
+    }
+
+    /// Tam boydaki kartta yolu olan bir ekran açılınca kart yarıya iner, yol haritada
+    /// görünür. Geri dönünce liste yine tam boydadır.
+    func opened(from old: Front, to new: Front) {
+        guard old.tab == new.tab else { lowered = false; return }
+        if new.route?.onMap == true {
+            guard detent == .large else { return }
+            show()
+            lowered = true
+        } else if lowered {
+            lowered = false
+            guard detent == Self.half else { return }
+            asked = true
+            detent = .large
+        }
+    }
+
+    /// Kartı `opened` yarıya indirdi.
+    @ObservationIgnored private var lowered = false
     /// Boyu parmak değil uygulama değiştirdi.
     @ObservationIgnored private var asked = false
 
     /// Kart aşağı çekildi: hangi boydan olursa olsun çubuğa dek küçülür.
     func resized(from old: PresentationDetent, to new: PresentationDetent) {
         defer { asked = false }
+        if !asked { lowered = false }
         let to: PresentationDetent? = new == Self.edge ? (old == Self.peek ? Self.half : Self.peek) : old == .large && new == Self.half && !asked ? Self.peek : nil
         Self.log.notice("kart boyu: \(Self.name(old)) → \(Self.name(new)), sonra \(to.map(Self.name) ?? "-")")
         if let to { detent = to }

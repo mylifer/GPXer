@@ -27,6 +27,8 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
   yalnızca **bir** tane olur (günün kartı, Gezilen Bölgeler).
 - Gün, yolculuk, yer, not, kayıt: hepsi aynı satırdır (`ItemRow`): simge,
   başlık, tek satır alt yazı, sağda **tek** değer.
+- Yolu olan ekran (gün, kayıt, gezi) açılınca kart tam boydaysa yarıya iner ki yol
+  haritada görünsün; geri dönünce liste eski boyundadır (`Nav.opened`).
 - Kaydın adı nereden nereye gidildiğidir (`RouteName`): "Bornova → Çeşme". Dosya adı,
   yalnız yıl ya da sıra numarası başlık olmaz; kullanıcının verdiği ad korunur.
 - Listede bölümün köşesi yuvarlak kesilir: kenara dayanan yazı 12 punto içeride durur.
