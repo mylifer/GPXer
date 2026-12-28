@@ -117,7 +117,7 @@ struct PassportView: View {
 
     private func load() async {
         let p = period(offset), old = previous, unit = unit, key = key, place = "\(unit.rawValue)-\(offset)"
-        let days = history.days, all = archive.records, computer = archive.inPassport, lines = history.lines, named = AppData.shared.places
+        let days = history.days, all = archive.records, computer = archive.inPassport, lines = history.lines, ground = history.ground, named = AppData.shared.places
         let countries = Regions.shared.countries, provinces = Regions.shared.provinces, districts = AppData.shared.districts
         let wide = Self.wide, short = Self.short, turkey = Self.turkey
         func name(_ d: Date?) -> String? { d.map(LogStore.dayName) }
@@ -126,8 +126,8 @@ struct PassportView: View {
             func inside(_ d: String) -> Bool { (a.map { d >= $0 } ?? true) && (b.map { d < $0 } ?? true) }
             func day(_ r: ArchiveRecord) -> String? { r.start.map { LogStore.dayName(Date(timeIntervalSince1970: $0)) } }
             var s = Sums()
-            // Eski telefonun günleri de telefonundur, hep sayılır.
-            let records = computer ? all : all.filter { ArchiveRecord.phoneDay($0.id) != nil }
+            // Kapalıyken yalnızca bu telefonun günlüğü sayılır.
+            let records = computer ? all.filter(\.proves) : []
             s.now = Passport(days: days, records: records, from: a, to: b)
             s.old = oldRange.map { Passport(days: days, records: records, from: $0.0, to: $0.1) }
             let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map { r.daily($0).keys.contains(where: inside) } ?? (a == nil) }
@@ -150,14 +150,14 @@ struct PassportView: View {
             }
             func visit(_ d: String?, _ route: Route, _ seen: some Sequence<String>, _ l: [[Double]], _ stays: [DaySummary.Stay]) {
                 for il in Set(seen.compactMap { $0.components(separatedBy: ", ").last }) { stamp(il, d, route, abroad: false) }
-                guard let countries else { return }
-                for c in Regions.visited(countries, lines: l, stays: stays, turkey: false) {
+                guard let countries, let districts else { return }
+                for c in Visited.countries(countries, turkey: districts, lines: l, stays: stays) {
                     s.countries.insert(c)
                     if c != "TR" { stamp(Regions.country(c), d, route, abroad: true) }
                 }
             }
-            for r in theirs { visit(day(r), .record(r.id), r.districts, r.lines, []) }
-            for d in mine { visit(d.day, .day(d.day), d.districts, lines[d.day] ?? [], d.stays) }
+            for r in theirs { visit(day(r), .record(r.id), r.districts, r.ground, []) }
+            for d in mine { visit(d.day, .day(d.day), d.districts, ground[d.day] ?? [], d.stays) }
             if !s.now.districts.isEmpty { s.countries.insert("TR") }
             s.stamps = first.values.sorted { ($0.day ?? "", $0.name) > ($1.day ?? "", $1.name) }
 

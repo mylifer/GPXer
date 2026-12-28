@@ -28,7 +28,7 @@ for e in events {
     if case .tick(let t, let b?) = e { battery.append((t, b)) }
     engine.handle(e)
 }
-var drawn = engine.snapshot()
+var drawn = engine.snapshot().sane()
 if let y = ProcessInfo.processInfo.environment["YOLLAR"], let d = try? Data(contentsOf: URL(fileURLWithPath: y), options: .alwaysMapped), let net = RoadNet(d) {
     let m = RoadMatcher(net: net), t = Date()
     let first = m.apply(drawn), a = Date()

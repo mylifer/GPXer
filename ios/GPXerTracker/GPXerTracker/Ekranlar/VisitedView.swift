@@ -80,7 +80,7 @@ struct VisitedView: View {
                         }
                     }
                     if s.level != .country {
-                        Section { rest(s.level) } footer: { Text("Yüzde, yerin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır. Uçuşlar sayılmaz.") }
+                        Section { rest(s.level) } footer: { Text("Yüzde, yerin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır. Uçuşlar ve saati olmayan dosyalar sayılmaz.") }
                     }
                 }
             } else { ProgressView().frame(maxWidth: .infinity).bareRow() }
@@ -92,7 +92,7 @@ struct VisitedView: View {
         .stage(scene)
         .task { regions.load(); archive.refreshIfOld(); PhotoLife.shared.refreshIfOld() }
         // Arşiv ve günler ekran açıldıktan sonra da yüklenebilir.
-        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(LongRecords.shared.edition)|\(history.past)|\(regions.countries != nil)|\(AppData.shared.seen.count)") { LongRecords.shared.load(); await load() }
+        .task(id: "\(archive.edition)|\(PhotoLife.shared.edition)|\(LongRecords.shared.edition)|\(history.past)|\(regions.countries != nil)|\(AppData.shared.districts != nil)|\(AppData.shared.seen.count)") { LongRecords.shared.load(); await load() }
         .task(id: "\(turn)|\(level)|\(order)|\(data.map?.key ?? "")|\(data.shares?.districts.count ?? -1)") { await arrange() }
         .task(id: Exploring.key) { await data.load() }
         .task(id: "\(fog)|\(most ?? "")|\(AppData.shared.districts != nil)") { await find() }
@@ -160,27 +160,26 @@ struct VisitedView: View {
     // MARK: Hesap
 
     private func load() async {
-        let days = history.days, records = archive.records, lines = history.lines, countries = regions.countries, long = LongRecords.shared.days, known = AppData.shared.seen
-        let photos = await PhotoLife.shared.gaps()
+        let days = history.days, records = archive.records, lines = history.ground, countries = regions.countries, long = LongRecords.shared.days, known = AppData.shared.seen, wards = AppData.shared.districts
+        let photos = await PhotoLife.shared.proven()
         let r = await Task.detached(priority: .userInitiated) { () -> Sums in
             let districts = First.districts(days: days, records: records, photos: photos, long: long), provinces = First.provinces(districts)
-            var abroad: [First] = [], undated = Set<String>()
+            var abroad: [First] = []
             if let t = provinces.last { abroad.append(First(name: "TR", day: t.day, until: t.until, origin: t.origin)) }
             for p in photos { abroad += p.countries.map { First(name: $0, day: p.day, origin: .photo) } }
-            if let countries {
+            if let countries, let wards {
                 let cal = Calendar.current
-                func look(_ l: [[Double]], _ stays: [DaySummary.Stay]) -> Set<String> { Regions.visited(countries, lines: l, stays: stays, turkey: false) }
+                func look(_ l: [[Double]], _ stays: [DaySummary.Stay]) -> Set<String> { Visited.countries(countries, turkey: wards, lines: l, stays: stays).subtracting(["TR"]) }
                 for d in days { abroad += look(lines[d.day] ?? [], d.stays).map { First(name: $0, day: d.day, origin: .phone) } }
                 for r in records {
-                    let names = look(r.lines, [])
-                    if let s = First.span(r, cal) { abroad += names.map { First(name: $0, day: s.day, until: s.until, origin: .record(r.id)) } } else { undated.formUnion(names) }
+                    guard let s = First.span(r, cal) else { continue }
+                    abroad += look(r.ground, []).map { First(name: $0, day: s.day, until: s.until, origin: .record(r.id)) }
                 }
             }
-            if !known.isEmpty { undated.insert("TR") }
+            let home: Set<String> = known.isEmpty ? [] : ["TR"]
             var out = Sums()
-            // Tarihi olmayan kayıtta geçen yer de gezilmiştir.
             func put(_ l: Level, _ list: [First], _ more: Set<String>) { out.firsts[l] = list; out.seen[l] = Set(list.map(\.name)).union(more) }
-            put(.country, First.earliest(abroad), undated)
+            put(.country, First.earliest(abroad), home)
             put(.province, provinces, Set(known.compactMap { $0.components(separatedBy: ", ").last }))
             put(.district, districts, known)
             for c in City.all(days: days, records: records, photos: photos, long: long) { out.cities[c.name] = c }

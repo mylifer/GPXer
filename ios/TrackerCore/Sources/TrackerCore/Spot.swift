@@ -104,7 +104,7 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
             if s > 0 || (lines[d.day] ?? []).contains(where: spot.touches) { found[d.day] = SpotVisit(day: d.day, seconds: s, origin: .phone) }
         }
         for r in records {
-            guard let s = First.span(r, cal), r.lines.contains(where: spot.touches) else { continue }
+            guard let s = First.span(r, cal), r.ground.contains(where: spot.touches) else { continue }
             if let days = s.until == nil ? [s.day] : exact[r.id] {
                 for d in days where found[d] == nil { found[d] = SpotVisit(day: d, origin: .record(r.id)) }
             } else { spans.append(SpotVisit(day: s.day, until: s.until, origin: .record(r.id))) }
@@ -161,7 +161,7 @@ public struct First: Identifiable, Equatable, Sendable {
     /// Kaydın ilk ve (birden çok günse) son günü; tarihsizse nil. Gece yarısını
     /// geçen kısa kayıt başladığı günündür.
     public static func span(_ r: ArchiveRecord, _ cal: Calendar) -> (day: String, until: String?)? {
-        guard let s = r.start else { return nil }
+        guard r.proves, let s = r.start else { return nil }
         let a = DayIndex.name(Date(timeIntervalSince1970: s), cal), b = DayIndex.name(Date(timeIntervalSince1970: r.end ?? s), cal)
         return (a, b > a && (r.end ?? s) - s >= 43_200 ? b : nil)
     }

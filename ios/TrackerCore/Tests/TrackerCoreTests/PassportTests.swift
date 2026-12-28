@@ -42,7 +42,7 @@ import Testing
         let y = Passport(days: days, records: r, from: "2026-01-01", to: "2027-01-01", timeZone: utc)
         #expect(y.ground == 160)
         #expect(y.days == 3)
-        #expect(Passport(days: days, records: r, timeZone: utc).ground == 1173)
+        #expect(Passport(days: days, records: r, timeZone: utc).ground == 1166)
     }
 
     @Test func placesAndBestDay() {

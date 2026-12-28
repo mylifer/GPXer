@@ -91,7 +91,7 @@ public struct Passport: Equatable, Sendable {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         func inside(_ d: String) -> Bool { (from.map { d >= $0 } ?? true) && (to.map { d < $0 } ?? true) }
-        var phone: [String: Double] = [:], archive: [String: [Part]] = [:], undated = 0.0
+        var phone: [String: Double] = [:], archive: [String: [Part]] = [:]
         for d in list where inside(d.day) {
             let s = PeriodStats([d])
             phone[d.day] = s.ground
@@ -102,11 +102,8 @@ public struct Passport: Equatable, Sendable {
             districts.formUnion(d.districts)
         }
         for r in records {
-            guard let s = r.start else {
-                // Tarihsiz kayıt yalnızca bütün zamanlarda sayılır.
-                if from == nil, to == nil { undated += r.distance; districts.formUnion(r.districts) }
-                continue
-            }
+            // Saati olmayan dosya gidilmemiş bir rota olabilir: hiç sayılmaz.
+            guard r.proves, let s = r.start else { continue }
             var hit = false
             for (day, m) in r.daily(DayIndex.name(Date(timeIntervalSince1970: s), cal)) where inside(day) && m <= Self.limit {
                 archive[day, default: []].append((r.id, m, s, r.end ?? s))
@@ -118,7 +115,7 @@ public struct Passport: Equatable, Sendable {
         let all = phone.merging(theirs) { max($0, $1) }
         daily = all
         days = all.count
-        ground = undated + all.values.reduce(0, +)
+        ground = all.values.reduce(0, +)
         if let b = all.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), b.value > 0 { best = Best(day: b.key, meters: b.value) }
     }
 }

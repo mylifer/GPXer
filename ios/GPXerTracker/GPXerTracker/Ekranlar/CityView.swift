@@ -4,7 +4,7 @@ import TrackerCore
 extension City {
     /// Bütün iller; telefon, bilgisayar ve fotoğraflar birlikte.
     @MainActor static func collect() async -> [City] {
-        let days = History.shared.days, records = Archive.shared.records, long = LongRecords.shared.days, photos = await PhotoLife.shared.gaps()
+        let days = History.shared.days, records = Archive.shared.records, long = LongRecords.shared.days, photos = await PhotoLife.shared.proven()
         return await Task.detached(priority: .userInitiated) { City.all(days: days, records: records, photos: photos, long: long) }.value
     }
 

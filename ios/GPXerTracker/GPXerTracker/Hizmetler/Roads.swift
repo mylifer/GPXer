@@ -7,5 +7,5 @@ enum Roads {
     private static let matcher = Bundle.main.url(forResource: "yollar", withExtension: "bin")
         .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }.flatMap(RoadNet.init).map(RoadMatcher.init)
 
-    static func fit(_ track: [Segment]) -> [Segment] { matcher?.apply(track) ?? track }
+    static func fit(_ track: [Segment]) -> [Segment] { let t = track.sane(); return matcher?.apply(t) ?? t }
 }

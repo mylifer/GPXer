@@ -84,24 +84,21 @@ public struct RecordDays: Codable, Equatable, Sendable {
 
 extension GPXReader {
     public func days(districts d: Districts?, airports: Airports?, timeZone: TimeZone = .current) -> RecordDays {
-        var cal = Calendar(identifier: .gregorian), found: [String: Set<String>] = [:], day = (from: 0.0, to: 0.0, name: "")
+        var cal = Calendar(identifier: .gregorian), found: [String: Set<String>] = [:], tallies: [String: RegionTally] = [:], day = (from: 0.0, to: 0.0, name: "")
         cal.timeZone = timeZone
         let pieces = Clean.pieces(segments)
         for p in pieces where !p.air {
-            var last: Point?
             for q in p.points {
                 guard let t = q.t else { continue }
-                let new = t < day.from || t >= day.to
-                guard new || last.map({ meters($0.lat, $0.lon, q.lat, q.lon) >= 400 }) ?? true else { continue }
-                last = q
-                if new {
+                if t < day.from || t >= day.to {
                     let date = Date(timeIntervalSince1970: t)
                     guard let i = cal.dateInterval(of: .day, for: date) else { continue }
                     day = (i.start.timeIntervalSince1970, i.end.timeIntervalSince1970, DayIndex.name(date, cal))
                 }
-                if let n = d?.name(lat: q.lat, lon: q.lon) { found[day.name, default: []].insert(n) }
+                if let d { tallies[day.name, default: RegionTally(d)].add(q.lat, q.lon, t) }
             }
         }
+        for (n, t) in tallies where !t.names.isEmpty { found[n] = t.names }
         let legs = pieces.filter { $0.points.count > 1 }.map { p -> Hop.Leg in
             let a = p.points[0], z = p.points[p.points.count - 1]
             return Hop.Leg(lat: a.lat, lon: a.lon, toLat: z.lat, toLon: z.lon, from: a.t, to: z.t, air: p.air)

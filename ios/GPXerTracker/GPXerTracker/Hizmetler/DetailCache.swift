@@ -26,7 +26,7 @@ enum DetailCache {
     /// Çok günlük kaydın gün gün ilçeleri ve uçuşları.
     static func days(_ id: String, stamp: String, from source: PickedFolder?, _ districts: Districts?, _ airports: Airports?) -> RecordDays? {
         // Grafiklerin kuralı değişince aylar süren dosyalar yeniden okunmasın: kendi sayısı adındadır.
-        read(id, name: id + "#gunler1-\(districts != nil)", stamp: stamp, from: source, rule: 1) { $0.days(districts: districts, airports: airports) }
+        read(id, name: id + "#gunler2-\(districts != nil)", stamp: stamp, from: source, rule: 1) { $0.days(districts: districts, airports: airports) }
     }
 
     private static func read<T: Codable>(_ id: String, name: String, stamp: String, from source: PickedFolder?, rule: Int = TrackDetail.rule, _ make: (GPXReader) -> T?) -> T? {

@@ -67,6 +67,12 @@ final class PhotoLife {
         return await Task.detached { PhotoDay.gaps(all, phone: phone, byDay: byDay) }.value
     }
 
+    /// Gidilen yerlere katılanlar (bkz. `PhotoDay.proven`).
+    func proven() async -> [PhotoDay] {
+        let g = await gaps()
+        return g.isEmpty ? [] : await Task.detached { PhotoDay.proven(g) }.value
+    }
+
     /// Yalnızca onu gösteren bir ekran açılınca çağrılır; açılışta iş yapılmaz.
     /// Fotoğraf arşivi değişmediyse yeniden taranmaz.
     func refreshIfOld() {

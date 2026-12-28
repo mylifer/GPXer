@@ -47,10 +47,10 @@ final class Exploring {
     }
 
     private func collect() async {
-        let key = Self.key, reading = Self.reading, phone = History.shared.lines, records = Archive.shared.records, districts = AppData.shared.districts, old = shares
-        let photos = await PhotoLife.shared.gaps()
+        let key = Self.key, reading = Self.reading, phone = History.shared.ground, records = Archive.shared.records, districts = AppData.shared.districts, old = shares
+        let photos = await PhotoLife.shared.proven()
         let r = await Task.detached(priority: .utility) { () -> (map: Explored, shares: Shares?) in
-            let map = Explored(lines: phone.values.flatMap { $0 } + records.flatMap(\.ground), points: photos.flatMap(\.stops).map { ($0.lat, $0.lon) })
+            let map = Explored(lines: phone.values.flatMap { $0 } + records.filter(\.proves).flatMap(\.ground), points: photos.flatMap(\.stops).map { ($0.lat, $0.lon) })
             // Kayıtlar daha okunurken eski yüzdeler kalır: sayılar düşüp yeniden çıkmasın.
             guard let districts, !reading || old == nil else { return (map, nil) }
             var s = Shares(districts: map.shares(districts))

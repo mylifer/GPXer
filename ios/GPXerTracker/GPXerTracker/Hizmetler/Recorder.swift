@@ -639,7 +639,8 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
             send(.fix(f))
             if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
             follow(f)
-            if !engine.isResting, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
+            // Uçaktan görülen ilçeye girilmiş sayılmaz.
+            if !engine.isResting, !engine.inFlight, (f.speed ?? 0) < 70, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
         }
         if now - lastTick >= 60 { tick() } else { refresh() }
     }

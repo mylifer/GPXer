@@ -26,22 +26,4 @@ final class Regions {
     }
 
     nonisolated static func country(_ code: String) -> String { Locale(identifier: "tr").localizedString(forRegionCode: code) ?? code }
-
-    /// İzlerin ve duruşların geçtiği ülkeler.
-    nonisolated static func visited(_ c: Districts, lines: [[Double]], stays: [DaySummary.Stay], turkey: Bool) -> Set<String> {
-        var out = Set<String>()
-        if turkey { out.insert("TR") }
-        func look(_ la: Double, _ lo: Double) { if let n = c.name(lat: la, lon: lo) { out.insert(n) } }
-        for l in lines {
-            var last: (Double, Double)?
-            // Beş kilometrede bir bakmak yeter.
-            for i in stride(from: 0, to: l.count - 1, by: 2) where last.map({ meters($0.0, $0.1, l[i], l[i + 1]) > 5000 }) ?? true {
-                last = (l[i], l[i + 1])
-                look(l[i], l[i + 1])
-            }
-        }
-        for s in stays where s.district == nil { look(s.lat, s.lon) }
-        return out
-    }
 }
-

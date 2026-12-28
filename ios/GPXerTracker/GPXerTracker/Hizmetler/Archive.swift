@@ -99,7 +99,7 @@ final class Archive {
             // Değişen bir şey yoksa ekranlar boşuna yenilenmez.
             if list == shown { return nil }
             let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } }, Set(list.flatMap(\.districts)))
+            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } }, Set(list.filter(\.proves).flatMap(\.districts)))
         }.value
         if let r, started == generation, hide == hidden { records = r.list; byDay = r.days; districts = r.districts; edition += 1 }
     }
@@ -184,7 +184,7 @@ final class Archive {
                 if !same { await save(new) }
                 // Telefonun günleri de değişmiş olabilir: liste her seferinde kurulur.
                 await publish()
-                AppData.shared.addVisited(new.records.values.flatMap(\.districts))
+                AppData.shared.addVisited(new.records.values.filter(\.proves).flatMap(\.districts))
             case .failure(let e): error = e.localizedDescription
             }
         }

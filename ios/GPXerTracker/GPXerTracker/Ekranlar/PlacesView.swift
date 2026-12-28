@@ -70,7 +70,7 @@ struct PlacesView: View {
         .stage(scene(list))
         .task { Regions.shared.load() }
         .task(id: PhotoLife.shared.edition) {
-            let g = await PhotoLife.shared.gaps()
+            let g = await PhotoLife.shared.proven()
             if !Task.isCancelled { photos = Set(g.flatMap(\.districts)) }
         }
         .task(id: "\(visited.count)|\(Regions.shared.provinces != nil)|\(AppData.shared.districts != nil)") {

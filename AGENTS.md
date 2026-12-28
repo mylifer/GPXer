@@ -70,7 +70,7 @@ SwiftUI'ın gerçek derlemesi GitHub'daki `iPhone` işindedir. `ios/deneme/aracl
 
 - `swift-indir.py`: Linux'a Swift kurar.
 - `servis-stub.swift`: `Hizmetler/` dosyalarını Linux'ta tür denetiminden geçirir:
-  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache,LongRecords}.swift`
+  `swiftc -typecheck -swift-version 5 -I <TrackerCore.swiftmodule klasörü> servis-stub.swift Hizmetler/{Transfer,PhoneSync,Folders,AppData,Archive,History,LogStore,DetailCache,LongRecords,Roads}.swift`
 - `hazirla.sh`: GitHub işlerinde benzeticiyi derlemeyle aynı anda açar, uygulamayı kurar.
 - `../parmak/`: kartı gerçek dokunuşla çeken deneme (XCUITest) ve kaydını kare kare dizen araç.
 - `cokme.py`: benzeticide oluşan çökme raporunun özetini iş günlüğüne yazar.

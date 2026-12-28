@@ -60,8 +60,9 @@ final class AppData {
     private(set) var journeys: [Journey] = []
     private(set) var cleared: [Cleared] = []
     private(set) var visited: Set<String> = []
-    /// Ekranlarda gezilmiş sayılan ilçeler: bilgisayarın kayıtları gizliyken yalnızca telefonunkiler.
-    var seen: Set<String> { Archive.shared.hidden ? History.shared.districts.union(Archive.shared.districts) : visited }
+    /// Ekranlarda gezilmiş sayılan ilçeler: yalnızca eldeki kayıtların gösterdikleri.
+    /// `visited` hiç eksilmez; silinen ya da düzeltilen kaydın ilçesi orada kalır.
+    var seen: Set<String> { History.shared.districts.union(Archive.shared.districts) }
     private(set) var districts: Districts?
     let airports: Airports?
 
@@ -298,7 +299,8 @@ final class AppData {
         let found = await Task.detached {
             var s = Set<String>()
             for d in LogStore.localDays().compactMap(LogStore.date) {
-                for p in LogStore.track(localDay: d).flatMap(\.points) { if let n = districts.name(lat: p.lat, lon: p.lon) { s.insert(n) } }
+                let track = LogStore.track(localDay: d)
+                s.formUnion(DaySummary(day: "", items: DayFlow.items(track), track: track, districts: districts).districts)
             }
             return s
         }.value

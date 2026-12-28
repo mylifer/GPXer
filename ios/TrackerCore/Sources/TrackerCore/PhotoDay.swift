@@ -89,6 +89,22 @@ public struct PhotoDay: Codable, Equatable, Identifiable, Sendable {
         return s
     }
 
+    /// Gidildi sayılacak günler: başkasından gelen tek fotoğraf (ya da aynı anda
+    /// gelen birkaçı) bir ilçeyi, ülkeyi gezilmiş yapmasın. Bir yerin adı ancak
+    /// orada en az on dakika arayla çekilmiş iki fotoğraf varsa kalır.
+    public static func proven(_ all: [PhotoDay]) -> [PhotoDay] {
+        var spans: [String: (Double, Double)] = [:]
+        for s in all.flatMap(\.stops) {
+            for n in [s.district, s.country].compactMap({ $0 }) { let o = spans[n]; spans[n] = (min(o?.0 ?? s.from, s.from), max(o?.1 ?? s.to, s.to)) }
+        }
+        func sure(_ n: String?) -> String? { n.flatMap { k in spans[k].map { $0.1 - $0.0 >= 600 } ?? false ? k : nil } }
+        return all.compactMap { d in
+            var d = d
+            d.stops = d.stops.compactMap { var s = $0; s.district = sure(s.district); s.country = sure(s.country); return s.district == nil && s.country == nil ? nil : s }
+            return d.stops.isEmpty ? nil : d
+        }
+    }
+
     /// Kaydı olmayan günler. Aylar süren kaydın yol alınmayan günleri kayıtsız sayılır.
     public static func gaps(_ all: [PhotoDay], phone: Set<String>, byDay: [String: [ArchiveRecord]]) -> [PhotoDay] {
         all.filter { p in !p.stops.isEmpty && !phone.contains(p.day) && !(byDay[p.day] ?? []).contains { r in (r.days?.count ?? 1) < 2 || r.days?[p.day] != nil } }

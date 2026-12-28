@@ -97,7 +97,7 @@ public struct Districts: Sendable {
 }
 
 /// İlk kez girilen ilçeyi bildirir. Sınır boyunca gidip gelen iz yanıltmasın
-/// diye ilçe, birbirinden en az 200 m uzakta iki ölçümle doğrulanır.
+/// diye ilçe, birbirinden en az 400 m uzakta iki ölçümle doğrulanır.
 public struct DistrictWatcher: Sendable {
     public private(set) var visited: Set<String>
     private var last: (lat: Double, lon: Double)?
@@ -108,7 +108,7 @@ public struct DistrictWatcher: Sendable {
     public mutating func add(_ more: some Sequence<String>) { visited.formUnion(more) }
 
     public mutating func visit(lat: Double, lon: Double, in districts: Districts) -> String? {
-        if let l = last, meters(l.lat, l.lon, lat, lon) < 200 { return nil }
+        if let l = last, meters(l.lat, l.lon, lat, lon) < RegionTally.step { return nil }
         last = (lat, lon)
         guard let name = districts.name(lat: lat, lon: lon), !visited.contains(name) else { candidate = nil; return nil }
         guard candidate == name else { candidate = name; return nil }

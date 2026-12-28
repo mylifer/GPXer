@@ -4,7 +4,17 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.3** (derleme 62) hazırlanıyor. Kullanıcı: "Bilgisayardaki Kayıtları Göster kapalıyken telefonda
+- **Şu an:** iPhone **0.21.4** (derleme 63) hazırlanıyor. Kullanıcı: "Almanya'ya gitmediysem gittim diye işaretlenmesin; ayarlarda hata
+  olmasın." "Gidildi" kuralı tek yerde toplandı (`Visited.swift`: 400 m arayla iki ölçüm ya da 5 dk duruş). Bulunan açıklar:
+  - `ulkeler.geojson` kaba: sınırdaki ilçelerin (Edirne, Kars, Artvin, Van, Hatay) içi komşu ülke çıkıyordu. Artık ilçe sınırı geçerli.
+  - Telefonla kaydedilen uçuşta üstünden geçilen iller, ülkeler ve kareler sayılıyordu (`History.ground` uçuşsuz çizgilerdir).
+  - Uydu yanıltılınca başka ülkede görünen parça ve sahte uçuş kalıyordu (`[Segment].sane()`; gerçek dört günlükte hiçbir şey değişmedi).
+  - Saati olmayan dosya (çizilmiş rota olabilir) sayılıyordu: artık Pasaport ve gezilen yerlerde sayılmaz, Geçmiş'te durur. **Karar
+    bizim**, kullanıcıya söylendi; eski gerçek kayıtları saatsizse toplamı düşer, isterse geri alınır.
+  - `ilceler.json` hiç eksilmiyordu: ekranlar artık yalnızca eldeki kayıtlara bakar. Tek fotoğraf yer eklemez (10 dk arayla iki tane gerekir).
+  - Pasaport ayarı kapalıyken klasördeki `GPXer-tarih` dosyaları sayılıyordu; artık yalnızca bu telefon.
+  - Güncellemeden sonra bütün günler bir kez yeniden hesaplanır (`engineVersion` 9). Masaüstünün aynı hesapları **denetlenmedi**.
+- iPhone **0.21.3** (derleme 62) TestFlight'a gönderildi. Kullanıcı: "Bilgisayardaki Kayıtları Göster kapalıyken telefonda
   kaydetmediğim kayıtlar görünüyor." Koddan iki açık bulundu (hangisi olduğu **kanıtlanmadı**):
   - Klasöre ulaşılamayınca (`folderName` nil) anahtar kapalı çiziliyordu, kayıtlar açıktı. Artık `Archive.showing`.
   - Gizliyken klasördeki `GPXer-tarih` adlı dosyalar "eski telefonun günü" diye gösteriliyordu. Artık gizliyken klasörden hiçbir

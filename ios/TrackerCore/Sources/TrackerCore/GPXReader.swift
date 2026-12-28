@@ -21,7 +21,7 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     /// Kaydı okuyan sürümün temizlik kuralı.
     public var rule: Int?
 
-    static let rule = 3
+    static let rule = 4
 
     /// Uçuşuyla birlikte bütün yol.
     public var total: Double { distance + (air ?? 0) }
@@ -31,6 +31,8 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
     public var suspect: Bool {
         guard rule != Self.rule, let a = start, let b = end else { return false }
         if days == nil, b - a > 72_000 || distance > 1_500_000 || distance > 50_000 && distance > 36 * max(1, b - a) { return true }
+        // Tek noktalık kopuk parça gidilmemiş bir ilçeyi eklemiş olabilir.
+        if districts.count > 1, lines.contains(where: { $0.count < 4 }) { return true }
         // Parçaları birbirinden çok uzak: arada başka ülkede görünmüş olabilir.
         return zip(lines, lines.dropFirst()).contains { x, y in
             x.count >= 2 && y.count >= 2 && meters(x[x.count - 2], x[x.count - 1], y[0], y[1]) > 100_000
@@ -192,7 +194,7 @@ public final class GPXReader: NSObject, XMLParserDelegate {
 
     /// `id`: arşiv klasöründeki göreli yol.
     public func record(id: String, districts: Districts?, timeZone: TimeZone = .current) -> ArchiveRecord {
-        var dist = 0.0, air = 0.0, lines: [[Double]] = [], found = Set<String>(), days: [String: Double] = [:]
+        var dist = 0.0, air = 0.0, lines: [[Double]] = [], tally = districts.map(RegionTally.init), days: [String: Double] = [:]
         var times: (Double, Double)?
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
@@ -212,15 +214,12 @@ public final class GPXReader: NSObject, XMLParserDelegate {
             let s = piece.points
             for p in s { if let t = p.t { times = (min(times?.0 ?? t, t), max(times?.1 ?? t, t)) } }
             // Durulan yerdeki titreme yolu şişirmesin: 15 m'den kısa adım sayılmaz.
-            var kept = s[0], last: Point?
+            var kept = s[0]
             for p in s {
                 let d = meters(kept.lat, kept.lon, p.lat, p.lon)
                 if d >= 15 { if piece.air { air += d } else { count(d, p.t) }; kept = p }
                 // Üstünden uçulan ilçeye gidilmiş sayılmaz.
-                if !piece.air, let districts, last.map({ meters($0.lat, $0.lon, p.lat, p.lon) >= 400 }) ?? true {
-                    last = p
-                    if let n = districts.name(lat: p.lat, lon: p.lon) { found.insert(n) }
-                }
+                if !piece.air { tally?.add(p.lat, p.lon, p.t) }
             }
             lines.append(Self.outline(s))
         }
@@ -228,7 +227,7 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         if let t = times?.0 { count(0, t) }
         let file = (id as NSString).lastPathComponent
         return ArchiveRecord(id: id, name: name.flatMap { $0.isEmpty ? nil : $0 } ?? (file as NSString).deletingPathExtension,
-                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: found.sorted(), days: days, air: air > 0 ? air : nil, rule: ArchiveRecord.rule)
+                             start: times?.0, end: times?.1, distance: dist, lines: lines, districts: tally?.names.sorted() ?? [], days: days, air: air > 0 ? air : nil, rule: ArchiveRecord.rule)
     }
 }
 

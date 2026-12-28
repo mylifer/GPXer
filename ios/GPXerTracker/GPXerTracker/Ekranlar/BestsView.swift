@@ -100,7 +100,7 @@ struct BestsView: View {
     }
 
     private func load() async {
-        let days = history.days, lines = history.lines, records = archive.records, places = history.places, photos = await PhotoLife.shared.gaps()
+        let days = history.days, lines = history.ground, records = archive.records, places = history.places, photos = await PhotoLife.shared.proven()
         let districts = AppData.shared.districts, countries = Regions.shared.countries
         var s = await Task.detached(priority: .userInitiated) { () -> Sums in
             let home = Bests.home(places).map { (lat: $0.lat, lon: $0.lon) }, b = Bests(days: days, lines: lines, records: records, photos: photos, home: home)
