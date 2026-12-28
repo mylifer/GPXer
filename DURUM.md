@@ -4,7 +4,7 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.0** (derleme 59) TestFlight'a yükleniyor (ilk derleme turu 30 dk'da takıldı, ikincisi geçti): **araçla gidilen yol, telefonun içindeki yol verisine
+- **Şu an:** iPhone **0.21.0** (derleme 59) TestFlight'ta ("Kayıt ve veri" sürüyor, iş 52334349137; ilk turlarda Mac takıldı ya da bulunamadı): **araçla gidilen yol, telefonun içindeki yol verisine
   oturtulur.** Kullanıcı 0.20.4'te bir köşeyi gösterip "dönüşler hâlâ sıkıntılı" dedi; çizgi ölçümlere 2 m'den
   yakındı, yoldan 4-6 m kayan ölçümün kendisiydi, yani süzgeçle düzelmezdi.
   - Ham günlük değişmez; ekran, geçmiş, widget ve bilgisayara giden günler oturtulmuş çizgiyi kullanır
