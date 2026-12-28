@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.0
+- Araçla gidilen yol artık haritadaki yolun üstüne oturur; dönüşler kavşaktan geçer, köşeler kaymaz.
+- Uydu kısa süre kopunca da geçtiğiniz cadde izlenir.
+- Türkiye'nin yolları uygulamanın içindedir: konumunuz hiçbir yere gönderilmez. Uygulama yaklaşık 60 MB büyüdü.
+- Geçmiş günler de yeniden çizilir. Yürüyüşler ve ham günlük değişmez.
+
 0.20.4
 - Araçtan inip kapalı bir yerde (otopark, bina) yürüyünce en üst GPS gücü artık açık kalmaz.
 
