@@ -2,9 +2,21 @@
 
 > Kalıcı kurallar `AGENTS.md`'de; burada nerede kaldığımız yazar.
 
-## Son durum (27 Aralık 2026)
+## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" üçüncü turda **geçti** (iş 52193035948),
+- **Şu an:** iPhone **0.20.4** (derleme 58) hazırlanıyor: kapalı yerde inip yürüyünce en üst GPS gücü kapanır
+  (hız gelmediği için açık kalıyordu). Kullanıcının 28 Aralık günlüğü (0.20.3 ile ilk gün) incelendi:
+  - Yaklaşık bir saat, ~19 km araç: yolda uydu **hiç kopmadı**, çizgi ölçümlerin üstünde. Tek kopma 16.23-16.59,
+    kapalı bir yerde. Bu **kanıt değil**: 27 Aralık gecesi kopan yolun yarısından 25 Aralık'ta eski ayarla da kopmadan
+    geçilmiş, yani kopma yere bağlı değil ve seyrek. En az bir hafta izlenmeli.
+  - 2 m kademesi, ısı 2'de güç düşürülmüşken de geldi: kademeyi bizim istediğimiz güç belirlemiyor. CarPlay
+    da değil ("konum: araçtan" notu yok). Nedeni bilinmiyor.
+  - Isı: en üst güçle 45 dk sürüşte hiç artmadı; ısı 2 hep şarjdayken, uygulama uyurken de. Pil o arada
+    %70 → %55 (telefonun bütün kullanımı). Uygulama günde bir kez yeniden açıldı, sessizlik yok.
+  - Bellek arkada ~50 MB, önde Bugün'de 544 MB: sıradaki iş bu.
+  - Bırakılan kusur: sürünen trafikte (dakikada 5-10 m) duruş sanılıp 50 m'lik bir köşe kesildi. Duruş kuralı
+    evdeki sahte yürüyüşü önlüyor, tek köşe için gevşetilmedi.
+- iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" üçüncü turda **geçti** (iş 52193035948),
   çökme raporu yok. İlk iki tur kalmıştı (iş 52184294359): birinde `simctl launch` yanıtsızdı; öteki UTC
   gece yarısını ortaladı, uygulamanın işlemi yoktu. Neden kanıtlanmadı: gece yarısı çökmesi **elenmedi**
   (çekirdek aynı veriyle Linux'ta sorunsuz). Yinelerse artık "Çökme raporu" adımına bakılır. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
@@ -285,8 +297,8 @@
 
 ### Kullanıcıdan beklenen
 
-- **Sıradaki adım:** 0.20.3 ile bir sürüşün ham günlüğü: "uydu koptu" notları, kademe (2/8/14 m), ısı, pil.
-  Sürerse sıradaki seçenek: kopan yolu telefonun içindeki yol verisine oturtmak. Sonra Bugün'ün öndeki belleği.
+- **Sıradaki adım:** bir hafta kullanım: yolda kopma olursa o günün ham günlüğü ("uydu koptu" notu). Sürerse
+  seçenek: kopan yolu telefonun içindeki yol verisine oturtmak. Bu arada Bugün'ün öndeki belleği.
 - 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?

@@ -146,8 +146,10 @@ public struct Engine: Sendable {
     }
 
     private mutating func noteDriving(_ e: RawEvent) {
+        let afoot = motion == .walking || motion == .running || motion == .cycling
+        // Kapalı yerde hız gelmez: inip yüründüğünü yalnızca algılayıcı söyler.
+        if afoot, now - motionChanged >= 20, fastFixes == 0 { isDriving = false }
         if case .fix(let f) = e, let v = f.speed, (f.speedAcc ?? 99) <= cfg.maxSpeedAcc {
-            let afoot = motion == .walking || motion == .running || motion == .cycling
             fastFixes = v >= (afoot ? 8 : 4.5) ? fastFixes + 1 : 0
             if afoot, v < 3 { isDriving = false }
         }

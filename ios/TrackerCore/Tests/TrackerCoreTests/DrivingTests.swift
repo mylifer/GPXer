@@ -37,4 +37,12 @@ struct DrivingTests {
         r.motion(.unknown); r.go(20, 9, va: 4)
         #expect(!r.e.isDriving)
     }
+
+    /// Kapalı otoparkta inilir: hız hiç gelmez, algılayıcı yürüyor der.
+    @Test func walkingIndoorsEndsIt() {
+        var r = Ride(); r.motion(.automotive); r.go(60, 0); r.motion(.walking)
+        #expect(r.e.isDriving)
+        for _ in 0..<5 { r.t += 5; r.e.handle(.fix(Fix(t: r.t, lat: 41, lon: 29 + r.x / Simulator.kx, acc: 30))) }
+        #expect(!r.e.isDriving)
+    }
 }
