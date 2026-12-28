@@ -265,7 +265,10 @@ jobs:
             sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg > /dev/null
             echo "EKRAN $(basename "$f" .png) $(base64 -i k.jpg | tr -d '\n')"
           done
-          python3 ../deneme/araclar/cokme.py 15
+      # Deneme yarıda kalsa da çökme raporu günlüğe yazılır.
+      - name: Çökme raporu
+        if: always()
+        run: python3 ios/deneme/araclar/cokme.py 45
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
@@ -419,7 +422,10 @@ jobs:
             fi
           fi
           sinirli 90 xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-160 || true
-          python3 ../deneme/araclar/cokme.py 15
+      # Deneme yarıda kalsa da çökme raporu günlüğe yazılır.
+      - name: Çökme raporu
+        if: always()
+        run: python3 ios/deneme/araclar/cokme.py 45
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
