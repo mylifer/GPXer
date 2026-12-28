@@ -14,6 +14,23 @@ import Testing
         ArchiveRecord(id: id, name: id, start: t(from), end: t(to), distance: 1000, lines: lines, districts: districts, days: nil)
     }
 
+    /// Bütün şehri dolaşan izin yalnızca buradan geçen kısımları kalır.
+    @Test func onlyThePassingPartIsDrawn() {
+        let k = 111_195.0, c = k * cos(41 * Double.pi / 180), s = Spot(lat: 41, lon: 29, radius: 100)
+        func path(_ p: [(Double, Double)]) -> [Double] { p.flatMap { [41 + $0.1 / k, 29 + $0.0 / c] } }
+        func far(_ l: [Double]) -> Double { stride(from: 0, to: l.count, by: 2).map { hypot((l[$0 + 1] - 29) * c, (l[$0] - 41) * k) }.max()! }
+        // İki kez geçer, arada 4 km uzağa gider.
+        let line = path([(-3000, 0), (4000, 0), (4000, 4000), (0, 4000), (0, -3000)]), near = s.near(line)
+        #expect(near.count == 2 && near.allSatisfy { abs(far($0) - 1100) < 2 && s.touches($0) })
+        // Köşeler yerinde kalır; kısa iz olduğu gibi döner.
+        let short = path([(-300, 0), (0, 40), (0, 500), (200, 500)]), same = s.near(short)
+        #expect(same.count == 1 && same[0].count == short.count && zip(same[0], short).allSatisfy { abs($0 - $1) < 1e-9 })
+        // Geçmeyen ve boş iz çizilmez.
+        #expect(s.near(path([(200, -900), (200, 900)])).isEmpty && s.near([]).isEmpty && s.near([41, 29]).isEmpty)
+        // Büyük çevrede payı da büyür.
+        #expect(abs(far(Spot(lat: 41, lon: 29, radius: 2000).near(path([(-9000, 0), (-3000, 0), (3000, 0), (9000, 0)]))[0]) - 6000) < 2)
+    }
+
     @Test func lineTouches() {
         let s = Spot(lat: 41, lon: lon(500), radius: 100)
         // Noktaları uzakta olsa da çizgi üstünden geçiyor.

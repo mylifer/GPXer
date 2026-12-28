@@ -33,6 +33,42 @@ public struct Spot: Hashable, Sendable {
         }
     }
 
+    /// İzin yalnızca buradan geçen kısımları: çembere girmeden önceki ve çıktıktan
+    /// sonraki `reach` metreyle. Aylar süren kaydın bütün şehirdeki yolu çizilmesin.
+    public func near(_ line: [Double]) -> [[Double]] {
+        guard line.count >= 4 else { return [] }
+        let k = 111_195.0, c = k * cos(lat * .pi / 180), reach = max(1000, 2 * radius), n = line.count / 2
+        func at(_ i: Int) -> (x: Double, y: Double) { ((line[2 * i + 1] - lon) * c, (line[2 * i] - lat) * k) }
+        var along = [0.0], spans: [(from: Double, to: Double)] = []
+        along.reserveCapacity(n)
+        var a = at(0)
+        for i in 1..<n {
+            let b = at(i), s = along[i - 1], dx = b.x - a.x, dy = b.y - a.y, l = hypot(dx, dy)
+            along.append(s + l)
+            defer { a = b }
+            if min(a.x, b.x) > radius || max(a.x, b.x) < -radius || min(a.y, b.y) > radius || max(a.y, b.y) < -radius { continue }
+            guard Self.passes(a.x, a.y, b.x, b.y, radius) else { continue }
+            // Parçanın çember içinde kalan aralığı.
+            let mid = l > 0 ? -(a.x * dx + a.y * dy) / l : 0, off = max(0, a.x * a.x + a.y * a.y - mid * mid), half = max(0, radius * radius - off).squareRoot()
+            let from = s + max(0, min(l, mid - half)) - reach, to = s + max(0, min(l, mid + half)) + reach
+            if let last = spans.last, from <= last.to { spans[spans.count - 1].to = max(last.to, to) } else { spans.append((from, to)) }
+        }
+        var out: [[Double]] = [], i = 1
+        for w in spans {
+            var piece: [Double] = []
+            func add(_ s: Double) {
+                let l = along[i] - along[i - 1], u = l > 0 ? max(0, min(1, (s - along[i - 1]) / l)) : 0
+                piece += [line[2 * i - 2] + u * (line[2 * i] - line[2 * i - 2]), line[2 * i - 1] + u * (line[2 * i + 1] - line[2 * i - 1])]
+            }
+            while i < n - 1, along[i] <= w.from { i += 1 }
+            add(w.from)
+            while i < n - 1, along[i] < w.to { piece += [line[2 * i], line[2 * i + 1]]; i += 1 }
+            add(w.to)
+            out.append(piece)
+        }
+        return out
+    }
+
     /// Başlangıç noktası, a–b parçasına `r`'den yakın mı.
     static func passes(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double, _ r: Double) -> Bool {
         let dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy

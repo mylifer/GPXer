@@ -4,7 +4,13 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.1** (derleme 60) TestFlight'ta ("Kayıt ve veri" ikinci turda geçti, iş 52353294701; ilkinde Mac koptu): yürüyüş ve durak çıkışı da yola oturur. Kullanıcı 0.21.0'da
+- **Şu an:** iPhone **0.21.2** (derleme 61) hazırlanıyor: "Buraya Ne Zaman Geldim?" haritasında izin yalnızca oradan
+  geçen kısmı çizilir (`Spot.near`). Kullanıcı şehri kaplayan yıldız gibi düz çizgiler gösterdi: ekran, çemberden bir kez
+  geçen bilgisayar kaydının tamamını çiziyordu.
+  - Düz çizgilerin kendisi arşivden geliyor: ölçümü çok seyrek eski kayıtlar (koddan ve görüntüden çıkarıldı, **dosya
+    görülmedi**). `Clean` yalnızca 2 km'den uzun ve 10 dk'dan uzun boşluğu keser, altı düz çizilir; `Roads.fit` arşive uygulanmaz.
+    Geçmiş ve Pasaport haritasında bu çizgiler duruyor. Kullanıcıdan böyle bir kayıt istendi; gelince karar verilecek.
+- iPhone **0.21.1** (derleme 60) TestFlight'ta ("Kayıt ve veri" ikinci turda geçti, iş 52353294701; ilkinde Mac koptu): yürüyüş ve durak çıkışı da yola oturur. Kullanıcı 0.21.0'da
   bir yürüyüşün başını gösterdi: durakla ilk ölçüm arası ~200 m düz çizgi (GPS uyuyordu, telefon yürüyüşü 2-4 dk geç
   bildirdi), sonrası zikzak (yalnızca araç oturtuluyordu).
   - Durakla ilk ölçümün arası sokaklardan en kısa yoldur: **tahmindir**, başka sokaktan gidilmişse yanlış olur.

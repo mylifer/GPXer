@@ -141,10 +141,10 @@ struct SpotView: View {
                     switch v.origin {
                     case .record(let id): used.insert(id)
                     case .photo: break
-                    case .phone: s.lines += lines[v.day] ?? []
+                    case .phone: s.lines += (lines[v.day] ?? []).flatMap(spot.near)
                     }
                 }
-                for r in records where used.contains(r.id) { s.names[r.id] = names.title(r); s.lines += r.lines }
+                for r in records where used.contains(r.id) { s.names[r.id] = names.title(r); s.lines += r.lines.flatMap(spot.near) }
                 return s
             }.value
         }
