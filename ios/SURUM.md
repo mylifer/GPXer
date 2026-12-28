@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.3
+- "Bilgisayardaki Kayıtları Göster" kapalıyken yalnızca bu telefonun kaydettiği günler görünür; klasörden gelen hiçbir kayıt kalmaz.
+- Klasöre ulaşılamadığında anahtar yanlışlıkla kapalı görünmüyor.
+- Pasaport'un ayarının adı "Bilgisayardakileri de Say" oldu.
+
 0.21.2
 - Buraya Ne Zaman Geldim: haritada yalnızca o yerden geçen yollar görünür; kaydın bütün şehirdeki çizgileri artık karışmaz.
 
