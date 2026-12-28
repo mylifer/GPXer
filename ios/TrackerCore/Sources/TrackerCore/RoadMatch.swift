@@ -1,9 +1,13 @@
 import Foundation
 
-/// Araçla gidilen yolu, telefonun içindeki yolların üstüne oturtur. Telefonun
+/// Gidilen yolu, telefonun içindeki yolların üstüne oturtur. Telefonun
 /// konumu dönüşte ve dururken birkaç metre kayar; ölçüm iyileştirilemez ama
 /// hangi yoldan geçildiği bellidir. Yol bulunamayan yerde (otopark, yeni yol,
-/// tren) çizgi olduğu gibi kalır.
+/// tren) çizgi olduğu gibi kalır. Yaya için ölçü daha dardır: yalnızca bir yolun
+/// hemen yanındaki kısımlar oturtulur, parktaki yürüyüşe dokunulmaz.
+///
+/// Dururken GPS uyur ve telefon yola çıkıldığını birkaç dakika geç bildirir;
+/// durakla ilk ölçümün arası da düz çizgi değil, en kısa yoldur.
 ///
 /// Her ölçümün çevresindeki yollar adaydır; ölçüme yakın ve birinden ötekine
 /// yolla gidilebilen adaylar zinciri seçilir (gizli Markov modeli, Viterbi).
@@ -21,7 +25,7 @@ public final class RoadMatcher: @unchecked Sendable {
     private static let step = 10.0
 
     public func apply(_ segments: [Segment]) -> [Segment] {
-        let trips = DayFlow.items(segments).filter { $0.kind == .trip(.vehicle) }
+        let trips = DayFlow.items(segments).filter { [.trip(.vehicle), .trip(.foot), .trip(.run), .trip(.bike)].contains($0.kind) }
         guard !trips.isEmpty else { return segments }
         lock.lock()
         defer { lock.unlock() }
@@ -33,8 +37,9 @@ public final class RoadMatcher: @unchecked Sendable {
                 guard let t = trips.first(where: { $0.to > s.points[i].t }), t.from <= s.points[i].t else { out.append(s.points[i]); i += 1; continue }
                 var j = i
                 while j < s.points.count, s.points[j].t <= t.to { j += 1 }
-                // Yolun iki ucu duruşa aittir, yerinde kalır.
-                out += j - i >= 4 ? run(Array(s.points[i..<j])) : Array(s.points[i..<j])
+                out += j - i >= 4 ? run(Array(s.points[i..<j]), foot: t.kind != .trip(.vehicle)) : Array(s.points[i..<j])
+                // Ara vermeden başlayan yolculuk (arabadan inip yürümek) aynı noktadan sürer.
+                if j - i > 1, j < s.points.count, trips.contains(where: { $0.from == s.points[j - 1].t }) { out.removeLast(); j -= 1 }
                 i = max(j, i + 1)
             }
             s.points = out
@@ -56,13 +61,14 @@ public final class RoadMatcher: @unchecked Sendable {
         var skip: [Bool]
     }
 
-    private func run(_ p: [TrackPoint]) -> [TrackPoint] {
+    private func run(_ p: [TrackPoint], foot: Bool) -> [TrackPoint] {
         var pick = [0], last = p[0]
         for i in 1..<p.count where p[i].role == .move && meters(last.lat, last.lon, p[i].lat, p[i].lon) >= Self.step { pick.append(i); last = p[i] }
+        if p[p.count - 1].role != .move { pick.append(p.count - 1) }
         guard pick.count >= 5 else { return p }
         // Düzlemin başı yolculuğun ilk noktası: bölümler aynı düzlemdedir.
         let o = p[0], ky = 110_574.0, kx = 111_320 * cos(o.lat * .pi / 180)
-        let seen = pick.map { See(x: (p[$0].lon - o.lon) * kx, y: (p[$0].lat - o.lat) * ky, acc: p[$0].acc, t: p[$0].t) }
+        let seen = pick.map { See(x: (p[$0].lon - o.lon) * kx, y: (p[$0].lat - o.lat) * ky, acc: p[$0].acc, t: p[$0].t, stop: p[$0].role != .move, foot: foot) }
         var at: [Spot?] = [], way: [[Spot]?] = [], skip: [Bool] = []
         for b in stride(from: 0, to: seen.count, by: Self.block) {
             let end = min(seen.count, b + Self.block), lo = max(0, b - Self.around), hi = min(seen.count, end + Self.around)
@@ -77,7 +83,7 @@ public final class RoadMatcher: @unchecked Sendable {
             skip += r.skip[(b - lo)..<(end - lo)]
         }
         // Yolları kesip geçen tren ya da tekne: parça parça oturtulmaz.
-        guard Double(at.count { $0 != nil }) >= 0.6 * Double(at.count) else { return p }
+        guard foot || Double(at.count { $0 != nil }) >= 0.6 * Double(at.count) else { return p }
         // Son ölçüm atlanmaz.
         skip[skip.count - 1] = false
         let live = pick.indices.filter { !skip[$0] }
@@ -90,12 +96,12 @@ public final class RoadMatcher: @unchecked Sendable {
         var out: [TrackPoint] = []
         for n in pick.indices {
             let i = pick[n], j = n + 1 < pick.count ? pick[n + 1] : p.count
-            // Yolculuğun iki ucu duruşun yeridir.
+            // Durak kendi yerinde kalır.
             guard let a = at[n] else { out += p[i..<j]; continue }
-            out.append(p[i].role != .move || i == 0 || i == p.count - 1 ? p[i] : place(p[i], a))
+            out.append(p[i].role != .move ? p[i] : place(p[i], a))
             guard n + 1 < pick.count, let w = way[n], let z = at[n + 1] else {
                 // Dururken titreyen ara noktalar bulunduğu yolda kalır.
-                for q in p[(i + 1)..<j] { out.append(q.role != .move || n + 1 == pick.count && q == p[p.count - 1] ? q : w0(q, a)) }
+                for q in p[(i + 1)..<j] { out.append(q.role != .move ? q : w0(q, a)) }
                 continue
             }
             let line = [a] + w + [z]
@@ -112,7 +118,8 @@ public final class RoadMatcher: @unchecked Sendable {
                 }
                 if best.s >= s { s = best.s; marks.append((s, q, best.at)) } else { marks.append((s, q, marks.last?.at ?? a)) }
             }
-            for k in 1..<max(1, line.count - 1) { marks.append((along[k], nil, line[k])) }
+            // Durağın kendisi yerinde kalır; yola çıkılan yer çizgiye girer.
+            for k in (p[i].role != .move ? 0 : 1)..<max(1, line.count - (p[j].role != .move ? 0 : 1)) { marks.append((along[k], nil, line[k])) }
             marks = marks.enumerated().sorted { ($0.element.s, $0.offset) < ($1.element.s, $1.offset) }.map(\.element)
             let total = max(along[along.count - 1], 0.001)
             for k in marks.indices {
@@ -123,6 +130,7 @@ public final class RoadMatcher: @unchecked Sendable {
                 let base = marks[..<k].last { $0.q != nil }?.q ?? p[i]
                 let u = sb > sa ? (marks[k].s - sa) / (sb - sa) : 0.5
                 var c = place(before, marks[k].at)
+                c.role = .move
                 c.t = min(max(base.t + u * (after.t - base.t), before.t), after.t)
                 if let e = base.ele, let f = after.ele { c.ele = e + u * (f - e) }
                 out.append(c)
@@ -141,7 +149,12 @@ public final class RoadMatcher: @unchecked Sendable {
 
     // MARK: Eşleştirme
 
-    private struct See: Hashable { var x: Double, y: Double, acc: Double, t: Double }
+    private struct See: Hashable {
+        var x: Double, y: Double, acc: Double, t: Double
+        /// Durak: yolun kenarında, binanın içinde olabilir.
+        var stop: Bool
+        var foot: Bool
+    }
 
     private struct Edge {
         var a: Int, b: Int
@@ -172,7 +185,7 @@ public final class RoadMatcher: @unchecked Sendable {
         var chain: [(see: Int, all: [Candidate], cost: [Double], from: [Int])] = []
         func close() {
             defer { chain = [] }
-            guard chain.count >= 4 else { return }
+            guard chain.count >= (see[0].foot ? 6 : 4) else { return }
             let end = chain[chain.count - 1].cost
             var k = end.indices.min { end[$0] < end[$1] }!, pick = Array(repeating: 0, count: chain.count)
             for i in stride(from: chain.count - 1, through: 0, by: -1) { pick[i] = k; k = chain[i].from[k] }
@@ -197,7 +210,7 @@ public final class RoadMatcher: @unchecked Sendable {
             let pace = Self.pace(see, l.see)
             var next: (see: Int, all: [Candidate], cost: [Double], from: [Int])?, raw = 0.0
             // Bir iki ölçüm yola uymuyorsa sıçramadır; ötesinden sürüp sürmediğine bakılır.
-            for m in i..<min(see.count, i + Self.odd) {
+            for m in i..<min(see.count, i + (see[0].foot ? 3 : Self.odd)) {
                 let b = see[m], c = all[m], d = hypot(b.x - a.x, b.y - a.y)
                 raw += hypot(b.x - see[m - 1].x, b.y - see[m - 1].y)
                 // Gidip dönülmüşse (yolun dışında bir yer) o kısım silinmez.
@@ -233,6 +246,7 @@ public final class RoadMatcher: @unchecked Sendable {
 
     /// Yolun ölçümden uzaklığı ve gidişe tersliği.
     private static func off(_ c: Candidate, _ s: See) -> Double {
+        if s.stop { return c.d / 20 }
         let sigma = min(max(4, s.acc * 0.6), 40), z = c.d / sigma
         // Çok uzaktaki tek ölçüm zinciri tek başına sürüklemesin.
         return min(z * z / 2, 3 + z) + c.turn * (s.acc <= 20 ? 2 : 0.5)
@@ -244,7 +258,7 @@ public final class RoadMatcher: @unchecked Sendable {
     }
 
     private func candidates(_ see: [See], _ i: Int, _ edges: [Edge]) -> [Candidate] {
-        let s = see[i], r = min(max(15, s.acc * 3), 120)
+        let s = see[i], r = s.stop ? 80 : s.foot ? min(max(12, s.acc * 1.2), 20) : min(max(15, s.acc * 3), 120)
         // Gidiş yönü iki yandaki ölçümlerden.
         let a = see[max(0, i - 1)], b = see[min(see.count - 1, i + 1)], l = hypot(b.x - a.x, b.y - a.y)
         var out: [Candidate] = []
@@ -339,7 +353,7 @@ public final class RoadMatcher: @unchecked Sendable {
             return links.count - 1
         }
         for k in cells.sorted(by: { ($0.x, $0.y) < ($1.x, $1.y) }) {
-            for w in net.cell(k).ways {
+            for w in net.cell(k).ways where see[0].foot || !w.foot {
                 let line = zip(w.x, w.y).map { Spot(x: (Double($0) / 1e5 - o.lon) * o.kx, y: (Double($1) / 1e5 - o.lat) * o.ky) }
                 var box = (Double.infinity, Double.infinity, -Double.infinity, -Double.infinity)
                 for p in line { box = (min(box.0, p.x), min(box.1, p.y), max(box.2, p.x), max(box.3, p.y)) }
@@ -347,7 +361,7 @@ public final class RoadMatcher: @unchecked Sendable {
                 guard (x0...x1).contains(where: { x in (y0...y1).contains { near.contains(.init(x: x, y: $0)) } }) else { continue }
                 var along = [0.0]
                 for (a, b) in zip(line, line.dropFirst()) { along.append(along[along.count - 1] + hypot(b.x - a.x, b.y - a.y)) }
-                let e = Edge(a: node(w.x[0], w.y[0]), b: node(w.x[w.x.count - 1], w.y[w.y.count - 1]), line: line, along: along, oneWay: w.oneWay, box: box)
+                let e = Edge(a: node(w.x[0], w.y[0]), b: node(w.x[w.x.count - 1], w.y[w.y.count - 1]), line: line, along: along, oneWay: w.oneWay && !see[0].foot, box: box)
                 links[e.a].append(edges.count)
                 if e.b != e.a { links[e.b].append(edges.count) }
                 edges.append(e)

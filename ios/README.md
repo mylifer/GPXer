@@ -64,10 +64,11 @@ Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
 İşaretini Gizle" kapatılırsa `CLBackgroundActivitySession` ve 3 km kullanılır. Yürüyüş/araç bildirimi, 100 m'lik
 çitten çıkış ya da sistemin kaba konumu GPS'i uyandırır.
 
-**Araçla gidilen yol yola oturtulur** (`RoadMatcher`): Türkiye'nin araç yolları uygulamanın
+**Gidilen yol yola oturtulur** (`RoadMatcher`): Türkiye'nin araç ve yaya yolları uygulamanın
 içindedir (`Veri/yollar.bin`), hiçbir yere sorulmaz. Ölçümlere yakın ve birinden ötekine
-yolla gidilebilen zincir seçilir; yürüyüşe, trene ve yolu olmayan yere dokunulmaz. Ham günlük
-değişmez. Yol verisi: © OpenStreetMap katkıcıları (ODbL), Overture Maps.
+yolla gidilebilen zincir seçilir; yürürken yalnızca yolun hemen yanındaki kısımlar oturur, trene ve
+yolu olmayan yere dokunulmaz. Dururken GPS uyuduğu için yolun başı ölçülmeyebilir: durakla ilk ölçümün
+arası düz çizgi değil, sokaklardan en kısa yoldur (tahmindir). Ham günlük değişmez. Yol verisi: © OpenStreetMap katkıcıları (ODbL), Overture Maps.
 
 **Araçta en üst güç istenir** (`Engine.isDriving`): navigasyon doğruluğu ve "araç" türü. Hareket
 algılayıcısı araca bindiğini iki dakika geç söyleyebildiği için hızdan da anlaşılır; ışıkta beklerken

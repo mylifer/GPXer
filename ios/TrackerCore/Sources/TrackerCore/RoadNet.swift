@@ -1,12 +1,14 @@
 import Foundation
 
-/// Uygulamanın içindeki araç yolları (`yollar.bin`; biçimi `deneme/araclar/yollar.py`'de).
+/// Uygulamanın içindeki araç ve yaya yolları (`yollar.bin`; biçimi `deneme/araclar/yollar.py`'de).
 /// Dosya belleğe eşlenir, yalnızca bakılan yerin yolları açılır. Hiçbir şey sorulmaz.
 public final class RoadNet {
     /// Kavşaktan kavşağa bir yol; noktalar 1e-5 derece.
     struct Way {
         var x: [Int32], y: [Int32]
         var oneWay: Bool
+        /// Yalnızca yaya girer.
+        var foot: Bool
     }
 
     struct Cell {
@@ -23,7 +25,7 @@ public final class RoadNet {
     private static let most = 60
 
     public init?(_ data: Data) {
-        guard data.count > 24, data.prefix(4).elementsEqual("YOL1".utf8) else { return nil }
+        guard data.count > 24, data.prefix(4).elementsEqual("YOL2".utf8) else { return nil }
         self.data = data
         let h = (0..<5).map { Self.int(data, 4 + 4 * $0) }
         (x0, y0, size, nx, ny) = (h[0], h[1], h[2], h[3], h[4])
@@ -65,9 +67,9 @@ public final class RoadNet {
             }
             func signed(_ v: Int) -> Int { v & 1 == 0 ? v / 2 : -(v / 2) - 1 }
             while p < to {
-                let head = num(), one = head & 1 == 1
-                var x = ox, y = oy, w = Way(x: [], y: [], oneWay: one)
-                for _ in 0..<head / 2 {
+                let head = num(), one = head & 1 == 1, foot = head & 2 == 2
+                var x = ox, y = oy, w = Way(x: [], y: [], oneWay: one, foot: foot)
+                for _ in 0..<head / 4 {
                     guard p < to else { break }
                     let v = num()
                     x += signed(v / 2)
@@ -76,7 +78,7 @@ public final class RoadNet {
                     w.y.append(Int32(truncatingIfNeeded: y))
                     if v & 1 == 1, w.x.count > 1 {
                         out.ways.append(w)
-                        w = Way(x: [Int32(truncatingIfNeeded: x)], y: [Int32(truncatingIfNeeded: y)], oneWay: one)
+                        w = Way(x: [Int32(truncatingIfNeeded: x)], y: [Int32(truncatingIfNeeded: y)], oneWay: one, foot: foot)
                     }
                 }
             }

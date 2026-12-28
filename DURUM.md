@@ -4,11 +4,19 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.0** (derleme 59) TestFlight'ta ("Kayıt ve veri" geçti, iş 52334349137; ilk turlarda Mac takıldı ya da bulunamadı): **araçla gidilen yol, telefonun içindeki yol verisine
+- **Şu an:** iPhone **0.21.1** (derleme 60) hazırlanıyor: yürüyüş ve durak çıkışı da yola oturur. Kullanıcı 0.21.0'da
+  bir yürüyüşün başını gösterdi: durakla ilk ölçüm arası ~200 m düz çizgi (GPS uyuyordu, telefon yürüyüşü 2-4 dk geç
+  bildirdi), sonrası zikzak (yalnızca araç oturtuluyordu).
+  - Durakla ilk ölçümün arası sokaklardan en kısa yoldur: **tahmindir**, başka sokaktan gidilmişse yanlış olur.
+    GPS'i daha erken uyandırmak pil yer, evdeki sahte yürüyüşü geri getirebilir; yapılmadı.
+  - Yayada ölçü dar (12-20 m), parktaki yollar da veride (`YOL2`: yaya bayrağı; dosya 64 MB). Parkta çizgi yer yer
+    patikanın köşesine takılıyor (10 m'lik çıkıntılar). `engineVersion` 8.
+  - O akşamın ham günlüğü görülmedi; aynı hata eldeki günlüklerde bulunup düzeltildi.
+- iPhone **0.21.0** (derleme 59) TestFlight'ta ("Kayıt ve veri" geçti, iş 52334349137; ilk turlarda Mac takıldı ya da bulunamadı): **araçla gidilen yol, telefonun içindeki yol verisine
   oturtulur.** Kullanıcı 0.20.4'te bir köşeyi gösterip "dönüşler hâlâ sıkıntılı" dedi; çizgi ölçümlere 2 m'den
   yakındı, yoldan 4-6 m kayan ölçümün kendisiydi, yani süzgeçle düzelmezdi.
   - Ham günlük değişmez; ekran, geçmiş, widget ve bilgisayara giden günler oturtulmuş çizgiyi kullanır
-    (`Roads.fit`, `engineVersion` 7). Yürüyüş, bisiklet, tren ve yolu olmayan yer olduğu gibi kalır.
+    (`Roads.fit`). Tren ve yolu olmayan yer olduğu gibi kalır.
   - Dört gerçek günlükte araç yolunun 2,5 m'den fazla sapan kısmı %32-39'dan %0,2-2'ye indi; 27 Aralık'taki
     uydu kaybı ve sıçramalar da doğru caddeye oturdu. Bütün gün 14-160 ms, yenileme ~1 ms (bilgisayarda).
   - Bilinmeyen: telefonda bellek ve süre ölçülmedi. Yurt dışında yol verisi yok, çizgi eskisi gibi.

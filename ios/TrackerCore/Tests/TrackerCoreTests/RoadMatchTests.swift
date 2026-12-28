@@ -14,10 +14,10 @@ enum FakeRoads {
     static func zig(_ n: Int) -> Int { n >= 0 ? n * 2 : -n * 2 - 1 }
 
     /// Yollar m cinsinden; her nokta düğümdür.
-    static func net(_ ways: [(points: [(Double, Double)], oneWay: Bool)]) -> RoadNet {
+    static func net(_ ways: [(points: [(Double, Double)], oneWay: Bool)], foot: Set<Int> = []) -> RoadNet {
         var body: [UInt8] = []
-        for w in ways {
-            num(&body, w.points.count * 2 + (w.oneWay ? 1 : 0))
+        for (i, w) in ways.enumerated() {
+            num(&body, w.points.count * 4 + (foot.contains(i) ? 2 : 0) + (w.oneWay ? 1 : 0))
             var px = x0, py = y0
             for p in w.points {
                 let x = x0 + Int((p.0 / Simulator.kx * 1e5).rounded()), y = y0 + Int((p.1 / Simulator.ky * 1e5).rounded())
@@ -25,7 +25,7 @@ enum FakeRoads {
                 (px, py) = (x, y)
             }
         }
-        var d = Data("YOL1".utf8)
+        var d = Data("YOL2".utf8)
         for v in [x0, y0, 2000, 1, 1, 0, body.count] { withUnsafeBytes(of: Int32(v).littleEndian) { d.append(contentsOf: $0) } }
         return RoadNet(d + Data(body))!
     }
@@ -89,17 +89,62 @@ struct RoadMatchTests {
         #expect(p.map { abs($0.y - 100) }.max()! < 1)
     }
 
-    /// Yolu olmayan yerde ve yürürken çizgiye dokunulmaz.
+    /// Yürüme hızında aynı yolculuk.
+    static func walk(_ corners: [(Double, Double)], shift: (Double, Double) = (3, -4)) -> [Segment] {
+        var s = ride(corners, shift: shift, motion: .walking)
+        for i in s[0].points.indices { s[0].points[i].t = 1_700_000_000 + Double(i) * 6 }
+        return s
+    }
+
+    /// Yolu olmayan yerde ve yoldan uzakta (parkta) yürürken çizgiye dokunulmaz.
     @Test func leavesTheRestAlone() {
         let m = RoadMatcher(net: FakeRoads.net(FakeRoads.grid))
-        let field = Self.ride([(20, 1100), (500, 1400), (900, 1150)]), walk = Self.ride(Self.path.map { ($0.0, $0.1 + 6) }, motion: .walking)
+        let field = Self.ride([(20, 1100), (500, 1400), (900, 1150)]), park = Self.walk([(130, 130), (170, 135), (165, 170), (130, 165), (135, 135)], shift: (0, 0))
         #expect(m.apply(field) == field)
-        var slow = walk
-        for i in slow[0].points.indices { slow[0].points[i].t = 1_700_000_000 + Double(i) * 6 }
-        #expect(m.apply(slow) == slow)
+        #expect(m.apply(park) == park)
         // Yolları çapraz kesen (tren gibi) gidiş de olduğu gibi kalır.
         let train = Self.ride([(20, 30), (900, 760)], shift: (0, 0))
         #expect(m.apply(train).distance < train.distance * 1.1)
+    }
+
+    @Test func walkSitsOnTheRoad() {
+        let p = Self.xy(RoadMatcher(net: FakeRoads.net(FakeRoads.grid)).apply(Self.walk(Self.path)))
+        #expect(p.map(Self.off).max()! < 1)
+        for c in Self.path[1...3] { #expect(p.map { hypot($0.x - c.0, $0.y - c.1) }.min()! < 1) }
+    }
+
+    /// GPS uyurken yola çıkılmış: durakla ilk ölçümün arası binaların üstünden değil, köşeden geçer.
+    @Test func lateDepartureFollowsTheStreet() {
+        var raw = Self.walk([(240, 100), (300, 100), (300, 600)])
+        // Durak yolun 12 m içeride; ilk ölçüm köşenin çok ötesinde.
+        raw[0].points[0].lat += 12 / Simulator.ky
+        raw[0].points.removeSubrange(1..<20)
+        let stop = raw[0].points[0], out = RoadMatcher(net: FakeRoads.net(FakeRoads.grid)).apply(raw)
+        #expect(out[0].points[0] == stop)
+        #expect(Self.xy(out).map { hypot($0.x - 300, $0.y - 100) }.min()! < 1)
+        #expect(Self.xy(out).dropFirst().dropLast().map(Self.off).max()! < 1)
+    }
+
+    /// Arabadan inip hemen yürümek: iki yolculuk aynı duraktan sürer, nokta ne düşer ne yinelenir.
+    @Test func walkAfterTheDriveStartsAtTheStop() {
+        let drive = Self.ride([(50, 100), (600, 100)])[0].points
+        var foot = Self.walk([(600, 100), (600, 500)])[0].points
+        let late = drive.last!.t - foot[0].t + 120
+        for i in foot.indices { foot[i].t += late }
+        foot.removeSubrange(1..<12)
+        let raw = [Segment(gap: nil, points: drive + foot)]
+        let out = RoadMatcher(net: FakeRoads.net(FakeRoads.grid)).apply(raw)[0].points
+        #expect(out.count { $0.role != .move } == raw[0].points.count { $0.role != .move })
+        #expect(zip(out, out.dropFirst()).allSatisfy { $0.t <= $1.t })
+        #expect(Self.xy([Segment(gap: nil, points: out)]).map(Self.off).max()! < 1)
+    }
+
+    /// Yalnızca yayaya açık yol araca aday olmaz.
+    @Test func carIgnoresTheFootpath() {
+        let net = FakeRoads.net([([(0, 100), (450, 100), (900, 100)], false), ([(0, 107), (450, 107), (900, 107)], false)], foot: [1])
+        let line = [(50.0, 106.0), (850.0, 106.0)], m = RoadMatcher(net: net)
+        #expect(Self.xy(m.apply(Self.ride(line, shift: (0, 0)))).dropFirst().dropLast().allSatisfy { abs($0.y - 100) < 1 })
+        #expect(Self.xy(m.apply(Self.walk(line, shift: (0, 0)))).dropFirst().dropLast().allSatisfy { abs($0.y - 107) < 1 })
     }
 
     /// Ters şeridin tek yönlü yolu ölçüme daha yakın olsa da seçilmez.
@@ -119,6 +164,6 @@ struct RoadMatchTests {
 
     @Test func brokenFileIsRefused() {
         #expect(RoadNet(Data("YOL".utf8)) == nil)
-        #expect(RoadNet(Data("YOL1".utf8) + Data(repeating: 0xFF, count: 60)) == nil)
+        #expect(RoadNet(Data("YOL2".utf8) + Data(repeating: 0xFF, count: 60)) == nil)
     }
 }

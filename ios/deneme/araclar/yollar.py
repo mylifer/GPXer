@@ -1,4 +1,4 @@
-"""Telefondaki yol verisini (Veri/yollar.bin) üretir: araç yolları, yalnızca biçimleri.
+"""Telefondaki yol verisini (Veri/yollar.bin) üretir: araç ve yaya yolları, yalnızca biçimleri.
 
 Kaynak: Overture Maps, "segment" (© OpenStreetMap katkıcıları, ODbL). Önce bölge
 indirilir (parquet), sonra sıkıştırılır:
@@ -7,9 +7,9 @@ indirilir (parquet), sonra sıkıştırılır:
   python3 yollar.py indir 25.5 35.7 45.0 42.3 tr.parquet
   python3 yollar.py yaz tr.parquet ../../GPXerTracker/GPXerTracker/Veri/yollar.bin
 
-Dosya: "YOL1", Int32 x0, y0 (1e-5 derece), hücre, sütun, satır; UInt32 başlangıçlar
-(sütun × satır + 1); sonra hücreler. Hücredeki her yol: tek yön bayrağı ile nokta
-sayısı (n × 2 + bayrak), sonra noktalar: (zikzak fark x) × 2 + düğüm mü, zikzak fark y.
+Dosya: "YOL2", Int32 x0, y0 (1e-5 derece), hücre, sütun, satır; UInt32 başlangıçlar
+(sütun × satır + 1); sonra hücreler. Hücredeki her yol: nokta sayısı ve bayraklar
+(n × 4 + yalnız yaya × 2 + tek yön), sonra noktalar: (zikzak fark x) × 2 + düğüm mü, zikzak fark y.
 İlk noktanın farkı hücrenin köşesindendir. Bütün sayılar değişken uzunlukludur.
 Yol, başladığı hücrededir; hücreden çıkınca biter ve ötekinde sürer.
 """
@@ -20,8 +20,10 @@ from multiprocessing import get_context
 KAYNAK = "https://overturemaps-us-west-2.s3.amazonaws.com/"
 KLASOR = "release/2026-12-16.0/theme=transportation/type=segment/"
 ARAC = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service"}
-# Site ve otopark içi: çizgiyi yandaki yoldan çalar.
-ATLA = {"driveway", "parking_aisle", "drive_through"}
+YAYA = {"footway", "pedestrian", "path", "steps"}
+HEPSI = ARAC | YAYA
+# Site ve otopark içi, kaldırım: çizgiyi yandaki yoldan çalar.
+ATLA = {"driveway", "parking_aisle", "drive_through", "sidewalk", "crosswalk"}
 HUCRE = 2000
 SINIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/assets/geo/tr-iller.geojson")
 
@@ -67,7 +69,7 @@ def indir(x0, y0, x1, y1, hedef):
         b = t["bbox"].combine_chunks()
         f = lambda c: pc.struct_field(b, c)
         m = pc.and_(pc.and_(pc.less(f("xmin"), x1), pc.greater(f("xmax"), x0)), pc.and_(pc.less(f("ymin"), y1), pc.greater(f("ymax"), y0)))
-        m = pc.and_(m, pc.and_(pc.equal(t["subtype"].combine_chunks(), "road"), pc.is_in(t["class"].combine_chunks(), value_set=__import__("pyarrow").array(sorted(ARAC)))))
+        m = pc.and_(m, pc.and_(pc.equal(t["subtype"].combine_chunks(), "road"), pc.is_in(t["class"].combine_chunks(), value_set=__import__("pyarrow").array(sorted(HEPSI)))))
         return t.filter(m).drop(["bbox", "subtype"])
 
     with ThreadPoolExecutor(16) as ex: isler = [x for r in ex.map(kumeler, dosyalar) for x in r]
@@ -109,7 +111,7 @@ def cevir(a):
     cikan = collections.defaultdict(bytearray)
     sinif, alt, kisit, bag = t["class"].to_pylist(), t["subclass"].to_pylist(), t["access_restrictions"].to_pylist(), t["connectors"].to_pylist()
     for i in np.flatnonzero(ic):
-        if sinif[i] not in ARAC or alt[i] in ATLA: continue
+        if sinif[i] not in HEPSI or alt[i] in ATLA: continue
         c = shapely.get_coordinates(g[i])
         k = math.cos(math.radians(c[0, 1]))
         m = c * (111320 * k, 110574)
@@ -117,7 +119,7 @@ def cevir(a):
         dugum = sorted({0, len(c) - 1} | {int(np.abs(s - b["at"] * s[-1]).argmin()) for b in bag[i] or [] if b["connector_id"] in ORTAK})
         nokta = []
         for x, y in zip(dugum, dugum[1:]):
-            p = shapely.get_coordinates(shapely.simplify(shapely.linestrings(m[x:y + 1]), 2.5 if sinif[i] == "unclassified" else 1.5)) / (111320 * k, 110574)
+            p = shapely.get_coordinates(shapely.simplify(shapely.linestrings(m[x:y + 1]), 2.5 if sinif[i] in ("unclassified", "path") else 1.5)) / (111320 * k, 110574)
             # Uzun düz parça hücre atlamasın.
             for j in range(1, len(p)):
                 n = max(1, math.ceil(max(abs(p[j] - p[j - 1])) * 1e5 / 1000))
@@ -129,7 +131,8 @@ def cevir(a):
             if q and q[-1][0] == z: q[-1] = (z, q[-1][1] or d)
             else: q.append((z, d))
         if len(q) < 2: continue
-        tek = yon(kisit[i])
+        yaya = sinif[i] in YAYA
+        tek = 0 if yaya else yon(kisit[i])
         if tek < 0: q.reverse()
         bas = 0
         while bas < len(q) - 1:
@@ -137,7 +140,7 @@ def cevir(a):
             son = bas + 1
             while son < len(q) - 1 and (q[son][0][0] // HUCRE, q[son][0][1] // HUCRE) == h: son += 1
             b = cikan[h]
-            sayi(b, (son - bas + 1) * 2 + (tek != 0))
+            sayi(b, (son - bas + 1) * 4 + yaya * 2 + (tek != 0))
             px, py = h[0] * HUCRE, h[1] * HUCRE
             for j in range(bas, son + 1):
                 (x, y), d = q[j]
@@ -163,7 +166,7 @@ def yaz(kaynak, hedef):
     say = collections.Counter()
     for g in range(pf.num_row_groups):
         t = pf.read_row_group(g, columns=["class", "connectors"])
-        t = t.filter(pc.is_in(t["class"], value_set=__import__("pyarrow").array(sorted(ARAC))))
+        t = t.filter(pc.is_in(t["class"], value_set=__import__("pyarrow").array(sorted(HEPSI))))
         if len(t): say.update(pc.struct_field(pc.list_flatten(t["connectors"].combine_chunks()), "connector_id").to_pylist())
     ORTAK = {k for k, n in say.items() if n > 1}
     del say
@@ -180,7 +183,7 @@ def yaz(kaynak, hedef):
             govde += hepsi.get((x, y), b"")
             yer.append(len(govde))
     with open(hedef, "wb") as f:
-        f.write(b"YOL1" + struct.pack("<5i", x0 * HUCRE, y0 * HUCRE, HUCRE, nx, ny) + struct.pack(f"<{len(yer)}I", *yer) + govde)
+        f.write(b"YOL2" + struct.pack("<5i", x0 * HUCRE, y0 * HUCRE, HUCRE, nx, ny) + struct.pack(f"<{len(yer)}I", *yer) + govde)
     print(len(hepsi), "hücre,", os.path.getsize(hedef) // 1024, "KB")
 
 
