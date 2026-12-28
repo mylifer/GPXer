@@ -4,7 +4,7 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.4** (derleme 58) hazırlanıyor: kapalı yerde inip yürüyünce en üst GPS gücü kapanır
+- **Şu an:** iPhone **0.20.4** (derleme 58) TestFlight'a yükleniyor: kapalı yerde inip yürüyünce en üst GPS gücü kapanır
   (hız gelmediği için açık kalıyordu). Kullanıcının 28 Aralık günlüğü (0.20.3 ile ilk gün) incelendi:
   - Yaklaşık bir saat, ~19 km araç: yolda uydu **hiç kopmadı**, çizgi ölçümlerin üstünde. Tek kopma 16.23-16.59,
     kapalı bir yerde. Bu **kanıt değil**: 27 Aralık gecesi kopan yolun yarısından 25 Aralık'ta eski ayarla da kopmadan

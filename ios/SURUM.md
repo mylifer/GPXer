@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.20.4
+- Araçtan inip kapalı bir yerde (otopark, bina) yürüyünce en üst GPS gücü artık açık kalmaz.
+
 0.20.3
 - Araçtayken navigasyon uygulamalarının kullandığı en üst GPS gücü istenir; araca binince saniyeler
   içinde açılır, inince kapanır. Uydu kopmalarını azaltması beklenir, pili biraz daha çok harcayabilir.
