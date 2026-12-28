@@ -4,7 +4,14 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.2** (derleme 61) TestFlight'ta ("Kayıt ve veri" geçti, iş 52377649337): "Buraya Ne Zaman Geldim?" haritasında izin yalnızca oradan
+- **Şu an:** iPhone **0.21.3** (derleme 62) hazırlanıyor. Kullanıcı: "Bilgisayardaki Kayıtları Göster kapalıyken telefonda
+  kaydetmediğim kayıtlar görünüyor." Koddan iki açık bulundu (hangisi olduğu **kanıtlanmadı**):
+  - Klasöre ulaşılamayınca (`folderName` nil) anahtar kapalı çiziliyordu, kayıtlar açıktı. Artık `Archive.showing`.
+  - Gizliyken klasördeki `GPXer-tarih` adlı dosyalar "eski telefonun günü" diye gösteriliyordu. Artık gizliyken klasörden hiçbir
+    şey gelmez; yalnızca bu telefonun günlüğü kalır (eski telefonun günleri de gizlenir, anahtar açılınca döner).
+  - Pasaport'un benzer adlı ayarı "Bilgisayardakileri de Say" oldu; karışıyordu.
+  - 0.21.3'te anahtar kapalıyken hâlâ görünen kayıt varsa kaynağı telefonun ham günlüğü ya da fotoğraflardır.
+- iPhone **0.21.2** (derleme 61) TestFlight'ta ("Kayıt ve veri" geçti, iş 52377649337): "Buraya Ne Zaman Geldim?" haritasında izin yalnızca oradan
   geçen kısmı çizilir (`Spot.near`). Kullanıcı şehri kaplayan yıldız gibi düz çizgiler gösterdi: ekran, çemberden bir kez
   geçen bilgisayar kaydının tamamını çiziyordu.
   - Düz çizgilerin kendisi arşivden geliyor: ölçümü çok seyrek eski kayıtlar (koddan ve görüntüden çıkarıldı, **dosya

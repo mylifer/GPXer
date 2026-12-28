@@ -175,7 +175,7 @@ struct HistoryView: View {
                 ForEach(shown.years, id: \.self) { Text(String($0)).tag($0) }
             }
             .pickerStyle(.menu)
-            if archive.folderName != nil {
+            if archive.folderName != nil || archive.showing {
                 Section("Bilgisayardaki Kayıtlar") {
                     Toggle("Göster", systemImage: "desktopcomputer", isOn: .init(get: { !archive.hidden }, set: { archive.hidden = !$0; if !$0 { nav.source = .all } }))
                     if !archive.hidden { Button("Yenile", systemImage: "arrow.clockwise") { archive.refresh() } }

@@ -37,10 +37,10 @@ struct SettingsView: View {
                     Toggle(isOn: $recorder.showsRaw) { SettingLabel("Ham GPS Ölçümleri", "circle.dotted", .red) }
                 }
                 Section {
-                    Toggle(isOn: $archive.inPassport) { SettingLabel("Bilgisayardaki Kayıtlar", "desktopcomputer", .indigo) }
-                        .disabled(archive.hidden || archive.folderName == nil)
+                    Toggle(isOn: $archive.inPassport) { SettingLabel("Bilgisayardakileri de Say", "desktopcomputer", .indigo) }
+                        .disabled(!archive.showing)
                 } header: { Text("Pasaport") } footer: {
-                    Text(archive.hidden || archive.folderName == nil
+                    Text(!archive.showing
                         ? "Bilgisayardaki kayıtlar şu an hiç gösterilmiyor; önce aşağıda, GPXer Klasörü'nden açın."
                         : "Kapalıyken Pasaport yalnızca iPhone ile kaydedilen günleri sayar. Harita ve Geçmiş değişmez.")
                 }
@@ -124,10 +124,10 @@ private struct FolderSettings: View {
         Form {
             Section {
                 Button { picking = true } label: { LabeledContent("Klasör", value: transfer.folderName ?? "Seç…") }.tint(.primary)
-                if transfer.folderName != nil {
-                    Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.folderName != nil && !archive.hidden }, set: {
+                if transfer.folderName != nil || archive.showing {
+                    Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.showing }, set: {
                         archive.hidden = !$0
-                        if $0, archive.folderName == nil { archive.useMain() }
+                        if $0, archive.folderName == nil, archive.records.isEmpty { archive.useMain() }
                     }))
                     if !archive.usesMain, !archive.hidden, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
                 }
