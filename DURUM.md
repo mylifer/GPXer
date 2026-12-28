@@ -4,11 +4,10 @@
 
 ## Son durum (27 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" iki turda da **kaldı**, neden bulunmadı
-  (iş 52184294359): ilkinde kayıt, yedek, aktarma geçti, sonra `simctl launch` yanıtsız kaldı ve 36 dk doldu;
-  ikincisi UTC gece yarısını ortaladı, Bugün ekranında uygulamanın işlemi yoktu, `telefon.veri` yazılmadı
-  (çökme olabilir). Çekirdek aynı gece yarısı verisiyle Linux'ta sorunsuz. Deneme yarıda kalınca çökme raporu
-  yazılmıyordu, artık yazılıyor ("Çökme raporu" adımı); üçüncü tur çalışıyor. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
+- **Şu an:** iPhone **0.20.3** (derleme 57) TestFlight'ta; "Kayıt ve veri" üçüncü turda **geçti** (iş 52193035948),
+  çökme raporu yok. İlk iki tur kalmıştı (iş 52184294359): birinde `simctl launch` yanıtsızdı; öteki UTC
+  gece yarısını ortaladı, uygulamanın işlemi yoktu. Neden kanıtlanmadı: gece yarısı çökmesi **elenmedi**
+  (çekirdek aynı veriyle Linux'ta sorunsuz). Yinelerse artık "Çökme raporu" adımına bakılır. Kullanıcı: "uydu kopması niye oluyor, kökten çöz,
   kayda güvenip yola çıkamıyorum." Üç günlük (25-27 Aralık) incelendi:
   - Kesin: kopma anında GPS'i kısan uygulama değildi (basınç kaydı sürüyor, yani tam güç istenmişti; uyku,
     yeniden açılma, ısı yok). `CLBackgroundActivitySession`'ın olup olmaması fark etmiyor.
