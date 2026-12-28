@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.2
+- Buraya Ne Zaman Geldim: haritada yalnızca o yerden geçen yollar görünür; kaydın bütün şehirdeki çizgileri artık karışmaz.
+
 0.21.1
 - Yürüyüşler de sokağın üstüne oturur; zikzaklar gitti.
 - Bir yerden çıkınca yolun başı binaların üstünden düz geçmez, sokakları izler.
