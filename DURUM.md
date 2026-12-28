@@ -4,7 +4,7 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.2** (derleme 61) TestFlight'ta ("Kayıt ve veri" sürüyor, iş 52377649337): "Buraya Ne Zaman Geldim?" haritasında izin yalnızca oradan
+- **Şu an:** iPhone **0.21.2** (derleme 61) TestFlight'ta ("Kayıt ve veri" geçti, iş 52377649337): "Buraya Ne Zaman Geldim?" haritasında izin yalnızca oradan
   geçen kısmı çizilir (`Spot.near`). Kullanıcı şehri kaplayan yıldız gibi düz çizgiler gösterdi: ekran, çemberden bir kez
   geçen bilgisayar kaydının tamamını çiziyordu.
   - Düz çizgilerin kendisi arşivden geliyor: ölçümü çok seyrek eski kayıtlar (koddan ve görüntüden çıkarıldı, **dosya
