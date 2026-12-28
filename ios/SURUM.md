@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.1
+- Yürüyüşler de sokağın üstüne oturur; zikzaklar gitti.
+- Bir yerden çıkınca yolun başı binaların üstünden düz geçmez, sokakları izler.
+- Geçmiş günler de yeniden çizilir. Ham günlük değişmez.
+
 0.21.0
 - Araçla gidilen yol artık haritadaki yolun üstüne oturur; dönüşler kavşaktan geçer, köşeler kaymaz.
 - Uydu kısa süre kopunca da geçtiğiniz cadde izlenir.
