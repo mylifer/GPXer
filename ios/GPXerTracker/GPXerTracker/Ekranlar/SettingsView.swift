@@ -69,7 +69,7 @@ struct SettingsView: View {
                     LabeledContent("Arka Planda", value: LoadMeter.shared.summary)
                     LabeledContent("Telefonun Isısı", value: LoadMeter.shared.heat)
                 } header: { Text("Telefona Yükü, Son 24 Saat") } footer: { Text("Arka planda işlemci %5'in altındaysa telefondaki yavaşlamanın nedeni büyük olasılıkla bu uygulama değildir.") }
-                Section { LabeledContent("Sürüm", value: version) }
+                Section { LabeledContent("Sürüm", value: version) } footer: { Text("Yol verisi: © OpenStreetMap katkıcıları, Overture Maps.") }
             }
             .navigationTitle("Ayarlar")
             .navigationDestination(isPresented: $lines) { LineSettings() }

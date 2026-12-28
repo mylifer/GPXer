@@ -3,6 +3,7 @@ import TrackerCore
 
 // Ham günlük(ler)den GPX üretir ve özet yazar:
 //   swift run replay ham-2027-01-01.jsonl … > iz.gpx
+// YOLLAR=…/yollar.bin verilirse araçla gidilen yer yola oturtulur.
 let files = CommandLine.arguments.dropFirst()
 guard !files.isEmpty else {
     FileHandle.standardError.write(Data("Kullanım: replay <ham günlük>… > iz.gpx\n".utf8))
@@ -27,7 +28,15 @@ for e in events {
     if case .tick(let t, let b?) = e { battery.append((t, b)) }
     engine.handle(e)
 }
-let track = RawLog.attachHeart(engine.snapshot(), events: events)
+var drawn = engine.snapshot()
+if let y = ProcessInfo.processInfo.environment["YOLLAR"], let d = try? Data(contentsOf: URL(fileURLWithPath: y), options: .alwaysMapped), let net = RoadNet(d) {
+    let m = RoadMatcher(net: net), t = Date()
+    let first = m.apply(drawn), a = Date()
+    _ = m.apply(drawn)
+    FileHandle.standardError.write(Data(String(format: "yola oturtma: %.0f ms, yenilemede %.1f ms\n", a.timeIntervalSince(t) * 1000, Date().timeIntervalSince(a) * 1000).utf8))
+    drawn = first
+}
+let track = RawLog.attachHeart(drawn, events: events)
 print(GPX.write(track, name: "GPXer Tracker"), terminator: "")
 
 let hours = ((events.last?.t ?? 0) - (events.first?.t ?? 0)) / 3600

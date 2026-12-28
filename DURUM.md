@@ -4,7 +4,16 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.20.4** (derleme 58) TestFlight'ta ("Kayıt ve veri" sürüyor, iş 52316899797): kapalı yerde inip yürüyünce en üst GPS gücü kapanır
+- **Şu an:** iPhone **0.21.0** (derleme 59) hazırlanıyor: **araçla gidilen yol, telefonun içindeki yol verisine
+  oturtulur.** Kullanıcı 0.20.4'te bir köşeyi gösterip "dönüşler hâlâ sıkıntılı" dedi; çizgi ölçümlere 2 m'den
+  yakındı, yoldan 4-6 m kayan ölçümün kendisiydi, yani süzgeçle düzelmezdi.
+  - Ham günlük değişmez; ekran, geçmiş, widget ve bilgisayara giden günler oturtulmuş çizgiyi kullanır
+    (`Roads.fit`, `engineVersion` 7). Yürüyüş, bisiklet, tren ve yolu olmayan yer olduğu gibi kalır.
+  - Dört gerçek günlükte araç yolunun 2,5 m'den fazla sapan kısmı %32-39'dan %0,2-2'ye indi; 27 Aralık'taki
+    uydu kaybı ve sıçramalar da doğru caddeye oturdu. Bütün gün 14-160 ms, yenileme ~1 ms (bilgisayarda).
+  - Bilinmeyen: telefonda bellek ve süre ölçülmedi. Yurt dışında yol verisi yok, çizgi eskisi gibi.
+  - Yol verisi eskirse `yollar.py` yeniden çalıştırılır (yeni Overture sürümü `KLASOR`'da).
+- iPhone **0.20.4** (derleme 58) TestFlight'ta, "Kayıt ve veri" geçti (iş 52316899797): kapalı yerde inip yürüyünce en üst GPS gücü kapanır
   (hız gelmediği için açık kalıyordu). Kullanıcının 28 Aralık günlüğü (0.20.3 ile ilk gün) incelendi:
   - Yaklaşık bir saat, ~19 km araç: yolda uydu **hiç kopmadı**, çizgi ölçümlerin üstünde. Tek kopma 16.23-16.59,
     kapalı bir yerde. Bu **kanıt değil**: 27 Aralık gecesi kopan yolun yarısından 25 Aralık'ta eski ayarla da kopmadan
@@ -297,8 +306,8 @@
 
 ### Kullanıcıdan beklenen
 
-- **Sıradaki adım:** bir hafta kullanım: yolda kopma olursa o günün ham günlüğü ("uydu koptu" notu). Sürerse
-  seçenek: kopan yolu telefonun içindeki yol verisine oturtmak. Bu arada Bugün'ün öndeki belleği.
+- **Sıradaki adım:** bir hafta kullanım: yolda kopma olursa o günün ham günlüğü ("uydu koptu" notu). Yanlış
+  sokağa oturan yer olursa o günün ham günlüğü istenir. Bu arada Bugün'ün öndeki belleği.
 - 0.20.0'da sadeleşen Yerler rahat mı, aradığını bulamadığı bir şey var mı?
 - 0.19.3'te yolculuğa dokununca kartın yarıya inmesi, geri dönünce büyümesi rahat mı?
 - 0.19.1'de kayıt adları (nereden nereye) anlaşılır mı? Harita açılışta yanlış yerde kalıyor mu?

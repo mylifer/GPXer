@@ -121,6 +121,7 @@ final class Transfer {
         let started = generation, fixes = AppData.shared.fixes, airports = AppData.shared.airports
         Task {
             let ok = await Task.detached(priority: .utility) { () -> Bool in
+                let day = Roads.fit(day)
                 let xml = GPX.write(day, name: "GPXer \(name)", desc: Self.flights(day, fixes, airports), open: true)
                 return (try? Self.folder.use { try Coordinated.write(Data(xml.utf8), to: $0.appending(path: "GPXer-\(name).gpx")) }) != nil
             }.value

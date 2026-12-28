@@ -96,7 +96,7 @@ struct LogStore {
     static func date(_ day: String) -> Date? { try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
 
     /// Motor değişince artırılır: önbellekteki günler yeniden üretilir.
-    private static let engineVersion = 6
+    private static let engineVersion = 7
 
     /// Günün izi, kullanıcının düzeltmeleriyle (ham günlük değişmez).
     static func track(localDay: Date, edits: [TrackEdit]) -> [Segment] {
@@ -123,7 +123,7 @@ struct LogStore {
 
     private static func produce(from: Double, to: Double, days: [String]) -> [Segment] {
         let events = events(days: days)
-        return RawLog.attachHeart(GPX.clip(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot(), from: from, to: to), events: events)
+        return RawLog.attachHeart(GPX.clip(Roads.fit(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot()), from: from, to: to), events: events)
     }
 
     /// Günün ham dosyaları değişti mi anlamaya yarayan damga.

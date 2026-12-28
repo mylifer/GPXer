@@ -55,6 +55,8 @@ final class Recorder: NSObject {
     @ObservationIgnored private var lastLive = 0.0
     @ObservationIgnored private var liveStatus: String?
     @ObservationIgnored private var liveTurn = 0
+    @ObservationIgnored private var drawTurn = 0
+    @ObservationIgnored private var publishTurn = 0
     /// Uykuda alınan son konumun anı.
     @ObservationIgnored private var lastAsleep = 0.0
     @ObservationIgnored private var lastHousekeeping = 0.0
@@ -420,9 +422,16 @@ final class Recorder: NSObject {
         lastRefresh = now
         lastFix = engine.lastFix
         let from = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
-        today = AppData.shared.edits(from: from, to: .infinity).apply(GPX.clip(engine.snapshot(), from: from, to: .infinity))
         rawToday.removeAll { $0.t < from }
-        drawn += 1
+        let track = engine.snapshot(), edits = AppData.shared.edits(from: from, to: .infinity)
+        drawTurn += 1
+        let turn = drawTurn
+        Task {
+            let day = await Task.detached(priority: .userInitiated) { edits.apply(GPX.clip(Roads.fit(track), from: from, to: .infinity)) }.value
+            guard turn == drawTurn else { return }
+            today = day
+            drawn += 1
+        }
     }
 }
 
@@ -506,10 +515,16 @@ extension Recorder {
         published = s
         lastPublish = now
         let from = Calendar.current.startOfDay(for: .now)
-        let day = recording || force ? GPX.clip(engine.snapshot(), from: from.timeIntervalSince1970, to: .infinity) : []
-        // Silinen parça widget'ta da sayılmaz.
-        let km = AppData.shared.edits(from: from.timeIntervalSince1970, to: .infinity).apply(day).distance
-        WidgetBridge.write(WidgetState(recording: recording, status: statusText, meters: km, day: LogStore.dayName(from), updated: now))
+        let track = recording || force ? engine.snapshot() : [], edits = AppData.shared.edits(from: from.timeIntervalSince1970, to: .infinity)
+        let recording = recording, status = statusText, t = now
+        publishTurn += 1
+        let turn = publishTurn
+        Task {
+            // Silinen parça widget'ta da sayılmaz.
+            let km = await Task.detached(priority: .utility) { edits.apply(GPX.clip(Roads.fit(track), from: from.timeIntervalSince1970, to: .infinity)).distance }.value
+            guard turn == publishTurn else { return }
+            WidgetBridge.write(WidgetState(recording: recording, status: status, meters: km, day: LogStore.dayName(from), updated: t))
+        }
     }
 
     /// Kilit ekranındaki gün: durum değişince hemen; yolda uygulama öndeyken yarım
@@ -535,7 +550,7 @@ extension Recorder {
                 // Sistem uygulamayı arkada açınca özetler henüz okunmamıştır: son bilinen kullanılır.
                 let stored = UserDefaults.standard, usual = DayChart.usual(past, before: day) ?? stored.array(forKey: "siradanGun") as? [Int]
                 if !past.isEmpty { stored.set(usual, forKey: "siradanGun") }
-                let all = edits.apply(track), from = midnight.timeIntervalSince1970
+                let all = edits.apply(Roads.fit(track)), from = midnight.timeIntervalSince1970
                 let items = DayFlow.items(all, fixes: fixes, learned: learned), trip = resting ? nil : CurrentTrip(items: items)
                 let today = GPX.clip(all, from: from, to: .infinity)
                 return TripActivity.ContentState(
