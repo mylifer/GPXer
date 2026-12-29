@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.4
+- Gidilmeyen yer gidilmiş görünmez: sınırdaki ilçeler artık komşu ülke sayılmıyor, uçakla üstünden geçilen il ve ülkeler sayılmıyor.
+- Uydu yanıltılıp telefon kısa süre başka ülkede görünürse o parça ve sahte uçuş atılır.
+- Saati olmayan dosyalar (çizilmiş rota olabilir) Geçmiş'te durur ama gezilen yerlere ve Pasaport'a katılmaz.
+- Tek bir fotoğraf bir yeri gezilmiş yapmaz; en az on dakika arayla iki fotoğraf gerekir.
+- "Bilgisayardakileri de Say" kapalıyken Pasaport yalnızca bu telefonun günlerini sayar.
+
 0.21.3
 - "Bilgisayardaki Kayıtları Göster" kapalıyken yalnızca bu telefonun kaydettiği günler görünür; klasörden gelen hiçbir kayıt kalmaz.
 - Klasöre ulaşılamadığında anahtar yanlışlıkla kapalı görünmüyor.
