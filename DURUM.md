@@ -4,9 +4,8 @@
 
 ## Son durum (28 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.4** (derleme 63): `Derleme` ve `Kayıt motoru` geçti, sürüm notu gönderildi; yükleme (iş 52413404827) 0.21.3'ünkini
-  (iş 52411408072) bekliyor. Sıradaki: ikisinde "UPLOAD SUCCEEDED" görülünce kullanıcıya haber ver, "Kayıt ve veri"ye (iş 52413414526)
-  ve `bolge burasi sehirler pasaport` ekranlarına (iş 52411492665) bak. Kullanıcı: "Almanya'ya gitmediysem gittim diye işaretlenmesin; ayarlarda hata
+- **Şu an:** iPhone **0.21.4** (derleme 63) TestFlight'ta (yüklendi, ekranlar düzgün). Bekleyen: "Kayıt ve veri" (iş 52413414526);
+  bitince kullanıcıya haber ver. Kullanıcı: "Almanya'ya gitmediysem gittim diye işaretlenmesin; ayarlarda hata
   olmasın." "Gidildi" kuralı tek yerde toplandı (`Visited.swift`: 400 m arayla iki ölçüm ya da 5 dk duruş). Bulunan açıklar:
   - `ulkeler.geojson` kaba: sınırdaki ilçelerin (Edirne, Kars, Artvin, Van, Hatay) içi komşu ülke çıkıyordu. Artık ilçe sınırı geçerli.
   - Telefonla kaydedilen uçuşta üstünden geçilen iller, ülkeler ve kareler sayılıyordu (`History.ground` uçuşsuz çizgilerdir).
@@ -16,7 +15,7 @@
   - `ilceler.json` hiç eksilmiyordu: ekranlar artık yalnızca eldeki kayıtlara bakar. Tek fotoğraf yer eklemez (10 dk arayla iki tane gerekir).
   - Pasaport ayarı kapalıyken klasördeki `GPXer-tarih` dosyaları sayılıyordu; artık yalnızca bu telefon.
   - Güncellemeden sonra bütün günler bir kez yeniden hesaplanır (`engineVersion` 9). Masaüstünün aynı hesapları **denetlenmedi**.
-- iPhone **0.21.3** (derleme 62) TestFlight'a gönderildi. Kullanıcı: "Bilgisayardaki Kayıtları Göster kapalıyken telefonda
+- iPhone **0.21.3** (derleme 62) TestFlight'ta; uzun denemesi yarım kaldı, yerine 0.21.4 deneniyor. Kullanıcı: "Bilgisayardaki Kayıtları Göster kapalıyken telefonda
   kaydetmediğim kayıtlar görünüyor." Koddan iki açık bulundu (hangisi olduğu **kanıtlanmadı**):
   - Klasöre ulaşılamayınca (`folderName` nil) anahtar kapalı çiziliyordu, kayıtlar açıktı. Artık `Archive.showing`.
   - Gizliyken klasördeki `GPXer-tarih` adlı dosyalar "eski telefonun günü" diye gösteriliyordu. Artık gizliyken klasörden hiçbir
