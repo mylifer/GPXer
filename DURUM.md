@@ -4,7 +4,7 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.6** (derleme 65) yükleniyor. Kullanıcı 30 Aralık'ın tam günlüğünü atıp "hâlâ kesik kesik, kökten çözelim" dedi.
+- **Şu an:** iPhone **0.21.6** (derleme 65) yükleniyor (TestFlight işi 52805150307, "Kayıt ve veri" işi 52805169394; sonuçlarına bakılacak). Sıradaki: kullanıcı 30 Aralık gününe bakacak. Kullanıcı 30 Aralık'ın tam günlüğünü atıp "hâlâ kesik kesik, kökten çözelim" dedi.
   - **Neden:** `RoadBridge` iki ucun da araç hızında olmasını istiyordu. Kapalı otoparktan çıkışta ve terminalde inişte telefon uçta
     yürüyordur, boşluk açık kalıyordu. Artık boşluğun kendi hızına bakılır; yürürken kopan ara da tamamlanır.
   - En kısa yol havalimanı girişinde **yanlıştı** (kaba konumlardan 1,5 km uzakta). Motor 65-350 m'lik konumları artık atmıyor,
