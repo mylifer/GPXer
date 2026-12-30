@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.7
+- Araçla giderken uydu koparsa GPS artık uyutulmaz. Eskiden 5 dakika sonra pil için kapatılıyor, uydu geri gelse de görülmüyordu.
+
 0.21.6
 - Kesik çizgiler: uydu koptuğunda aradaki yol artık otoparktan çıkarken, terminalde inerken ve yürürken de tamamlanır. Eskiden iki yanda da araçla gidiliyor olması gerekiyordu.
 - Kopan yol doğru yerden çizilir: telefonun o sırada aldığı kaba konumlar hangi yoldan gidildiğini gösterir.
