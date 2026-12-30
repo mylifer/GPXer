@@ -242,7 +242,7 @@ struct LiveHead: View {
                 }
             }
         }
-        Section { ItemRow(icon: icon, color: recorder.recording ? (recorder.resting ? .blue : .green) : .gray, title: recorder.statusText, subtitle: detail, value: pulse) }
+        Section { ItemRow(icon: icon, color: recorder.recording ? (recorder.airborne ? .pink : recorder.resting ? .blue : .green) : .gray, title: recorder.statusText, subtitle: detail, value: pulse) }
         // Kayıt kapalıyken anahtar en üstte, açıkken sayfanın sonundadır.
         if !recorder.recording { RecordingSwitch() }
         if let g = recorder.guide { guide(g) }
@@ -252,8 +252,8 @@ struct LiveHead: View {
 
     private var icon: String {
         guard recorder.recording else { return "location.slash.fill" }
+        if recorder.airborne { return TravelMode.flight.icon }
         if recorder.resting { return "mappin" }
-        if recorder.mode == .flight { return TravelMode.flight.icon }
         return switch recorder.motion {
         case .running: TravelMode.run.icon
         case .cycling: TravelMode.bike.icon
@@ -266,6 +266,7 @@ struct LiveHead: View {
     /// Durulan yerin adı; yoldayken GPS'in durumu.
     private var detail: String? {
         guard recorder.recording else { return nil }
+        if recorder.airborne { return "Uçakta uydu görülmeyebilir; inince tamamlanır" }
         if recorder.resting, recorder.drawn > 0, let h = recorder.here { return data.name(at: h.lat, h.lon) }
         guard let f = recorder.lastFix else { return "GPS aranıyor…" }
         return "Konum doğruluğu ±\(Int(f.acc.rounded())) m"

@@ -13,6 +13,8 @@ final class Recorder: NSObject {
     private(set) var recording = Recorder.wanted
     private(set) var mode = GpsMode.sleep
     private(set) var resting = true
+    /// Uçakta (uydu görülmese de).
+    private(set) var airborne = false
     private(set) var motion = MotionKind.unknown
     private(set) var lastFix: Fix?
     private(set) var today: [Segment] = []
@@ -45,6 +47,10 @@ final class Recorder: NSObject {
     @ObservationIgnored private var fromCar = false
     @ObservationIgnored private var fence: (lat: Double, lon: Double)?
     @ObservationIgnored private var altimeterOn = false
+    /// Uykuda tek basınç ölçümü alınıyor.
+    @ObservationIgnored private var sniffing = false
+    /// Çevresinde havalimanı olan durak.
+    @ObservationIgnored private var gate: (lat: Double, lon: Double, near: Bool)?
     @ObservationIgnored private var lastTick = 0.0
     @ObservationIgnored private var lastBaro = 0.0
     @ObservationIgnored private var lastRefresh = 0.0
@@ -252,6 +258,18 @@ final class Recorder: NSObject {
         }
     }
 
+    /// Havalimanında ve uçakta uyurken de dakikada bir basınca bakılır: kalkış
+    /// ondan anlaşılır. Başka yerde uykuda basınç ölçülmez.
+    private func sniff() {
+        guard mode == .sleep, !altimeterOn, let p = engine.place else { return }
+        if gate == nil || meters(gate!.lat, gate!.lon, p.lat, p.lon) > 500 {
+            gate = (p.lat, p.lon, AppData.shared.airports?.nearest(lat: p.lat, lon: p.lon, within: 4000) != nil)
+        }
+        guard gate?.near == true || engine.isAirborne else { return }
+        sniffing = true
+        setAltimeter(true)
+    }
+
     private func motionChanged(_ a: CMMotionActivity) {
         guard recording, a.confidence != .low else { return }
         // Işıkta bekleyen arabada hem araç hem hareketsiz bildirilir: araç sayılır.
@@ -262,8 +280,9 @@ final class Recorder: NSObject {
     }
 
     private func pressure(rel: Double, hPa: Double) {
-        guard recording, now - lastBaro >= 5, mode != .sleep else { return }
+        guard recording, now - lastBaro >= 5, mode != .sleep || sniffing else { return }
         lastBaro = now
+        if sniffing { sniffing = false; if mode == .sleep { setAltimeter(false) } }
         send(.baro(t: now, rel: rel, hPa: hPa))
     }
 
@@ -314,6 +333,7 @@ final class Recorder: NSObject {
                 Alerts.storage()
             }
             housekeeping()
+            sniff()
         } else {
             apply()
         }
@@ -328,7 +348,9 @@ final class Recorder: NSObject {
         let engineWants = engine.mode(at: now)
         // Rota izlenirken konum hep bilinmelidir: GPS uyumaz.
         let want = guide != nil && engineWants == .sleep ? .foot : engineWants
-        let hot = hot
+        // Araçta uydu her şeyden önce gelir: ısınınca güç düşürülünce uydu yolda
+        // kopuyordu. Yalnızca telefon kapanma sınırına gelince düşürülür.
+        let hot = engine.isDriving ? ProcessInfo.processInfo.thermalState == .critical : self.hot
         // Araçta navigasyon gücü: `Best` ile uydu yolda kopup ağ konumuna
         // düşüyordu. Pili ve ısıyı artırabilir: yürürken, ısınınca ve düşük
         // güçte istenmez.
@@ -340,6 +362,7 @@ final class Recorder: NSObject {
             appliedTop = top
             let activity: CLActivityType = top ? .automotiveNavigation : .otherNavigation
             if manager.activityType != activity { manager.activityType = activity }
+            sniffing = false
             setAltimeter(want != .sleep && !hot)
             switch want {
             case .sleep:
@@ -361,6 +384,7 @@ final class Recorder: NSObject {
         updateFence()
         // Aynı değer yeniden yazılmaz: her yazış, uygulama arkadayken de ekranı baştan kurdurur.
         if mode != want { mode = want }
+        if airborne != engine.isAirborne { airborne = engine.isAirborne; refresh(force: true) }
         if resting != engine.isResting { resting = engine.isResting; refresh(force: true) }
         if motion != engine.motion { motion = engine.motion }
         publish()
@@ -496,8 +520,8 @@ extension Recorder {
     /// Durumun ekranda, widget'ta ve saatte görünen adı.
     var statusText: String {
         guard recording else { return "Kayıt kapalı" }
+        if airborne { return "Uçuyor" }
         if resting { return "Duruyor" }
-        if mode == .flight { return "Uçuyor" }
         return switch motion {
         case .walking: "Yürüyor"
         case .running: "Koşuyor"
@@ -540,7 +564,7 @@ extension Recorder {
         liveStatus = status
         guard start || LiveTrip.isOn else { return nil }
         if start { LiveTrip.open(LiveTrip.last ?? .init(moving: !resting, status: status, icon: statusIcon, since: .now, meters: 0, today: 0, chart: nil)) }
-        let data = AppData.shared, track = engine.snapshot(), resting = resting, icon = statusIcon, restSince = engine.restSince
+        let data = AppData.shared, track = engine.snapshot(), resting = resting, icon = statusIcon, restSince = engine.since
         let edits = data.edits(from: track.first?.points.first?.t ?? 0, to: .infinity), fixes = data.fixes, learned = data.learned
         let past = Array(History.shared.days.prefix(60)), midnight = Calendar.current.startOfDay(for: .now), day = LogStore.dayName(midnight)
         liveTurn += 1
@@ -567,8 +591,8 @@ extension Recorder {
     }
 
     private var statusIcon: String {
+        if airborne { return TravelMode.flight.icon }
         if resting { return "mappin.circle.fill" }
-        if mode == .flight { return TravelMode.flight.icon }
         return switch motion {
         case .running: TravelMode.run.icon
         case .cycling: TravelMode.bike.icon
@@ -609,7 +633,7 @@ extension Recorder {
         }
         // Kayıt kapalıyken son bilinen yer saatler öncesinin olabilir.
         guard recording else { return nil }
-        return engine.isResting ? engine.anchor.map { ($0.lat, $0.lon) } : engine.lastFix.map { ($0.lat, $0.lon) }
+        return engine.place
     }
 
     private func addHeart(_ beats: [(t: Double, bpm: Double)]) {
@@ -640,7 +664,7 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
             if f.acc > 0, f.acc <= 200 { rawToday.append(f) }
             follow(f)
             // Uçaktan görülen ilçeye girilmiş sayılmaz.
-            if !engine.isResting, !engine.inFlight, (f.speed ?? 0) < 70, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
+            if !engine.isResting, !engine.isAirborne, (f.speed ?? 0) < 70, f.acc > 0, f.acc <= 50 { AppData.shared.passed(lat: f.lat, lon: f.lon) }
         }
         if now - lastTick >= 60 { tick() } else { refresh() }
     }

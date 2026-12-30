@@ -17,6 +17,11 @@ public final class RoadMatcher: @unchecked Sendable {
     /// Biten bölümler: süren yolda yalnızca sonu yeniden hesaplanır.
     private var done: [Int: Block] = [:]
 
+    /// Kopan yerlerin bulunan yolları.
+    private var joined: [Int: Joint?] = [:]
+
+    struct Joint { var length: Double, corners: [(s: Double, lat: Double, lon: Double)] }
+
     public init(net: RoadNet) { self.net = net }
 
     /// Bir bölümde bakılan ölçüm ve iki yandan görülen komşu.
@@ -30,7 +35,8 @@ public final class RoadMatcher: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if done.count > 400 { done.removeAll() }
-        return segments.map { s in
+        if joined.count > 200 { joined.removeAll() }
+        return bridge(segments.map { s in
             var s = s, out: [TrackPoint] = [], i = 0
             out.reserveCapacity(s.points.count * 5 / 4)
             while i < s.points.count {
@@ -44,7 +50,7 @@ public final class RoadMatcher: @unchecked Sendable {
             }
             s.points = out
             return s
-        }
+        })
     }
 
     // MARK: Bir yolculuk
@@ -139,7 +145,10 @@ public final class RoadMatcher: @unchecked Sendable {
         // Aynı yere aynı anda düşenler bir kez yazılır.
         var kept: [TrackPoint] = []
         kept.reserveCapacity(out.count)
-        for q in out where !(kept.last.map { $0.t == q.t && $0.lat == q.lat && $0.lon == q.lon } ?? false) { kept.append(q) }
+        for q in out {
+            // Varış, son ölçümle aynı an ve yerde olabilir: silinirse duruş yürüyüş sanılır.
+            if let l = kept.last, l.t == q.t, l.lat == q.lat, l.lon == q.lon { if q.role != .move { kept[kept.count - 1] = q } } else { kept.append(q) }
+        }
         return kept
 
         func w0(_ q: TrackPoint, _ a: Spot) -> TrackPoint {
@@ -257,8 +266,8 @@ public final class RoadMatcher: @unchecked Sendable {
         hypot(b.x - a.x, b.y - a.y) * 1.5 + 30 + 2 * (a.acc + b.acc)
     }
 
-    private func candidates(_ see: [See], _ i: Int, _ edges: [Edge]) -> [Candidate] {
-        let s = see[i], r = s.stop ? 80 : s.foot ? min(max(12, s.acc * 1.2), 20) : min(max(15, s.acc * 3), 120)
+    private func candidates(_ see: [See], _ i: Int, _ edges: [Edge], stop: Double = 80) -> [Candidate] {
+        let s = see[i], r = s.stop ? stop : s.foot ? min(max(12, s.acc * 1.2), 20) : min(max(15, s.acc * 3), 120)
         // Gidiş yönü iki yandaki ölçümlerden.
         let a = see[max(0, i - 1)], b = see[min(see.count - 1, i + 1)], l = hypot(b.x - a.x, b.y - a.y)
         var out: [Candidate] = []
@@ -319,13 +328,82 @@ public final class RoadMatcher: @unchecked Sendable {
         }
     }
 
+    /// İki yer arasındaki en kısa araç yolu; uçlarda gidiş yönü de tutmalı.
+    func shortest(from a: TrackPoint, before: TrackPoint?, to b: TrackPoint, after: TrackPoint) -> Joint? {
+        var h = Hasher()
+        for p in [a, before, b, after] { h.combine(p?.lat); h.combine(p?.lon) }
+        let key = h.finalize()
+        if let j = joined[key] { return j }
+        let j = search(a, before, b, after)
+        joined[key] = .some(j)
+        return j
+    }
+
+    private func search(_ a: TrackPoint, _ before: TrackPoint?, _ b: TrackPoint, _ after: TrackPoint) -> Joint? {
+        let ky = 110_574.0, kx = 111_320 * cos(a.lat * .pi / 180)
+        func see(_ p: TrackPoint, stop: Bool = false) -> See { See(x: (p.lon - a.lon) * kx, y: (p.lat - a.lat) * ky, acc: min(p.acc, 30), t: p.t, stop: stop, foot: false) }
+        let line = [see(a, stop: a.role != .move), see(b)], d = hypot(line[1].x, line[1].y)
+        var edges: [Edge] = [], nodes: [RoadNet.Key: Int] = [:], links: [[Int]] = []
+        load(line, (a.lat, a.lon, kx, ky), &edges, &nodes, &links, wide: 250 + d * 0.3)
+        let from = before.map { candidates([see($0), line[0]], 1, edges) } ?? candidates([line[0]], 0, edges, stop: 300), to = candidates([line[1], see(after)], 0, edges)
+        let limit = 1.35 * d + 250
+        var best: (cost: Double, length: Double, path: [Spot])?
+        for p in from {
+            for (z, r) in zip(to, far(p, to: to, limit: limit, edges, links)) {
+                guard let r else { continue }
+                let cost = r.length + 30 * (Self.off(p, line[0]) + Self.off(z, line[1]))
+                if cost < best?.cost ?? .infinity { best = (cost, r.length, [p.at] + r.path + [z.at]) }
+            }
+        }
+        guard let best else { return nil }
+        var s = 0.0, out: [(s: Double, lat: Double, lon: Double)] = [], last = Spot()
+        for q in best.path {
+            s += hypot(q.x - last.x, q.y - last.y)
+            last = q
+            out.append((s, a.lat + q.y / ky, a.lon + q.x / kx))
+        }
+        s += hypot(line[1].x - last.x, line[1].y - last.y)
+        return Joint(length: s, corners: out)
+    }
+
+    /// `routes` gibi, ama birkaç kilometrelik arama için yığınla.
+    private func far(_ p: Candidate, to all: [Candidate], limit: Double, _ edges: [Edge], _ links: [[Int]]) -> [(length: Double, path: [Spot])?] {
+        let e = edges[p.edge]
+        var dist = Array(repeating: Double.infinity, count: links.count), via = Array(repeating: (edge: -1, prev: -1), count: links.count), fixed = Array(repeating: false, count: links.count), heap = Heap()
+        dist[e.b] = e.length - p.s
+        heap.push(dist[e.b], e.b)
+        if !e.oneWay, p.s < dist[e.a] { dist[e.a] = p.s; via[e.a] = (-2, -1); heap.push(p.s, e.a) }
+        while let (d, n) = heap.pop(), d <= limit {
+            guard !fixed[n] else { continue }
+            fixed[n] = true
+            for x in links[n] {
+                let l = edges[x], to: Int
+                if l.a == n { to = l.b } else if !l.oneWay { to = l.a } else { continue }
+                if d + l.length < dist[to] { dist[to] = d + l.length; via[to] = (x, n); heap.push(dist[to], to) }
+            }
+        }
+        return all.map { c in
+            let g = edges[c.edge]
+            if c.edge == p.edge, c.s >= p.s || !e.oneWay { return (abs(c.s - p.s), Self.part(g, p.s, c.s)) }
+            let on = dist[g.a] + c.s, back = g.oneWay ? .infinity : dist[g.b] + g.length - c.s
+            guard min(on, back) <= limit else { return nil }
+            var node = on <= back ? g.a : g.b, path = [on <= back ? g.line[0] : g.line[g.line.count - 1]] + Self.part(g, on <= back ? 0 : g.length, c.s)
+            while via[node].edge >= 0 {
+                let l = edges[via[node].edge]
+                path = (l.a == via[node].prev ? Array(l.line.dropLast()) : Array(l.line.dropFirst().reversed())) + path
+                node = via[node].prev
+            }
+            return (min(on, back), Self.part(e, p.s, via[node].edge == -1 ? e.length : 0) + path)
+        }
+    }
+
     /// Yolun iki yeri arasındaki köşeleri (uçlar hariç).
     private static func part(_ e: Edge, _ s: Double, _ z: Double) -> [Spot] {
         let k = e.along.indices.filter { e.along[$0] > min(s, z) + 0.01 && e.along[$0] < max(s, z) - 0.01 }
         return z >= s ? k.map { e.line[$0] } : k.reversed().map { e.line[$0] }
     }
 
-    private func load(_ see: [See], _ o: (lat: Double, lon: Double, kx: Double, ky: Double), _ edges: inout [Edge], _ nodes: inout [RoadNet.Key: Int], _ links: inout [[Int]]) {
+    private func load(_ see: [See], _ o: (lat: Double, lon: Double, kx: Double, ky: Double), _ edges: inout [Edge], _ nodes: inout [RoadNet.Key: Int], _ links: inout [[Int]], wide: Double = 250) {
         var cells = Set<RoadNet.Key>()
         // Yol, başladığı hücrede durur; komşudan taşabilir.
         func add(_ x: Double, _ y: Double) {
@@ -337,12 +415,13 @@ public final class RoadMatcher: @unchecked Sendable {
             for i in 0...min(n, 200) { let u = Double(i) / Double(n); add(a.x + u * (b.x - a.x), a.y + u * (b.y - a.y)) }
         }
         // Yalnızca geçilen yerin çevresindeki yollar.
+        let w = Int32((wide / 250).rounded(.up))
         var near = Set<RoadNet.Key>()
         for (a, b) in zip(see, see.dropFirst()) {
             let n = Int(hypot(b.x - a.x, b.y - a.y) / 200) + 1
             for i in 0...min(n, 1000) {
                 let u = Double(i) / Double(n), x = Int32(((a.x + u * (b.x - a.x)) / 250).rounded(.down)), y = Int32(((a.y + u * (b.y - a.y)) / 250).rounded(.down))
-                for dx in Int32(-1)...1 { for dy in Int32(-1)...1 { near.insert(.init(x: x + dx, y: y + dy)) } }
+                for dx in -w...w { for dy in -w...w { near.insert(.init(x: x + dx, y: y + dy)) } }
             }
         }
         func node(_ x: Int32, _ y: Int32) -> Int {

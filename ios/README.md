@@ -72,7 +72,7 @@ arası düz çizgi değil, sokaklardan en kısa yoldur (tahmindir). Ham günlük
 
 **Araçta en üst güç istenir** (`Engine.isDriving`): navigasyon doğruluğu ve "araç" türü. Hareket
 algılayıcısı araca bindiğini iki dakika geç söyleyebildiği için hızdan da anlaşılır; ışıkta beklerken
-beş dakika sürer. Yürürken, telefon ısınınca ve Düşük Güç Modu'nda istenmez. Uydu kopup dönünce
+beş dakika sürer. Yürürken, Düşük Güç Modu'nda ve telefon kapanma sınırına kadar ısınınca (`critical`) istenmez. Uydu kopup dönünce
 süresi ve o anki koşullar ham günlüğe yazılır ("uydu koptu: …").
 
 **Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden
@@ -83,7 +83,11 @@ saatte bir ham günlüğe yazılır.
 
 **Boşluğun nedeni yazılır:** sinyal yok (metro), uçuş, uygulama kapalı. Araçla geçilen tünel, telefonun
 tahminiyle çizilip çıkışa bağlanır.
-Uçuş; hız ve GPS yüksekliğiyle tanınır, basınç ölçer kabinde kullanılmaz.
+Uçuş; hız ve GPS yüksekliğiyle tanınır. Uydu görülmüyorsa kabin basıncının kalkıştaki düşüşünden (`FlightSense`:
+10 dakikada 45 hPa) anlaşılır; bunun için havalimanında uyurken dakikada bir basınca bakılır. İnince kesin konum
+beklenmez, aynı yerden gelen üç kaba konum yeter. Basınç kabinde yükseklik için kullanılmaz.
+Araçta uydu en çok 10 dakika koparsa arası en kısa yoldan tamamlanır (`RoadBridge`); süre ya da uzunluk
+uymuyorsa boşluk kalır.
 
 - `TrackerCore/`: motor, günlük, GPX yazıcısı. Yalnızca Foundation; Linux'ta
   da sınanır: `swift test -c release -Xswiftc -enable-testing`

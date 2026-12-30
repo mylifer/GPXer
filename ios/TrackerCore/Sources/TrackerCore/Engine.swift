@@ -115,6 +115,7 @@ public struct Engine: Sendable {
     private var startSegment = true
     private var out = Compressor()
     private var elevation = ElevationFilter()
+    private var sense = FlightSense()
 
     public init(config: EngineConfig = EngineConfig()) { cfg = config }
 
@@ -127,7 +128,7 @@ public struct Engine: Sendable {
         switch e {
         case .fix(let f): fix(f)
         case .motion(let t, let kind, let since): setMotion(kind, since: since, t: t)
-        case .baro(let t, let rel, _): elevation.baro(t: t, rel: rel)
+        case .baro(let t, let rel, let hPa): elevation.baro(t: t, rel: rel); sense.baro(t: t, hPa: hPa)
         case .heart: return
         case .regionExit(let t): wake(until: t + 120)
         case .tick(let t, _):
@@ -154,8 +155,19 @@ public struct Engine: Sendable {
             if afoot, v < 3 { isDriving = false }
         }
         if motion == .automotive || fastFixes >= 3 { isDriving = true; lastDrive = now }
-        if inFlight || now - lastDrive > cfg.driveHold { isDriving = false }
+        if isAirborne || now - lastDrive > cfg.driveHold { isDriving = false }
     }
+
+    /// Uçakta: uydu hızından ya da (uydu görülmüyorsa) kabin basıncından.
+    public var isAirborne: Bool { inFlight || sense.flying }
+    /// Bilinen son yer; inince ilk kesin konum gelene dek kabadır.
+    public var place: (lat: Double, lon: Double)? {
+        if let l = sense.landing { return (l.lat, l.lon) }
+        return isResting ? anchor.map { ($0.lat, $0.lon) } : lastFix.map { ($0.lat, $0.lon) }
+    }
+
+    /// Şu anki duruşun ya da uçuşun başı.
+    public var since: Double? { sense.landing?.t ?? sense.takeoff ?? restSince }
 
     /// GPS'in şu anki istenen gücü.
     public var mode: GpsMode { mode(at: now) }
@@ -177,7 +189,13 @@ public struct Engine: Sendable {
     public func snapshot() -> [Segment] {
         var e = self
         if !e.tunnel.isEmpty { e.joinTunnel(to: nil) }
-        if e.isResting { e.closeRest(at: max(now, restSince ?? now)) } else { e.flush(upTo: .infinity) }
+        // Uçakta ya da yeni inmiş: duruş kalkışta biter, iz inilen yere (kabaca) varır.
+        let away = sense.flying || sense.landing != nil
+        if e.isResting { e.closeRest(at: max(away ? sense.left ?? now : now, restSince ?? now)) } else { e.flush(upTo: .infinity) }
+        if let l = sense.landing {
+            e.breakSegment(.flight)
+            e.emit(TrackPoint(t: l.t, lat: l.lat, lon: l.lon, ele: nil, acc: l.acc, motion: .stationary, role: .arrive))
+        }
         e.finish()
         return e.segments
     }
@@ -240,6 +258,7 @@ public struct Engine: Sendable {
         if let va = f.speedAcc, va > cfg.maxSpeedAcc { f.speed = nil; f.speedAcc = nil }
         // Sistem uyanınca eski (önbellekteki) konumu yeniden verebilir.
         guard f.t > lastSeenT, f.acc > 0, abs(f.lat) <= 90, abs(f.lon) <= 180 else { return }
+        sense.fix(f, from: isResting ? anchor.map { ($0.lat, $0.lon) } : lastFix.map { ($0.lat, $0.lon) })
         if isResting {
             // Uykuda gelen konum ağdandır, yer yer kayar: ize ve çıpaya
             // karışmaz, yalnızca GPS'i uyandırabilir.
@@ -411,6 +430,7 @@ public struct Engine: Sendable {
         if let s = motionSince, s > (restSince ?? 0), s < first.t, first.t - s < 900, far < 500 || far / (first.t - s) < 70 { t = max(t, s) }
         // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
         if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
+        if far > FlightSense.away / 2, let l = sense.takeoff, l < first.t { t = max(l, restSince ?? l) }
         let gap = gapReason(from: (a.lat, a.lon, t), to: first)
         if let o = outing, first.t - o.left > Self.outingTime { outing = nil }
         if outing == nil, far < Self.outingReach {
@@ -421,6 +441,7 @@ public struct Engine: Sendable {
         closeRest(at: min(t, first.t - 0.001))
         startMoving()
         if far > 500 { breakSegment(gap) }
+        land(at: first, gap)
         for f in move { movingFix(f) }
     }
 
@@ -429,11 +450,14 @@ public struct Engine: Sendable {
         let w = away.filter { last.t - $0.t <= 120 }
         outing = nil
         let a = anchor!, c = center(w)
-        let leave = min(motionSince.map { max($0, restSince ?? 0) } ?? lastInsideT ?? w[0].t, w[0].t - 0.001)
+        var leave = min(motionSince.map { max($0, restSince ?? 0) } ?? lastInsideT ?? w[0].t, w[0].t - 0.001)
+        if meters(a.lat, a.lon, c.lat, c.lon) > FlightSense.away / 2, let l = sense.takeoff, l < w[0].t { leave = max(l, restSince ?? l) }
         let reason = gapReason(from: (a.lat, a.lon, leave), to: w[0])
         closeRest(at: leave)
         if meters(a.lat, a.lon, c.lat, c.lon) > 500 { breakSegment(reason) }
-        beginRest(at: w[0].t, center: c, weight: w.reduce(0) { $0 + weight($1) })
+        let down = reason == .flight ? sense.landing.map { min($0.t, w[0].t) } : nil
+        beginRest(at: down ?? w[0].t, center: c, weight: w.reduce(0) { $0 + weight($1) })
+        sense = FlightSense()
         lastFix = last
         lastInsideT = last.t
     }
@@ -546,6 +570,7 @@ public struct Engine: Sendable {
                 flush(upTo: .infinity)
                 pending.removeAll()
                 breakSegment(reason)
+                land(at: back[0], reason)
                 for x in back { accept(x) }
                 return
             }
@@ -557,6 +582,7 @@ public struct Engine: Sendable {
                     flush(upTo: .infinity)
                     pending.removeAll()
                     breakSegment(reason)
+                    land(at: f, reason)
                 }
                 relaunched = false
             }
@@ -689,7 +715,18 @@ public struct Engine: Sendable {
         let d = meters(from.lat, from.lon, f.lat, f.lon)
         // Masaüstündeki uçuş ölçütüyle aynı: 20 km üstü, 300 km/sa üstü.
         if d > 20_000, d / max(f.t - from.t, 1) > 300 / 3.6 { return .flight }
+        // Kapıda uzun beklenen kısa uçuşta ortalama hız düşük kalır.
+        if d > FlightSense.away / 2, sense.takeoff != nil { return .flight }
         return relaunched ? .app : .signal
+    }
+
+    /// Uçaktan sonraki ilk kesin konum: inişten beri buradadır (uçağın içi, terminal).
+    private mutating func land(at f: Fix, _ gap: GapReason) {
+        defer { sense = FlightSense() }
+        guard gap == .flight, let l = sense.landing, f.t - l.t > 60, meters(l, f) <= l.acc + 10_000 else { return }
+        for (t, role) in [(l.t, TrackPoint.Role.arrive), (f.t - 0.001, .depart)] {
+            emit(TrackPoint(t: t, lat: f.lat, lon: f.lon, ele: f.alt, acc: f.acc, motion: .stationary, role: role))
+        }
     }
 
     private mutating func breakSegment(_ r: GapReason) {

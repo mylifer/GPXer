@@ -2,9 +2,20 @@
 
 > Kalıcı kurallar `AGENTS.md`'de; burada nerede kaldığımız yazar.
 
-## Son durum (28 Aralık 2026)
+## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.4** (derleme 63) TestFlight'ta ("Kayıt ve veri" geçti, iş 52413414526). Sıradaki: kullanıcı
+- **Şu an:** iPhone **0.21.5** (derleme 64) kodu gönderildi. Sıradaki: `Derleme` ve `Kayıt motoru` geçince `SURUM.md`, sonra yükleme ve
+  "Kayıt ve veri"; kullanıcıya haber ver. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
+  - **Uçuş algılanmadı:** uçakta hiç konum gelmedi. Uygulama uçuşu ancak inişten 16 dk sonraki ilk kesin konumla yazıyordu; kullanıcı
+    uçakta ve iner inmez baktığında "Duruyor" görüyordu. Bitmiş günlükte uçuş eski kodla da çıkıyor. Artık kabin basıncı (`FlightSense`,
+    45 hPa/10 dk; gerçek araç günlüklerinde 20 dk'daki en büyük düşüş 21) ve iniş sonrası üç kaba konum yeter.
+  - **Kesik çizgi:** ısı 2'de GPS gücü düşürüldü, 21 sn sonra ölçümler bozuldu ve uydu 48 + 134 sn koptu (zamanlama uyuyor, **kesin
+    kanıt değil**). Araçta güç artık yalnızca `critical`'da düşer. **Isıyı artırabilir, izlenmeli.** Kısa kopma ayrıca yoldan
+    tamamlanır (`RoadBridge`): o günkü beş araç boşluğunun dördü kapandı, havalimanına girişteki 9 dk'lık kaldı.
+  - Yolda bulunanlar: `RoadMatch` son ölçümle aynı an ve yerdeki varışı siliyordu, 40 dk'lık bekleme yürüyüş yazılıyordu; birkaç yüz
+    metrelik sıçrama "uçuş" yazılıyordu. Eski dört günlükte başka fark yok. `engineVersion` 10.
+  - Denenmedi: uykuda dakikada bir basınç ölçümü gerçek telefonda (bu uçuşta ölçümler algılayıcı "araçta" dediği için vardı).
+- iPhone **0.21.4** (derleme 63) TestFlight'ta ("Kayıt ve veri" geçti, iş 52413414526). Sıradaki: kullanıcı
   Gezdiğim Yerler'e bakıp yanlış ya da eksik yer bildirecek. Kullanıcı: "Almanya'ya gitmediysem gittim diye işaretlenmesin; ayarlarda hata
   olmasın." "Gidildi" kuralı tek yerde toplandı (`Visited.swift`: 400 m arayla iki ölçüm ya da 5 dk duruş). Bulunan açıklar:
   - `ulkeler.geojson` kaba: sınırdaki ilçelerin (Edirne, Kars, Artvin, Van, Hatay) içi komşu ülke çıkıyordu. Artık ilçe sınırı geçerli.

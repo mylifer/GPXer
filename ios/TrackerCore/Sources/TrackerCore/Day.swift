@@ -54,6 +54,9 @@ public enum DayFlow {
 
     public static func items(_ segments: [Segment], fixes: [ModeFix] = [], learned: [ModeFix] = [], airports: Airports? = nil) -> [DayItem] {
         var raw = legs(segments)
+        // Konumun sıçraması ya da geç başlayan çizgi birkaç yüz metrelik "uçuş" yazdırmasın.
+        for i in raw.indices where raw[i].kind == .trip(.flight) && raw[i].distance < 5000 { raw[i].kind = .trip(.vehicle) }
+        merge(&raw)
         absorbShortStays(&raw)
         smooth(&raw)
         for i in raw.indices {
