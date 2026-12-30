@@ -4,8 +4,8 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.5** (derleme 64) TestFlight'ta (ekranlar düzgün). Bekleyen: "Kayıt ve veri" (iş 52702976917); bitince
-  kullanıcıya haber ver. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
+- **Şu an:** iPhone **0.21.5** (derleme 64) TestFlight'ta (ekranlar düzgün, "Kayıt ve veri" geçti, iş 52702976917). Sıradaki:
+  kullanıcı 30 Aralık gününe ve dönüş uçuşunda "Uçuyor" yazısına bakacak; yazmazsa o günün ham günlüğü istenecek. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
   - **Uçuş algılanmadı:** uçakta hiç konum gelmedi. Uygulama uçuşu ancak inişten 16 dk sonraki ilk kesin konumla yazıyordu; kullanıcı
     uçakta ve iner inmez baktığında "Duruyor" görüyordu. Bitmiş günlükte uçuş eski kodla da çıkıyor. Artık kabin basıncı (`FlightSense`,
     45 hPa/10 dk; gerçek araç günlüklerinde 20 dk'daki en büyük düşüş 21) ve iniş sonrası üç kaba konum yeter.
