@@ -65,7 +65,9 @@ struct SpotView: View {
 
     @ViewBuilder private func page(_ s: Sums) -> some View {
         Section {
-            FactGrid(facts: facts(s))
+            FactGrid(facts: facts(s)).task(id: [s.first, s.last].map { $0.map { source($0, s.spot) } ?? "" }) {
+                for v in [s.last, s.first] { if let v { await find(v, s.spot) } }
+            }
         } header: { Text("Buraya Ne Zaman Geldim?") } footer: {
             if reading { Text("Uzun kayıtların günlerine bakılıyor…") }
         }
@@ -78,8 +80,8 @@ struct SpotView: View {
 
     private func facts(_ s: Sums) -> [Fact] {
         var f: [Fact] = []
-        if let a = s.first { f.append(Fact(label: "İlk Geliş", value: Self.date(a.day))) }
-        if let b = s.last { f.append(Fact(label: "Son Geliş", value: Self.date(b.until ?? b.day))) }
+        if let a = s.first { f.append(Fact(label: "İlk Geliş" + hour(a, s.spot, \.first), value: Self.date(a.day))) }
+        if let b = s.last { f.append(Fact(label: "Son Geliş" + hour(b, s.spot, \.last), value: Self.date(b.until ?? b.day))) }
         f.append(Fact(label: "Gelinen Gün", value: s.count.formatted()))
         // Yalnızca telefon durulan süreyi bilir.
         if s.seconds >= 60 { f.append(Fact(label: "Geçirilen Süre", value: Fmt.duration(s.seconds))) }
@@ -108,10 +110,22 @@ struct SpotView: View {
         return "\(v.day)|\(Int(spot.radius))"
     }
 
+    /// O günkü aralıklar; bilinmiyorsa boş.
+    private func spans(_ v: SpotVisit, _ spot: Spot) -> (all: [SpotTime], from: Double, to: Double) {
+        guard v.until == nil, let d = LogStore.date(v.day) else { return ([], 0, 0) }
+        let (from, to) = LogStore.dayRange(d)
+        return (SpotTime.within(v.times.isEmpty ? hours[source(v, spot)] ?? [] : v.times, from: from, to: to), from, to)
+    }
+
+    /// Günün ilk ya da son gelişinin saati: ", 14:05". Gün başında zaten oradaysa yazılmaz.
+    private func hour(_ v: SpotVisit, _ spot: Spot, _ which: ([SpotTime]) -> SpotTime?) -> String {
+        let s = spans(v, spot)
+        return which(s.all).flatMap { $0.from > s.from ? ", " + Fmt.clock($0.from) : nil } ?? ""
+    }
+
     /// "14:05 – 15:20 · " ya da "09:10, 18:45 · "; bilinmiyorsa boş.
     private func clock(_ v: SpotVisit, _ spot: Spot) -> String {
-        guard v.until == nil, let d = LogStore.date(v.day) else { return "" }
-        let (from, to) = LogStore.dayRange(d), all = SpotTime.within(v.times.isEmpty ? hours[source(v, spot)] ?? [] : v.times, from: from, to: to)
+        let (all, from, to) = spans(v, spot)
         guard !all.isEmpty else { return "" }
         let text = all.prefix(2).map { t in
             if t.from <= from, t.to >= to - 60 { return "Bütün gün" }
