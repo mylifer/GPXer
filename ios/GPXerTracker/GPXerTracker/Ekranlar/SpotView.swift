@@ -98,7 +98,7 @@ struct SpotView: View {
             NavigationLink(value: Route.photoDay(v.day)) { ItemRow(icon: "photo.fill", color: .pink, title: Self.span(v.day, nil), subtitle: at + "Fotoğraflardan", mark: "camera") }
         case .phone:
             NavigationLink(value: Route.day(v.day)) {
-                ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: at + (v.seconds > 0 ? "Burada durdunuz" : "Yakınından geçtiniz"), value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
+                ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: v.seconds > 0 ? (at.isEmpty ? "Burada durdunuz" : String(at.dropLast(3))) : at + "Yakınından geçtiniz", value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
             }
         }
     }

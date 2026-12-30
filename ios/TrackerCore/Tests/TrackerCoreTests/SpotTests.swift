@@ -49,6 +49,15 @@ import Testing
         #expect(SpotTime.within([SpotTime(from: 50, to: 150)], from: 100, to: 200) == [SpotTime(from: 100, to: 150)])
     }
 
+    /// Bilgisayardaki kaydın dosyasından: iki geçiş, saatsiz nokta sayılmaz.
+    @Test func timesFromFile() {
+        func p(_ x: Double, _ time: String?) -> String { "<trkpt lat=\"41\" lon=\"\(lon(x))\">" + (time.map { "<time>2020-06-01T\($0)Z</time>" } ?? "") + "</trkpt>" }
+        let gpx = "<gpx><trk><trkseg>" + p(-1000, "08:00:00") + p(0, "08:02:00") + p(1000, "08:04:00") + p(1000, "09:00:00") + p(0, "09:02:00") + p(0, nil) + p(-1000, "09:04:00") + "</trkseg></trk></gpx>"
+        let v = GPXReader(data: Data(gpx.utf8))!.times(at: Spot(lat: 41, lon: lon(0), radius: 100))
+        #expect(v.count == 2)
+        #expect(abs((v.first?.from ?? 0) - t("2020-06-01T08:01:48Z")) < 2 && abs((v.last?.to ?? 0) - t("2020-06-01T09:02:12Z")) < 2)
+    }
+
     @Test func lineTouches() {
         let s = Spot(lat: 41, lon: lon(500), radius: 100)
         // Noktaları uzakta olsa da çizgi üstünden geçiyor.
