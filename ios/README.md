@@ -86,8 +86,9 @@ tahminiyle çizilip çıkışa bağlanır.
 Uçuş; hız ve GPS yüksekliğiyle tanınır. Uydu görülmüyorsa kabin basıncının kalkıştaki düşüşünden (`FlightSense`:
 10 dakikada 45 hPa) anlaşılır; bunun için havalimanında uyurken dakikada bir basınca bakılır. İnince kesin konum
 beklenmez, aynı yerden gelen üç kaba konum yeter. Basınç kabinde yükseklik için kullanılmaz.
-Araçta uydu en çok 10 dakika koparsa arası en kısa yoldan tamamlanır (`RoadBridge`); süre ya da uzunluk
-uymuyorsa boşluk kalır.
+Uydu en çok 20 dakika koparsa arası yoldan tamamlanır (`RoadBridge`): saniyede 2,5 metreden hızlı aşılan boşluk
+araçla, yavaşı yaya geçilmiştir. İze giremeyecek kadar kaba konumlar (350 metreye dek) atılmaz, boşluğun yanında
+saklanır (`Segment.hints`) ve birkaç yoldan hangisinin seçileceğini söyler. Süre ya da uzunluk uymuyorsa boşluk kalır.
 
 - `TrackerCore/`: motor, günlük, GPX yazıcısı. Yalnızca Foundation; Linux'ta
   da sınanır: `swift test -c release -Xswiftc -enable-testing`

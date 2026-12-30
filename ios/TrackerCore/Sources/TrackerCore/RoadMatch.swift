@@ -328,28 +328,38 @@ public final class RoadMatcher: @unchecked Sendable {
         }
     }
 
-    /// İki yer arasındaki en kısa araç yolu; uçlarda gidiş yönü de tutmalı.
-    func shortest(from a: TrackPoint, before: TrackPoint?, to b: TrackPoint, after: TrackPoint) -> Joint? {
+    /// İki yer arasındaki en kısa yol; yönü bilinen uçta gidiş yönü de tutmalı.
+    func shortest(_ via: [TrackPoint], before: TrackPoint?, after: TrackPoint?, foot: Bool) -> Joint? {
         var h = Hasher()
-        for p in [a, before, b, after] { h.combine(p?.lat); h.combine(p?.lon) }
+        for p in [before, after] + via.map(Optional.some) { h.combine(p?.lat); h.combine(p?.lon) }
+        h.combine(foot)
         let key = h.finalize()
         if let j = joined[key] { return j }
-        let j = search(a, before, b, after)
+        let j = search(via, before, after, foot)
         joined[key] = .some(j)
         return j
     }
 
-    private func search(_ a: TrackPoint, _ before: TrackPoint?, _ b: TrackPoint, _ after: TrackPoint) -> Joint? {
+    private func search(_ via: [TrackPoint], _ before: TrackPoint?, _ after: TrackPoint?, _ foot: Bool) -> Joint? {
+        let a = via[0], b = via[via.count - 1]
         let ky = 110_574.0, kx = 111_320 * cos(a.lat * .pi / 180)
-        func see(_ p: TrackPoint, stop: Bool = false) -> See { See(x: (p.lon - a.lon) * kx, y: (p.lat - a.lat) * ky, acc: min(p.acc, 30), t: p.t, stop: stop, foot: false) }
-        let line = [see(a, stop: a.role != .move), see(b)], d = hypot(line[1].x, line[1].y)
+        func see(_ p: TrackPoint, stop: Bool = false) -> See { See(x: (p.lon - a.lon) * kx, y: (p.lat - a.lat) * ky, acc: min(p.acc, 30), t: p.t, stop: stop, foot: foot) }
+        let line = [see(a, stop: before == nil), see(b, stop: after == nil)], rough = via.map { see($0) }
+        let d = zip(rough, rough.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
         var edges: [Edge] = [], nodes: [RoadNet.Key: Int] = [:], links: [[Int]] = []
-        load(line, (a.lat, a.lon, kx, ky), &edges, &nodes, &links, wide: 250 + d * 0.3)
-        let from = before.map { candidates([see($0), line[0]], 1, edges) } ?? candidates([line[0]], 0, edges, stop: 300), to = candidates([line[1], see(after)], 0, edges)
-        let limit = 1.35 * d + 250
+        load(rough, (a.lat, a.lon, kx, ky), &edges, &nodes, &links, wide: 250 + d * 0.3)
+        // Kaba konumlar varsa onlardan uzaklaşan yol uzun sayılır.
+        let slack = via.dropFirst().dropLast().map(\.acc).max() ?? 0
+        let toll = edges.map { e -> Double in
+            guard rough.count > 2 else { return 1 }
+            let off = e.line.reduce(0) { s, q in s + zip(rough, rough.dropFirst()).map { Self.foot(q.x, q.y, Spot(x: $0.x, y: $0.y), Spot(x: $1.x, y: $1.y)).d }.min()! } / Double(e.line.count)
+            return 1 + min(4, max(0, off - slack) / 100)
+        }
+        let from = before.map { candidates([see($0), line[0]], 1, edges) } ?? candidates([line[0]], 0, edges, stop: 300), to = after.map { candidates([line[1], see($0)], 0, edges) } ?? candidates([line[1]], 0, edges, stop: 300)
+        let limit = (1.35 * d + 250) * (rough.count > 2 ? 2 : 1)
         var best: (cost: Double, length: Double, path: [Spot])?
         for p in from {
-            for (z, r) in zip(to, far(p, to: to, limit: limit, edges, links)) {
+            for (z, r) in zip(to, far(p, to: to, limit: limit, edges, links, toll)) {
                 guard let r else { continue }
                 let cost = r.length + 30 * (Self.off(p, line[0]) + Self.off(z, line[1]))
                 if cost < best?.cost ?? .infinity { best = (cost, r.length, [p.at] + r.path + [z.at]) }
@@ -367,25 +377,26 @@ public final class RoadMatcher: @unchecked Sendable {
     }
 
     /// `routes` gibi, ama birkaç kilometrelik arama için yığınla.
-    private func far(_ p: Candidate, to all: [Candidate], limit: Double, _ edges: [Edge], _ links: [[Int]]) -> [(length: Double, path: [Spot])?] {
-        let e = edges[p.edge]
+    private func far(_ p: Candidate, to all: [Candidate], limit: Double, _ edges: [Edge], _ links: [[Int]], _ toll: [Double]) -> [(length: Double, path: [Spot])?] {
+        let e = edges[p.edge], k = toll[p.edge]
         var dist = Array(repeating: Double.infinity, count: links.count), via = Array(repeating: (edge: -1, prev: -1), count: links.count), fixed = Array(repeating: false, count: links.count), heap = Heap()
-        dist[e.b] = e.length - p.s
+        dist[e.b] = (e.length - p.s) * k
         heap.push(dist[e.b], e.b)
-        if !e.oneWay, p.s < dist[e.a] { dist[e.a] = p.s; via[e.a] = (-2, -1); heap.push(p.s, e.a) }
+        if !e.oneWay, p.s * k < dist[e.a] { dist[e.a] = p.s * k; via[e.a] = (-2, -1); heap.push(p.s * k, e.a) }
         while let (d, n) = heap.pop(), d <= limit {
             guard !fixed[n] else { continue }
             fixed[n] = true
             for x in links[n] {
                 let l = edges[x], to: Int
                 if l.a == n { to = l.b } else if !l.oneWay { to = l.a } else { continue }
-                if d + l.length < dist[to] { dist[to] = d + l.length; via[to] = (x, n); heap.push(dist[to], to) }
+                let z = d + l.length * toll[x]
+                if z < dist[to] { dist[to] = z; via[to] = (x, n); heap.push(dist[to], to) }
             }
         }
         return all.map { c in
             let g = edges[c.edge]
-            if c.edge == p.edge, c.s >= p.s || !e.oneWay { return (abs(c.s - p.s), Self.part(g, p.s, c.s)) }
-            let on = dist[g.a] + c.s, back = g.oneWay ? .infinity : dist[g.b] + g.length - c.s
+            if c.edge == p.edge, c.s >= p.s || !e.oneWay { return (abs(c.s - p.s) * k, Self.part(g, p.s, c.s)) }
+            let j = toll[c.edge], on = dist[g.a] + c.s * j, back = g.oneWay ? .infinity : dist[g.b] + (g.length - c.s) * j
             guard min(on, back) <= limit else { return nil }
             var node = on <= back ? g.a : g.b, path = [on <= back ? g.line[0] : g.line[g.line.count - 1]] + Self.part(g, on <= back ? 0 : g.length, c.s)
             while via[node].edge >= 0 {

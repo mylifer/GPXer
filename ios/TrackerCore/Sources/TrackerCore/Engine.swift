@@ -5,6 +5,8 @@ public struct EngineConfig: Sendable {
     /// Bundan belirsiz ölçüm ize giremez (m); uçuşta daha gevşek.
     public var maxAcc = 65.0
     public var maxAccFlight = 250.0
+    /// Bundan belirsizi, kopan yolu bulmaya da yaramaz (m).
+    public var maxAccHint = 350.0
     /// Durma: bu süre boyunca aynı yerde kalınırsa (algılayıcı da
     /// "hareketsiz" diyorsa kısa olanı yeter).
     public var restWindow = 40.0
@@ -113,6 +115,8 @@ public struct Engine: Sendable {
     private var tunnelOdd: [Fix] = []
     private var pendingGap: GapReason?
     private var startSegment = true
+    /// Son kaba konumlar (bkz. `Segment.hints`).
+    private var vague: [Fix] = []
     private var out = Compressor()
     private var elevation = ElevationFilter()
     private var sense = FlightSense()
@@ -266,7 +270,13 @@ public struct Engine: Sendable {
             coarseWake(f)
         }
         if !isResting, inTunnel(f, measured: raw.speed != nil) { lastSeenT = f.t; return }
-        guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else { return }
+        guard f.acc <= (inFlight ? cfg.maxAccFlight : cfg.maxAcc) else {
+            if f.acc <= cfg.maxAccHint, f.t > vague.last?.t ?? 0 {
+                vague.append(f)
+                if vague.count > 200 { vague.removeFirst(100) }
+            }
+            return
+        }
         lastSeenT = f.t
         elevation.gps(f, inFlight: inFlight)
         if isResting { restFix(f) } else { movingFix(f) }
@@ -932,7 +942,13 @@ public struct Engine: Sendable {
     private mutating func emit(_ p: TrackPoint) {
         if startSegment {
             finish()
-            segments.append(Segment(gap: segments.isEmpty ? nil : pendingGap, points: []))
+            var s = Segment(gap: segments.isEmpty ? nil : pendingGap, points: [])
+            if let l = segments.last?.points.last?.t, pendingGap != .flight {
+                let h = vague.filter { $0.t > l && $0.t < p.t }
+                if !h.isEmpty { s.hints = h.map { TrackPoint(t: $0.t, lat: $0.lat, lon: $0.lon, ele: nil, acc: $0.acc, motion: $0.motion, role: .move) } }
+            }
+            vague.removeAll { $0.t < p.t }
+            segments.append(s)
             pendingGap = nil
             startSegment = false
         }

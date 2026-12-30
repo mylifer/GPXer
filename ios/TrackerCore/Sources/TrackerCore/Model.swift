@@ -82,6 +82,9 @@ public enum GapReason: String, Codable, Sendable {
 public struct Segment: Equatable, Codable, Sendable {
     public var gap: GapReason?
     public var points: [TrackPoint]
+    /// Öncesindeki boşlukta gelen, ize giremeyecek kadar kaba konumlar: kopan yolun
+    /// hangi yoldan gittiğini söyler.
+    public var hints: [TrackPoint]? = nil
 }
 
 /// Motorun konum donanımından istediği.

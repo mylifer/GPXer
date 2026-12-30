@@ -4,7 +4,16 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.5** (derleme 64) TestFlight'ta (ekranlar düzgün, "Kayıt ve veri" geçti, iş 52702976917). Sıradaki:
+- **Şu an:** iPhone **0.21.6** (derleme 65) yükleniyor. Kullanıcı 30 Aralık'ın tam günlüğünü atıp "hâlâ kesik kesik, kökten çözelim" dedi.
+  - **Neden:** `RoadBridge` iki ucun da araç hızında olmasını istiyordu. Kapalı otoparktan çıkışta ve terminalde inişte telefon uçta
+    yürüyordur, boşluk açık kalıyordu. Artık boşluğun kendi hızına bakılır; yürürken kopan ara da tamamlanır.
+  - En kısa yol havalimanı girişinde **yanlıştı** (kaba konumlardan 1,5 km uzakta). Motor 65-350 m'lik konumları artık atmıyor,
+    `Segment.hints`'te saklıyor, yol onlara göre seçiliyor. Sonra o boşluktaki 43 kaba konumun hepsi hata payında kaldı.
+  - Eldeki beş gerçek günlükte kesik çizgi kalmadı. Yol verisi olmayan yerde (yurt dışı), 20 dk'yı ya da 10 km'yi aşan kopuşta kalır.
+    `engineVersion` 11. Telefonda süre ölçülmedi (bilgisayarda bütün gün 0,3 sn, yenileme 1 ms).
+  - **Uçuş rotası (FlightAware):** site otomatik indirmeyi reddediyor, kullanıcının indirdiği KML de "robot musun" sayfası çıktı. Kullanıcı
+    tabloyu yapıştırırsa yapılabilir; yoksa tahmini yay kalsın diye önerildi. Başlanmadı.
+- iPhone **0.21.5** (derleme 64) TestFlight'ta (ekranlar düzgün, "Kayıt ve veri" geçti, iş 52702976917). Sıradaki:
   kullanıcı 30 Aralık gününe ve dönüş uçuşunda "Uçuyor" yazısına bakacak; yazmazsa o günün ham günlüğü istenecek. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
   - **Uçuş algılanmadı:** uçakta hiç konum gelmedi. Uygulama uçuşu ancak inişten 16 dk sonraki ilk kesin konumla yazıyordu; kullanıcı
     uçakta ve iner inmez baktığında "Duruyor" görüyordu. Bitmiş günlükte uçuş eski kodla da çıkıyor. Artık kabin basıncı (`FlightSense`,

@@ -142,6 +142,60 @@ struct RoadBridgeTests {
         #expect(Self.matcher.apply(Self.drive(cut: 600..<1400, wait: 300)).count == 2)
     }
 
+    static func walk(_ x: Double, _ y: Double, _ t: Double, _ n: Int, acc: Double = 5) -> [TrackPoint] {
+        (0..<n).map { TrackPoint(t: t + Double($0), lat: 41 + (y + Double($0)) / Simulator.ky, lon: 29 + x / Simulator.kx, ele: 50, acc: acc, motion: .walking, role: .move, hr: nil) }
+    }
+
+    /// Kapalı otoparktan yürüyerek çıkılan yolculuk da yoldan tamamlanır.
+    @Test func driveEndingOnFootIsFilled() {
+        let a = Self.drive(cut: 600..<1400)[0], t = a.points.last!.t
+        let r = Self.matcher.apply([a, Segment(gap: .signal, points: Self.walk(1020, 800, t + 120, 20))])
+        #expect(r.count == 1)
+        #expect(!DayFlow.items(r).contains { if case .gap = $0.kind { true } else { false } })
+        #expect(r[0].points.map { meters($0.lat, $0.lon, 41, 29 + 1000 / Simulator.kx) }.min()! < 10)
+    }
+
+    /// İki yanda da yürünüyorsa ve arada bir an görünüp yitirilmişse.
+    @Test func garageToGarageIsFilled() {
+        let t = 1_700_000_000.0
+        let r = Self.matcher.apply([Segment(gap: nil, points: Self.walk(10, 5, t, 30)), Segment(gap: .signal, points: Self.walk(700, 10, t + 130, 2, acc: 50)), Segment(gap: .signal, points: Self.walk(1010, 700, t + 260, 30))])
+        #expect(r.count == 1)
+        #expect(DayFlow.items(r).contains { $0.kind == .trip(.vehicle) && $0.distance > 1500 })
+    }
+
+    /// Yürürken kopan kısa ara yaya hızıyla tamamlanır, araç sayılmaz.
+    @Test func lostWalkStaysAWalk() {
+        let t = 1_700_000_000.0
+        let r = Self.matcher.apply([Segment(gap: nil, points: Self.walk(1000, 100, t, 30)), Segment(gap: .signal, points: Self.walk(1000, 600, t + 400, 30))])
+        #expect(r.count == 1)
+        #expect(DayFlow.items(r).map(\.kind) == [.trip(.foot)])
+    }
+
+    /// Kısa yol dururken kaba konumlar uzun yolu gösteriyorsa oradan gidilmiştir.
+    @Test func coarseFixesChooseTheRoad() {
+        let m = RoadMatcher(net: FakeRoads.net([([(0, 0), (500, 0), (1000, 0)], false), ([(1000, 0), (2000, 0), (3000, 0)], false), ([(3000, 0), (3500, 0)], false), ([(1000, 0), (1000, 900), (3000, 900), (3000, 0)], false)]))
+        let t = 1_700_000_000.0
+        func p(_ x: Double, _ y: Double, _ dt: Double, _ acc: Double = 5) -> TrackPoint { TrackPoint(t: t + dt, lat: 41 + y / Simulator.ky, lon: 29 + x / Simulator.kx, ele: 50, acc: acc, motion: .automotive, role: .move, hr: nil) }
+        let a = (0..<20).map { p(Double($0) * 40, 2, Double($0) * 2) }, b = (0..<10).map { p(3100 + Double($0) * 40, 2, 300 + Double($0) * 2) }
+        func top(_ h: [TrackPoint]?) -> Double { m.apply([Segment(gap: nil, points: a), Segment(gap: .signal, points: b, hints: h)]).flatMap(\.points).map { ($0.lat - 41) * Simulator.ky }.max()! }
+        #expect(top(nil) < 20)
+        #expect(top([p(1100, 800, 90, 200), p(2000, 1000, 160, 200), p(2900, 850, 230, 200)]) > 850)
+        // Yetişilemeyecek sıçrama yolu değiştirmez.
+        #expect(top([p(2000, 15_000, 160, 200)]) < 20)
+    }
+
+    /// Motor, ize almadığı kaba konumları boşluğun yanında saklar.
+    @Test func engineKeepsCoarseFixes() {
+        var e = Engine(), t = 1_700_000_000.0
+        func fix(_ x: Double, _ acc: Double, _ v: Double?) { e.handle(.fix(Fix(t: t, lat: 41, lon: 29 + x / Simulator.kx, acc: acc, speed: v, speedAcc: v == nil ? nil : 0.5))) }
+        for i in 0..<60 { t += 1; fix(Double(i) * 15, 5, 15) }
+        for i in 1...10 { t += 12; fix(900 + Double(i) * 180, 150, nil) }
+        for i in 0..<30 { t += 1; fix(2900 + Double(i) * 15, 5, 15) }
+        let s = e.snapshot()
+        #expect(s.count == 2)
+        #expect(s.last?.hints?.count == 10)
+    }
+
     /// Yol yoksa uydurulmaz.
     @Test func noRoadStaysOpen() {
         let m = RoadMatcher(net: FakeRoads.net([([(0, 0), (500, 0)], false), ([(1000, 700), (1000, 1000)], false)]))
