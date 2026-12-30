@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.9
+- Buraya Ne Zaman Geldim: ilk ve son gelişin saati üstteki kartta da yazar.
+
 0.21.8
 - Buraya Ne Zaman Geldim: her satırda geliş saati yazar. Durduğunuz yerde geliş ve gidiş saati, geçtiğiniz yerde geçiş saati görünür; bilgisayardaki kayıtların saati satır ekrana gelince birkaç saniyede bulunur.
 
