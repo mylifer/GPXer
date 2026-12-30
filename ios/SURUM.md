@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.6
+- Kesik çizgiler: uydu koptuğunda aradaki yol artık otoparktan çıkarken, terminalde inerken ve yürürken de tamamlanır. Eskiden iki yanda da araçla gidiliyor olması gerekiyordu.
+- Kopan yol doğru yerden çizilir: telefonun o sırada aldığı kaba konumlar hangi yoldan gidildiğini gösterir.
+- Eski günler de yeniden hesaplanır. Yol verisi olmayan yerde ve 20 dakikayı aşan kopuşlarda kesik çizgi kalır.
+
 0.21.5
 - Uçuş artık uydu görülmese de anlaşılır: kalkıştan birkaç dakika sonra "Uçuyor" yazar, inince beklemeden görünür. Kalkış ve iniş saatleri de doğrudur.
 - Kapıda uzun beklenen kısa uçuşlar kaçmaz.
