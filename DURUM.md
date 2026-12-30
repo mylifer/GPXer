@@ -4,7 +4,15 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.6** (derleme 65) yükleniyor (TestFlight işi 52805150307, "Kayıt ve veri" işi 52805169394; sonuçlarına bakılacak). Sıradaki: kullanıcı 30 Aralık gününe bakacak. Kullanıcı 30 Aralık'ın tam günlüğünü atıp "hâlâ kesik kesik, kökten çözelim" dedi.
+- **Şu an:** iPhone **0.21.7** (derleme 66) gönderiliyor; **0.21.6** (derleme 65) TestFlight'a yüklendi ("Kayıt ve veri" işi 52805169394).
+  Kullanıcı: "Uydunun kopmasını nasıl engelleyemezsin, başka GPS kaydedicilerde olmadı." Günlükte bulunan:
+  - **Bizim hatamız:** araçtayken uydu 5 dk'dır yoksa GPS 5 dk'nın 4'ünde uyutuluyordu. 30 Aralık 05.15.22-05.18.20 böyle boşa geçti;
+    GPS açılınca uydu aynı saniyede geldi. Artık yolda yarım saat hiç uyunmaz (`lostFullDriving`).
+  - 08.22'deki kopma ısınınca düşürülen güçtü (0.21.5'te düzeldi).
+  - **Nedeni bilinmiyor:** 03.53-04.05 (GPS en üst güçte, 12 dk uydu yok), 05.08-05.15 ve 08.36 (33 sn, en üst güç), 18.29-18.33.
+    Ayarla açıklanamadı. Kullanıcıdan dönüş yolunda eski kaydedicisini **aynı anda** çalıştırması istendi: ikisi de koparsa telefon ya
+    da yer, yalnızca GPXer koparsa bizim ayar.
+- iPhone **0.21.6**: kullanıcı 30 Aralık'ın tam günlüğünü atıp "hâlâ kesik kesik, kökten çözelim" dedi.
   - **Neden:** `RoadBridge` iki ucun da araç hızında olmasını istiyordu. Kapalı otoparktan çıkışta ve terminalde inişte telefon uçta
     yürüyordur, boşluk açık kalıyordu. Artık boşluğun kendi hızına bakılır; yürürken kopan ara da tamamlanır.
   - En kısa yol havalimanı girişinde **yanlıştı** (kaba konumlardan 1,5 km uzakta). Motor 65-350 m'lik konumları artık atmıyor,

@@ -29,6 +29,8 @@ public struct EngineConfig: Sendable {
     public var lostToRest = 180.0
     /// Sinyalsizken GPS bu düzende yoklanır.
     public var lostFull = 300.0
+    /// Araçta giderken kopunca bu kadar hiç uyunmaz: uykuda uydu geri gelse de görülmez.
+    public var lostFullDriving = 1800.0
     public var lostCycle = 300.0
     public var lostProbe = 60.0
 
@@ -181,8 +183,9 @@ public struct Engine: Sendable {
         // Hareket türü değişince (metrodan çıkıp yürümek) yeniden tam güçle bakılır.
         // Tünelde uyunmaz: çıkışta konum hemen gelsin.
         let since = max(tunnel.last?.t ?? lastFix?.t ?? t, motionChanged)
-        if t - since > cfg.lostFull {
-            let phase = (t - since).truncatingRemainder(dividingBy: cfg.lostCycle)
+        let full = lastDrive > (tunnel.last?.t ?? lastFix?.t ?? t) - 60 ? cfg.lostFullDriving : cfg.lostFull
+        if t - since > full {
+            let phase = (t - since - full).truncatingRemainder(dividingBy: cfg.lostCycle)
             return phase < cfg.lostProbe ? .probe : .sleep
         }
         if inFlight { return .flight }

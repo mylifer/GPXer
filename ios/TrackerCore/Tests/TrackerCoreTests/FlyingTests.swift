@@ -184,6 +184,17 @@ struct RoadBridgeTests {
         #expect(top([p(2000, 15_000, 160, 200)]) < 20)
     }
 
+    /// Yolda uydu kopunca GPS yarım saat boyunca hiç uyumaz.
+    @Test func gpsStaysAwakeWhileDrivingBlind() {
+        var e = Engine(), t = 1_700_000_000.0
+        e.handle(.motion(t: t, kind: .automotive, since: t))
+        for i in 0..<120 { t += 1; e.handle(.fix(Fix(t: t, lat: 41, lon: 29 + Double(i) * 15 / Simulator.kx, acc: 5, speed: 15, speedAcc: 0.5))) }
+        for _ in 0..<110 { t += 15; e.handle(.tick(t: t, battery: nil)); #expect(e.mode != .sleep) }
+        t += 600
+        e.handle(.tick(t: t, battery: nil))
+        #expect((0..<20).contains { e.mode(at: t + Double($0) * 15) == .sleep })
+    }
+
     /// Motor, ize almadığı kaba konumları boşluğun yanında saklar.
     @Test func engineKeepsCoarseFixes() {
         var e = Engine(), t = 1_700_000_000.0
