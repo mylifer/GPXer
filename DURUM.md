@@ -6,7 +6,7 @@
 
 - **Yayımlanmamış:** aynı ekranda "Burada durdunuz" kesiliyordu, saat varsa yalnızca saat yazar; sonraki sürümle çıkar. Benzeticideki
   uydurma arşivin dosyaları yok, bilgisayar kayıtlarında saat orada görünmez (dosyadan okuma birim testinde).
-- **Şu an:** iPhone **0.21.9** (derleme 68) TestFlight'a yükleniyor (sonucuna bakılacak): aynı ekranda İlk/Son Geliş kartına da saat (kart yarı boydayken satırlar görünmüyordu).
+- **Şu an:** iPhone **0.21.9** (derleme 68) TestFlight'ta ("Kayıt ve veri" işi 52821161392 sürüyor): aynı ekranda İlk/Son Geliş kartına da saat (kart yarı boydayken satırlar görünmüyordu).
 - iPhone **0.21.8** (derleme 67) TestFlight'ta: "Buraya Ne Zaman Geldim?" satırlarında saat (kullanıcı istedi). Geçilen günün saati
   izden, bilgisayar kaydınınki dosyasından, satır ekrana gelince ve teker teker okunarak bulunur (`Spot.times`).
 - iPhone **0.21.7** (derleme 66) TestFlight'ta ("Kayıt ve veri" geçti); **0.21.6** (derleme 65) TestFlight'a yüklendi ("Kayıt ve veri" geçti).
