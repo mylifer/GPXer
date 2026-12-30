@@ -4,9 +4,9 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.8** (derleme 67) gönderiliyor: "Buraya Ne Zaman Geldim?" satırlarında saat (kullanıcı istedi). Geçilen günün saati
+- **Şu an:** iPhone **0.21.8** (derleme 67) TestFlight'a yükleniyor (sonucuna bakılacak): "Buraya Ne Zaman Geldim?" satırlarında saat (kullanıcı istedi). Geçilen günün saati
   izden, bilgisayar kaydınınki dosyasından, satır ekrana gelince ve teker teker okunarak bulunur (`Spot.times`).
-- iPhone **0.21.7** (derleme 66) TestFlight'ta ("Kayıt ve veri" işi 52810514445 sürüyor); **0.21.6** (derleme 65) TestFlight'a yüklendi ("Kayıt ve veri" geçti).
+- iPhone **0.21.7** (derleme 66) TestFlight'ta ("Kayıt ve veri" geçti); **0.21.6** (derleme 65) TestFlight'a yüklendi ("Kayıt ve veri" geçti).
   Kullanıcı: "Uydunun kopmasını nasıl engelleyemezsin, başka GPS kaydedicilerde olmadı." Günlükte bulunan:
   - **Bizim hatamız:** araçtayken uydu 5 dk'dır yoksa GPS 5 dk'nın 4'ünde uyutuluyordu. 30 Aralık 05.15.22-05.18.20 böyle boşa geçti;
     GPS açılınca uydu aynı saniyede geldi. Artık yolda yarım saat hiç uyunmaz (`lostFullDriving`).

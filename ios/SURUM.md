@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.8
+- Buraya Ne Zaman Geldim: her satırda geliş saati yazar. Durduğunuz yerde geliş ve gidiş saati, geçtiğiniz yerde geçiş saati görünür; bilgisayardaki kayıtların saati satır ekrana gelince birkaç saniyede bulunur.
+
 0.21.7
 - Araçla giderken uydu koparsa GPS artık uyutulmaz. Eskiden 5 dakika sonra pil için kapatılıyor, uydu geri gelse de görülmüyordu.
 
