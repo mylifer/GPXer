@@ -1,5 +1,12 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.5
+- Uçuş artık uydu görülmese de anlaşılır: kalkıştan birkaç dakika sonra "Uçuyor" yazar, inince beklemeden görünür. Kalkış ve iniş saatleri de doğrudur.
+- Kapıda uzun beklenen kısa uçuşlar kaçmaz.
+- Araçta uydu kısa süre koparsa aradaki yol, telefonun içindeki yol verisinden tamamlanır; süre ya da yol uymuyorsa kesik çizgi kalır.
+- Telefon ısınınca araçta GPS gücü düşürülmez; uydu bu yüzden kopabiliyordu.
+- Bir yere varıp beklemek bazen uzun bir yürüyüş gibi yazılıyordu, düzeldi. Araç yolunda birkaç yüz metrelik sahte "uçuş" da yazılmaz.
+
 0.21.4
 - Gidilmeyen yer gidilmiş görünmez: sınırdaki ilçeler artık komşu ülke sayılmıyor, uçakla üstünden geçilen il ve ülkeler sayılmıyor.
 - Uydu yanıltılıp telefon kısa süre başka ülkede görünürse o parça ve sahte uçuş atılır.

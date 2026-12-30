@@ -4,8 +4,8 @@
 
 ## Son durum (30 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.5** (derleme 64) kodu gönderildi. Sıradaki: `Derleme` ve `Kayıt motoru` geçince `SURUM.md`, sonra yükleme ve
-  "Kayıt ve veri"; kullanıcıya haber ver. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
+- **Şu an:** iPhone **0.21.5** (derleme 64): `Derleme` ve `Kayıt motoru` geçti, sürüm notu gönderildi. Sıradaki: yüklemede "UPLOAD
+  SUCCEEDED" görülünce ve "Kayıt ve veri" bitince kullanıcıya haber ver. Kullanıcı iki sorun bildirdi, ham günlükte nedenleri bulundu:
   - **Uçuş algılanmadı:** uçakta hiç konum gelmedi. Uygulama uçuşu ancak inişten 16 dk sonraki ilk kesin konumla yazıyordu; kullanıcı
     uçakta ve iner inmez baktığında "Duruyor" görüyordu. Bitmiş günlükte uçuş eski kodla da çıkıyor. Artık kabin basıncı (`FlightSense`,
     45 hPa/10 dk; gerçek araç günlüklerinde 20 dk'daki en büyük düşüş 21) ve iniş sonrası üç kaba konum yeter.
