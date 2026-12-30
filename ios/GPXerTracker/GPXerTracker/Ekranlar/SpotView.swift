@@ -9,10 +9,24 @@ struct SpotView: View {
     /// Çok günlük kayıt → dosyasından bulunan günler.
     @State private var exact: [String: [String]] = [:]
     @State private var reading = false
+    /// İzden ya da dosyadan bulunan saatler: gün ya da kayıt → aralıklar.
+    @State private var hours: [String: [SpotTime]] = [:]
+    @State private var queue = Queue()
     private var history: History { .shared }
     private var archive: Archive { .shared }
 
     init(spot: Spot) { _spot = State(initialValue: spot) }
+
+    /// Dosyalar teker teker okunur: hızlı kaydırırken onlarcası birden açılmasın.
+    private actor Queue {
+        private var last: Task<[SpotTime], Never>?
+        func run(_ work: @escaping @Sendable () async -> [SpotTime]) async -> [SpotTime] {
+            let before = last
+            let t = Task(priority: .utility) { _ = await before?.value; return await work() }
+            last = t
+            return await t.value
+        }
+    }
 
     private struct Year: Identifiable, Sendable { let id: String; var visits: [SpotVisit] }
 
@@ -57,7 +71,7 @@ struct SpotView: View {
         }
         ForEach(s.years) { y in
             Section {
-                ForEach(y.visits) { v in row(v, s.names) }
+                ForEach(y.visits) { v in row(v, s.names, s.spot).task(id: source(v, s.spot)) { await find(v, s.spot) } }
             } header: { SectionHead(title: y.id, detail: "\(y.visits.count) gün") }
         }
     }
@@ -72,18 +86,58 @@ struct SpotView: View {
         return f
     }
 
-    @ViewBuilder private func row(_ v: SpotVisit, _ names: [String: String]) -> some View {
+    @ViewBuilder private func row(_ v: SpotVisit, _ names: [String: String], _ spot: Spot) -> some View {
+        let at = clock(v, spot)
         switch v.origin {
         case .record(let id):
-            let r = ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: Self.span(v.day, v.until), subtitle: names[id] ?? "Kayıt", mark: "desktopcomputer")
+            let r = ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: .indigo, title: Self.span(v.day, v.until), subtitle: at + (names[id] ?? "Kayıt"), mark: "desktopcomputer")
             NavigationLink(value: v.until == nil ? Route.on(v.day, record: id) : .record(id)) { r }
         case .photo:
-            NavigationLink(value: Route.photoDay(v.day)) { ItemRow(icon: "photo.fill", color: .pink, title: Self.span(v.day, nil), subtitle: "Fotoğraflardan", mark: "camera") }
+            NavigationLink(value: Route.photoDay(v.day)) { ItemRow(icon: "photo.fill", color: .pink, title: Self.span(v.day, nil), subtitle: at + "Fotoğraflardan", mark: "camera") }
         case .phone:
             NavigationLink(value: Route.day(v.day)) {
-                ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: v.seconds > 0 ? "Burada durdunuz" : "Yakınından geçtiniz", value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
+                ItemRow(icon: v.seconds > 0 ? "mappin" : "arrow.left.arrow.right", color: .blue, title: Self.span(v.day, nil), subtitle: at + (v.seconds > 0 ? "Burada durdunuz" : "Yakınından geçtiniz"), value: v.seconds > 0 ? Fmt.duration(v.seconds) : nil, mark: "iphone")
             }
         }
+    }
+
+    // MARK: Saatler
+
+    private func source(_ v: SpotVisit, _ spot: Spot) -> String {
+        if case .record(let id) = v.origin { return "\(id)|\(Int(spot.radius))" }
+        return "\(v.day)|\(Int(spot.radius))"
+    }
+
+    /// "14:05 – 15:20 · " ya da "09:10, 18:45 · "; bilinmiyorsa boş.
+    private func clock(_ v: SpotVisit, _ spot: Spot) -> String {
+        guard v.until == nil, let d = LogStore.date(v.day) else { return "" }
+        let (from, to) = LogStore.dayRange(d), all = SpotTime.within(v.times.isEmpty ? hours[source(v, spot)] ?? [] : v.times, from: from, to: to)
+        guard !all.isEmpty else { return "" }
+        let text = all.prefix(2).map { t in
+            if t.from <= from, t.to >= to - 60 { return "Bütün gün" }
+            return t.to - t.from < 120 ? Fmt.clock(t.from) : "\(Fmt.clock(t.from)) – \(Fmt.clock(t.to))"
+        }.joined(separator: ", ")
+        return text + (all.count > 2 ? " +\(all.count - 2)" : "") + " · "
+    }
+
+    /// Satır ekrana gelince saati bulunur; hızla geçilen satır için dosya açılmaz.
+    private func find(_ v: SpotVisit, _ spot: Spot) async {
+        let key = source(v, spot)
+        guard v.until == nil, v.times.isEmpty, hours[key] == nil else { return }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        let found: [SpotTime]
+        switch v.origin {
+        case .photo: return
+        case .record(let id):
+            let archive = archive
+            found = await queue.run { await archive.visits(id, at: spot)?.times ?? [] }
+        case .phone:
+            guard let d = LogStore.date(v.day) else { return }
+            let edits = AppData.shared.edits, air = history.days.first { $0.day == v.day }?.trips.filter { $0.mode == .flight }.map { SpotTime(from: $0.from, to: $0.to) } ?? []
+            found = await queue.run { autoreleasepool { spot.times(LogStore.track(localDay: d, edits: edits), air: air) } }
+        }
+        hours[key] = found
     }
 
     nonisolated static func size(_ r: Double) -> String { r < 1000 ? "\(Int(r)) m" : "\(Int(r / 1000)) km" }
@@ -158,7 +212,10 @@ struct SpotView: View {
         defer { reading = false }
         var found: [String: [String]] = [:]
         for id in long {
-            if let d = await archive.days(id, at: spot), !d.isEmpty { found[id] = d }
+            if let v = await archive.visits(id, at: spot), !v.days.isEmpty {
+                found[id] = v.days
+                hours["\(id)|\(Int(spot.radius))"] = v.times
+            }
             guard !Task.isCancelled else { return }
         }
         guard !found.isEmpty else { return }

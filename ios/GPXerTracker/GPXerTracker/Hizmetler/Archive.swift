@@ -233,11 +233,11 @@ final class Archive {
         }.value
     }
 
-    /// Çok günlük kayıtta o yere gelinen günler; dosyaya ulaşılamazsa nil.
-    func days(_ id: String, at spot: Spot) async -> [String]? {
+    /// Kayıtta o yere gelinen günler ve saatler; dosyaya ulaşılamazsa nil.
+    func visits(_ id: String, at spot: Spot) async -> (days: [String], times: [SpotTime])? {
         let folder = Self.folder
         return await Task.detached(priority: .utility) {
-            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }?.days(at: spot) }
+            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }.map { ($0.days(at: spot), $0.times(at: spot)) } }
         }.value
     }
 

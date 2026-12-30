@@ -69,12 +69,62 @@ public struct Spot: Hashable, Sendable {
         return out
     }
 
+    /// Buraya girilip çıkılan anlar. Ölçümler seyrekse an, hızla orantılı bulunur.
+    public func times(_ line: [(t: Double, lat: Double, lon: Double)]) -> [SpotTime] {
+        let k = 111_195.0, c = k * cos(lat * .pi / 180)
+        var out: [SpotTime] = []
+        guard var a = line.first else { return [] }
+        if line.count == 1 { return contains(a.lat, a.lon) ? [SpotTime(from: a.t, to: a.t)] : [] }
+        for b in line.dropFirst() {
+            defer { a = b }
+            let ax = (a.lon - lon) * c, ay = (a.lat - lat) * k, bx = (b.lon - lon) * c, by = (b.lat - lat) * k
+            guard b.t >= a.t, Self.passes(ax, ay, bx, by, radius) else { continue }
+            let dx = bx - ax, dy = by - ay, l = hypot(dx, dy)
+            var from = a.t, to = b.t
+            if l > 0 {
+                let mid = -(ax * dx + ay * dy) / l, half = max(0, radius * radius - max(0, ax * ax + ay * ay - mid * mid)).squareRoot()
+                from = a.t + (b.t - a.t) * max(0, min(1, (mid - half) / l))
+                to = a.t + (b.t - a.t) * max(0, min(1, (mid + half) / l))
+            }
+            out.append(SpotTime(from: from, to: to))
+        }
+        return SpotTime.merged(out)
+    }
+
+    /// Telefonun gününde; `air`: uçuşlar, altındaki yere gelinmiş sayılmaz.
+    public func times(_ track: [Segment], air: [SpotTime] = []) -> [SpotTime] {
+        SpotTime.merged(track.flatMap { s in
+            times(s.points.filter { p in !air.contains { p.t > $0.from && p.t < $0.to } }.map { ($0.t, $0.lat, $0.lon) })
+        })
+    }
+
     /// Başlangıç noktası, a–b parçasına `r`'den yakın mı.
     static func passes(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double, _ r: Double) -> Bool {
         let dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy
         guard l2 <= hop * hop else { return ax * ax + ay * ay <= r * r || bx * bx + by * by <= r * r }
         let u = l2 > 0 ? max(0, min(1, -(ax * dx + ay * dy) / l2)) : 0, x = ax + u * dx, y = ay + u * dy
         return x * x + y * y <= r * r
+    }
+}
+
+/// Bir yerde bulunulan aralık.
+public struct SpotTime: Equatable, Sendable {
+    public var from: Double
+    public var to: Double
+    public init(from: Double, to: Double) { self.from = from; self.to = to }
+
+    /// Çemberin kenarında gidip gelmek ayrı ayrı geliş sayılmaz: 10 dakikadan kısa ara birleşir.
+    public static func merged(_ all: [SpotTime]) -> [SpotTime] {
+        var out: [SpotTime] = []
+        for x in all.sorted(by: { $0.from < $1.from }) {
+            if let l = out.last, x.from - l.to < 600 { out[out.count - 1].to = max(l.to, x.to) } else { out.append(x) }
+        }
+        return out
+    }
+
+    /// Yalnızca o güne düşen kısımlar.
+    public static func within(_ all: [SpotTime], from: Double, to: Double) -> [SpotTime] {
+        all.compactMap { $0.to < from || $0.from >= to ? nil : SpotTime(from: max($0.from, from), to: min($0.to, to)) }
     }
 }
 
@@ -89,6 +139,9 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
     /// Orada durulan süre; yalnızca telefonun günlerinde bilinir.
     public var seconds = 0.0
     public var origin: Origin
+    /// Durulan ya da fotoğraf çekilen saatler. Yalnızca geçilen yerin saati izden
+    /// ya da dosyadan bulunur (`Spot.times`), burada boştur.
+    public var times: [SpotTime] = []
     public var id: String { until == nil ? day : "\(day)|\(origin)" }
 
     /// Yeniden eskiye; her gün bir kez. Telefonun günü yeğlenir (duruşu da bilir).
@@ -100,8 +153,8 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
         cal.timeZone = timeZone
         var found: [String: SpotVisit] = [:], spans: [SpotVisit] = []
         for d in days {
-            let s = d.stays.filter { spot.contains($0.lat, $0.lon) }.reduce(0) { $0 + $1.to - $1.from }
-            if s > 0 || (lines[d.day] ?? []).contains(where: spot.touches) { found[d.day] = SpotVisit(day: d.day, seconds: s, origin: .phone) }
+            let stays = d.stays.filter { spot.contains($0.lat, $0.lon) }, s = stays.reduce(0) { $0 + $1.to - $1.from }
+            if s > 0 || (lines[d.day] ?? []).contains(where: spot.touches) { found[d.day] = SpotVisit(day: d.day, seconds: s, origin: .phone, times: s > 0 ? SpotTime.merged(stays.map { SpotTime(from: $0.from, to: $0.to) }) : []) }
         }
         for r in records {
             guard let s = First.span(r, cal), r.ground.contains(where: spot.touches) else { continue }
@@ -109,12 +162,20 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
                 for d in days where found[d] == nil { found[d] = SpotVisit(day: d, origin: .record(r.id)) }
             } else { spans.append(SpotVisit(day: s.day, until: s.until, origin: .record(r.id))) }
         }
-        for p in photos where found[p.day] == nil && p.stops.contains(where: { spot.contains($0.lat, $0.lon) }) { found[p.day] = SpotVisit(day: p.day, origin: .photo) }
+        for p in photos where found[p.day] == nil {
+            let here = p.stops.filter { spot.contains($0.lat, $0.lon) }
+            if !here.isEmpty { found[p.day] = SpotVisit(day: p.day, origin: .photo, times: SpotTime.merged(here.map { SpotTime(from: $0.from, to: $0.to) })) }
+        }
         return (Array(found.values) + spans).sorted { ($0.day, $0.id) > ($1.day, $1.id) }
     }
 }
 
 extension GPXReader {
+    /// Dosyada o yerde bulunulan saatler; uçuş ve saatsiz nokta sayılmaz.
+    public func times(at spot: Spot) -> [SpotTime] {
+        SpotTime.merged(Clean.pieces(segments).filter { !$0.air }.flatMap { p in spot.times(p.points.compactMap { q in q.t.map { ($0, q.lat, q.lon) } }) })
+    }
+
     /// Çok günlük dosyada o yere gelinen günler; uçuş sayılmaz.
     public func days(at spot: Spot, timeZone: TimeZone = .current) -> [String] {
         var cal = Calendar(identifier: .gregorian), out = Set<String>()

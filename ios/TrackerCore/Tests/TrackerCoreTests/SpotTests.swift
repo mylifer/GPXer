@@ -31,6 +31,24 @@ import Testing
         #expect(abs(far(Spot(lat: 41, lon: 29, radius: 2000).near(path([(-9000, 0), (-3000, 0), (3000, 0), (9000, 0)]))[0]) - 6000) < 2)
     }
 
+    @Test func timesOfPassing() {
+        let s = Spot(lat: 41, lon: lon(0), radius: 100)
+        // Saniyede 10 m: ölçümler seyrek de olsa giriş ve çıkış anı bulunur.
+        let go: [(t: Double, lat: Double, lon: Double)] = [(0, 41, lon(-1000)), (200, 41, lon(1000))]
+        let a = s.times(go)
+        #expect(a.count == 1 && abs(a[0].from - 90) < 0.5 && abs(a[0].to - 110) < 0.5)
+        // Bir saat sonra dönüş ayrı geliştir; kenarda gidip gelmek değildir.
+        let back: [(t: Double, lat: Double, lon: Double)] = go + [(3600, 41, lon(1000)), (3800, 41, lon(-1000))]
+        #expect(s.times(back).count == 2 && s.times(back).last!.from > 3600)
+        #expect(s.times([(0, 41, lon(0)), (60, 41, lon(150)), (120, 41, lon(0))]).count == 1)
+        #expect(s.times([(0, 41, lon(500)), (60, 41, lon(900))]).isEmpty && s.times([(t: Double, lat: Double, lon: Double)]()).isEmpty)
+        // Durup beklemek sürer; uçuşta altından geçilmez.
+        #expect(s.times([(0, 41, lon(0)), (5000, 41, lon(0))]) == [SpotTime(from: 0, to: 5000)])
+        let track = [Segment(gap: nil, points: go.map { TrackPoint(t: $0.t, lat: $0.lat, lon: $0.lon, ele: nil, acc: 5, motion: .automotive, role: .move, hr: nil) } )]
+        #expect(s.times(track).count == 1 && s.times(track, air: [SpotTime(from: -1, to: 201)]).isEmpty)
+        #expect(SpotTime.within([SpotTime(from: 50, to: 150)], from: 100, to: 200) == [SpotTime(from: 100, to: 150)])
+    }
+
     @Test func lineTouches() {
         let s = Spot(lat: 41, lon: lon(500), radius: 100)
         // Noktaları uzakta olsa da çizgi üstünden geçiyor.

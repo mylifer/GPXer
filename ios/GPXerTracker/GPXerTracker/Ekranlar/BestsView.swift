@@ -121,7 +121,7 @@ struct BestsView: View {
         for i in s.rows.indices {
             let m = s.rows[i].mark
             guard m.until != nil, case .record(let id) = m.origin else { continue }
-            if let d = await archive.days(id, at: Spot(lat: m.lat, lon: m.lon))?.first { s.rows[i].mark.day = d; s.rows[i].mark.until = nil }
+            if let d = await archive.visits(id, at: Spot(lat: m.lat, lon: m.lon))?.days.first { s.rows[i].mark.day = d; s.rows[i].mark.until = nil }
             guard !Task.isCancelled else { return }
         }
         sums = s
