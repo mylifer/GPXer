@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.10
+- Yavaş yürürken kısa durunca yürüyüş artık "araç" yazılmaz.
+- Telefon kapalıyken geçen saatler yürüyüş sayılmaz, duruş olarak kalır.
+- Uzun beklemeler (havalimanı gibi) daha doğru ayrılır. Eski günler ilk açılışta bir kez yeniden hesaplanır.
+
 0.21.9
 - Buraya Ne Zaman Geldim: ilk ve son gelişin saati üstteki kartta da yazar.
 

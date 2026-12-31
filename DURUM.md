@@ -4,7 +4,7 @@
 
 ## Son durum (31 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.10** (derleme 69) gönderiliyor. Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
+- **Şu an:** iPhone **0.21.10** (derleme 69) TestFlight'a yükleniyor (sonucuna bakılacak). Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
   - **Kayıt iyi:** 2477 kesin araç ölçümünün çizgiye uzaklığı ortanca 2,4 m, %95'i 7 m altında; kesik çizgi yok; ısı en çok 1.
   - 09.48-12.24 kayıt yok: pil %1'di, telefon kapandı. Bizden değil.
   - **İki yanlış etiket düzeldi:** yavaş yürüyüş "araç" yazılıyordu (kısa duruşun yanındaki 1 sn'lik sıçrama, `DayFlow.smooth(under: 10)`; 2,1 m/sn'den hızlı "yürüyüş" araca katılır);
