@@ -4,11 +4,9 @@
 
 ## Son durum (31 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" iki kez kaldı, belirtiler ayrı: ilkinde (52983269076) uygulama
-  Metal harita çizerken çöktü, yığında bizim kod yok; ikincisinde (52984389300) `simctl` kapatma ve açma komutlarına dakikalarca yanıt vermedi. İkisinde de konum saniyede
-  bir geliyordu, `SignalGuard` devreye girmedi; aynı donma sabah 0.21.9 kodunda da vardı. **Üçüncüsü de kaldı** (açma komutu yanıtsız). Mac
-  görüntüsü dünküyle aynı, o yüzden ortama yüklenmedi: eski kod (0.21.10, iş 52980627527) aynı denemeden yeniden geçiriliyor, yeni kodunkine de takılan süreci yazan
-  teşhis (`teshis`, ios.yml) eklendi. Eski geçer yeni kalırsa hata 0.21.11'de (`Recorder.renew`/`SecondRequest`), ikisi de kalırsa benzeticidedir. Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
+- **Şu an:** iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" **geçti** (iş 52993424337). Önce üç kez kalmıştı (bir çökme, iki
+  yanıtsız açılış). Yan yana denendi: eski kod (0.21.10) da yeni kod da geçti; 0.21.9'un gece ekranları ise iki kez aynı biçimde kaldı ve çökme raporunda nedeni yazıyor:
+  "Connection to SimMetalHost was lost", benzeticinin çizim programı (telefonda yoktur). Yine olursa ios.yml'deki `teshis` takılan süreci yazar. Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
   - **Bulunan:** bütün Türkiye'nin tünel verisiyle karşılaştırıldı (burada, çevrimdışı). Kopmaların çoğu kısa bir tünelde ya da uzun uykudan
     sonra başlıyor; asıl sorun **sonrası**: telefon uyduyu 1,5-14 dk geri bulamıyor (30 Aralık 03.52-04.06: en üst güçte 12 km uydusuz).
     Uygulama o sırada ayakta ve yalnızca bekliyordu. 5 uzun kopma, GPS isteği başka nedenle yenilendiği an bitti (05.18, 08.37, 18.33, 14.48...).
@@ -21,7 +19,7 @@
   - **İki yanlış etiket düzeldi:** yavaş yürüyüş "araç" yazılıyordu (kısa duruşun yanındaki 1 sn'lik sıçrama, `DayFlow.smooth(under: 10)`; 2,1 m/sn'den hızlı "yürüyüş" araca katılır);
     telefon kapalıyken geçen 2,5 saat yürüyüş sayılıyordu (`Engine.leaving`). `engineVersion` 12. Eski günlüklerde de iyileştirdi (30 Aralık'ta 19 dk'lık bekleme).
   - Araçta uydu iki kez koptu, en üst güçte: 15.58.27-16.00.17 ve 16.26-16.27 (yoldan tamamlandı). İlki 600 m'lik tünel.
-  - 31 Aralık gece denemesinde (52939824172) Dynamic Island ve açık tema ekranları benzetici donduğu için kaldı; uygulama hatası değil, yeniden çalıştırılınca Dynamic Island geçti (açık tema sürüyor).
+  - 31 Aralık gece denemesinde (52939824172) Dynamic Island ve açık tema ekranları benzetici donduğu için kaldı; uygulama hatası değil, yeniden çalıştırılınca Dynamic Island geçti, açık tema aynı benzetici arızasıyla yine kaldı; bu geceki denemeye bakılacak.
 - **0.21.10'da:** aynı ekranda "Burada durdunuz" kesiliyordu, saat varsa yalnızca saat yazar. Benzeticideki
   uydurma arşivin dosyaları yok, bilgisayar kayıtlarında saat orada görünmez (dosyadan okuma birim testinde).
 - iPhone **0.21.9** (derleme 68) TestFlight'ta ("Kayıt ve veri" geçti, iş 52821161392): aynı ekranda İlk/Son Geliş kartına da saat (kart yarı boydayken satırlar görünmüyordu).
