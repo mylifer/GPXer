@@ -4,7 +4,7 @@
 
 ## Son durum (31 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.11** (derleme 70) gönderiliyor. Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
+- **Şu an:** iPhone **0.21.11** (derleme 70) TestFlight'a yükleniyor (sonucuna bakılacak). Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
   - **Bulunan:** bütün Türkiye'nin tünel verisiyle karşılaştırıldı (burada, çevrimdışı). Kopmaların çoğu kısa bir tünelde ya da uzun uykudan
     sonra başlıyor; asıl sorun **sonrası**: telefon uyduyu 1,5-14 dk geri bulamıyor (30 Aralık 03.52-04.06: en üst güçte 12 km uydusuz).
     Uygulama o sırada ayakta ve yalnızca bekliyordu. 5 uzun kopma, GPS isteği başka nedenle yenilendiği an bitti (05.18, 08.37, 18.33, 14.48...).

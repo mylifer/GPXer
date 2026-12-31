@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.11
+- Yolda uydu kesilince (tünel çıkışı, uzun duruştan sonra) uygulama artık beklemez, GPS'ten yeniden ister; gelene kadar iki ayrı yolla dener.
+- Her denemenin sonucu ham günlüğe yazılır.
+
 0.21.10
 - Yavaş yürürken kısa durunca yürüyüş artık "araç" yazılmaz.
 - Telefon kapalıyken geçen saatler yürüyüş sayılmaz, duruş olarak kalır.
