@@ -4,12 +4,19 @@
 
 ## Son durum (31 Aralık 2026)
 
-- **Şu an:** iPhone **0.21.10** (derleme 69) TestFlight'a yükleniyor (sonucuna bakılacak). Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
+- **Şu an:** iPhone **0.21.11** (derleme 70) gönderiliyor. Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
+  - **Bulunan:** bütün Türkiye'nin tünel verisiyle karşılaştırıldı (burada, çevrimdışı). Kopmaların çoğu kısa bir tünelde ya da uzun uykudan
+    sonra başlıyor; asıl sorun **sonrası**: telefon uyduyu 1,5-14 dk geri bulamıyor (30 Aralık 03.52-04.06: en üst güçte 12 km uydusuz).
+    Uygulama o sırada ayakta ve yalnızca bekliyordu. 5 uzun kopma, GPS isteği başka nedenle yenilendiği an bitti (05.18, 08.37, 18.33, 14.48...).
+  - **Çözüm:** `SignalGuard` isteği kendisi yeniler (ios/README, "Uydu bekçisi"). Gerçek günlüklerde günde 8-62 kez çalışırdı; Avrasya Tüneli'nde susar.
+  - **Kanıtlanmadı:** yenilemenin uyduyu geri getirdiği ancak telefonda görülür. Sonraki günlükte "gps yenilendi" ve "uydu döndü" satırlarına bak:
+    süreler kısalmadıysa sıradaki şüpheli arka plan oturumunun kapalı olması (`hidesMark`, 0.10.6'dan beri) ve `automotiveNavigation`.
+- iPhone **0.21.10** (derleme 69) TestFlight'a yükleniyor (sonucuna bakılacak). Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
   - **Kayıt iyi:** 2477 kesin araç ölçümünün çizgiye uzaklığı ortanca 2,4 m, %95'i 7 m altında; kesik çizgi yok; ısı en çok 1.
   - 09.48-12.24 kayıt yok: pil %1'di, telefon kapandı. Bizden değil.
   - **İki yanlış etiket düzeldi:** yavaş yürüyüş "araç" yazılıyordu (kısa duruşun yanındaki 1 sn'lik sıçrama, `DayFlow.smooth(under: 10)`; 2,1 m/sn'den hızlı "yürüyüş" araca katılır);
     telefon kapalıyken geçen 2,5 saat yürüyüş sayılıyordu (`Engine.leaving`). `engineVersion` 12. Eski günlüklerde de iyileştirdi (30 Aralık'ta 19 dk'lık bekleme).
-  - Araçta uydu iki kez koptu, en üst güçte: 15.58.27-16.00.17 ve 16.26-16.27 (yoldan tamamlandı). **Nedeni yine bilinmiyor**; eski kaydediciyle yan yana deneme bekleniyor.
+  - Araçta uydu iki kez koptu, en üst güçte: 15.58.27-16.00.17 ve 16.26-16.27 (yoldan tamamlandı). İlki 600 m'lik tünel.
   - 31 Aralık gece denemesinde (52939824172) Dynamic Island ve açık tema ekranları benzetici donduğu için kaldı; uygulama hatası değil, yeniden çalıştırılacak.
 - **0.21.10'da:** aynı ekranda "Burada durdunuz" kesiliyordu, saat varsa yalnızca saat yazar. Benzeticideki
   uydurma arşivin dosyaları yok, bilgisayar kayıtlarında saat orada görünmez (dosyadan okuma birim testinde).

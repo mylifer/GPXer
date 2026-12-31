@@ -45,6 +45,10 @@ final class Recorder: NSObject {
     /// Hız taşıyan (uydudan gelen) son ölçüm; kopmanın süresi bundan bilinir.
     @ObservationIgnored private var lastSatellite: (t: Double, moving: Bool)?
     @ObservationIgnored private var fromCar = false
+    /// Uydu gelmeyince isteği yeniler (bkz. `renew`).
+    @ObservationIgnored private var signal = SignalGuard()
+    @ObservationIgnored private var wantedAccuracy = kCLLocationAccuracyBest
+    @ObservationIgnored private var helper: SecondRequest?
     @ObservationIgnored private var fence: (lat: Double, lon: Double)?
     @ObservationIgnored private var altimeterOn = false
     /// Uykuda tek basınç ölçümü alınıyor.
@@ -173,6 +177,8 @@ final class Recorder: NSObject {
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopMonitoringVisits()
         for r in manager.monitoredRegions { manager.stopMonitoring(for: r) }
+        helper?.end(); helper = nil
+        signal = SignalGuard()
         activity.stopActivityUpdates()
         setAltimeter(false)
         background?.invalidate(); background = nil
@@ -369,18 +375,20 @@ final class Recorder: NSObject {
                 // Tamamen durdurulmaz: durdurulan konum arka planda yeniden
                 // başlatılamayabilir ve uygulama uyutulur.
                 let hidden = hidesMark
-                manager.desiredAccuracy = hidden ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyThreeKilometers
+                wantedAccuracy = hidden ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyThreeKilometers
                 manager.distanceFilter = hidden ? kCLDistanceFilterNone : 200
                 store.flush()
             case .flight:
-                manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+                wantedAccuracy = kCLLocationAccuracyNearestTenMeters
                 manager.distanceFilter = kCLDistanceFilterNone
             case .probe, .foot, .vehicle:
-                manager.desiredAccuracy = hot ? kCLLocationAccuracyNearestTenMeters : top ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
+                wantedAccuracy = hot ? kCLLocationAccuracyNearestTenMeters : top ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyBest
                 manager.distanceFilter = kCLDistanceFilterNone
             }
+            manager.desiredAccuracy = wantedAccuracy
             schedule(every: want == .sleep ? 60 : 15)
         }
+        if let n = signal.check(t: now, awake: want != .sleep && want != .flight && !engine.isAirborne, moving: !engine.isResting || engine.isDriving) { renew(n) }
         updateFence()
         // Aynı değer yeniden yazılmaz: her yazış, uygulama arkadayken de ekranı baştan kurdurur.
         if mode != want { mode = want }
@@ -389,6 +397,38 @@ final class Recorder: NSObject {
         if motion != engine.motion { motion = engine.motion }
         publish()
         live()
+    }
+
+    /// Uydu yolda gelmiyor: GPS'ten yeniden istenir. Konum hiç durdurulmaz,
+    /// yoksa sistem uygulamayı uyutabilir; hangi yolun işe yaradığı günlüğe yazılır.
+    private func renew(_ n: SignalGuard.Nudge) {
+        store.append(.note(t: now, text: "gps yenilendi: \(n.rawValue), ısı \(ProcessInfo.processInfo.thermalState.rawValue)", launch: false))
+        switch n {
+        case .dip:
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.recording else { return }
+                    self.manager.desiredAccuracy = self.wantedAccuracy
+                }
+            }
+        case .second:
+            helper?.end()
+            let h = SecondRequest { [weak self] in self?.helped($0) }
+            helper = h
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+                MainActor.assumeIsolated {
+                    h.end()
+                    if self?.helper === h { self?.helper = nil }
+                }
+            }
+        }
+    }
+
+    /// İkinci isteğin uydudan bulduğu konum; asıl istek de bulduysa yinelenmez.
+    private func helped(_ l: CLLocation) {
+        guard recording, l.speed >= 0, l.horizontalAccuracy > 0, l.timestamp.timeIntervalSince1970 > (lastSatellite?.t ?? 0) + 2 else { return }
+        locationManager(manager, didUpdateLocations: [l])
     }
 
     private func schedule(every s: Double) {
@@ -672,9 +712,16 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
     /// Yolda uydu kopup dönünce o anki koşullar günlüğe yazılır (konum içermez):
     /// kopmanın telefonun durumuyla ilgisi ancak böyle anlaşılır.
     private func noteSignal(_ l: CLLocation) {
-        guard l.speed >= 0, l.horizontalAccuracy > 0 else { return }
+        guard l.speed >= 0, l.horizontalAccuracy > 0 else {
+            signal.fix(t: l.timestamp.timeIntervalSince1970, acc: l.horizontalAccuracy, satellite: false)
+            return
+        }
         let t = l.timestamp.timeIntervalSince1970, car = l.sourceInformation?.isProducedByAccessory ?? false
         if car != fromCar { fromCar = car; jot(car ? "konum: araçtan (CarPlay)" : "konum: telefondan") }
+        if let r = signal.fix(t: t, acc: l.horizontalAccuracy, satellite: true) {
+            jot("uydu döndü: \(Int(r.lost)) sn sonra, \(r.nudges). yenileme (\(r.kind.rawValue)) üstünden \(Int(r.after)) sn")
+            helper?.end(); helper = nil
+        }
         if let s = lastSatellite, s.moving, appliedMode != .sleep, t - s.t >= 10 {
             let p = ProcessInfo.processInfo
             jot("uydu koptu: \(Int(t - s.t)) sn, güç \(appliedTop ? "en üst" : "olağan"), \(sceneActive ? "önde" : "arkada"), ekran \(UIApplication.shared.isProtectedDataAvailable ? "açık" : "kilitli"), ısı \(p.thermalState.rawValue), düşük güç \(p.isLowPowerModeEnabled ? "açık" : "kapalı")")
@@ -706,4 +753,31 @@ extension Recorder: @preconcurrency CLLocationManagerDelegate {
         guard recording, (error as? CLError)?.code != .locationUnknown else { return }
         send(.note(t: now, text: "hata: \(error.localizedDescription)", launch: false))
     }
+}
+
+/// Asıl istekten bağımsız, kısa süreli ikinci konum isteği.
+@MainActor
+private final class SecondRequest: NSObject, @preconcurrency CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let found: (CLLocation) -> Void
+
+    init(found: @escaping (CLLocation) -> Void) {
+        self.found = found
+        super.init()
+        manager.delegate = self
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.activityType = .otherNavigation
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.allowsBackgroundLocationUpdates = true
+        manager.startUpdatingLocation()
+    }
+
+    func end() {
+        manager.stopUpdatingLocation()
+        manager.delegate = nil
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { locations.forEach(found) }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }

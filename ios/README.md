@@ -75,6 +75,11 @@ algılayıcısı araca bindiğini iki dakika geç söyleyebildiği için hızdan
 beş dakika sürer. Yürürken, Düşük Güç Modu'nda ve telefon kapanma sınırına kadar ısınınca (`critical`) istenmez. Uydu kopup dönünce
 süresi ve o anki koşullar ham günlüğe yazılır ("uydu koptu: …").
 
+**Uydu bekçisi** (`SignalGuard`): yolda uydu 12 saniye (uykudan yeni kalkıldıysa 35) gelmezse GPS isteği yenilenir;
+sonra 30, 45, 60 ve 90 saniyede bir, sırayla iki yolla: güç 3 saniye düşürülüp geri verilir ("kıs-aç") ya da 25
+saniyelik ayrı bir istek açılır ("ikinci istek"). Uzun tünelde telefon konumu saniye saniye kendisi sürdürürken
+dokunulmaz. Günlükte "gps yenilendi: …" ve "uydu döndü: …" satırları hangisinin işe yaradığını gösterir.
+
 **Arkada telefonu yormaz.** Kayıt sürerken iOS uygulamayı uyutmaz; bu yüzden
 ekrana ait her iş uygulama arkaya geçince durur: harita bellekten kalkar, arşiv
 okuma bekler, ekran değerleri yalnızca değişince yazılır. Aktarma, özet ve yedek
