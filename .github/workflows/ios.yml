@@ -102,7 +102,15 @@ jobs:
           sleep 100
           # simctl yanıtsız kalabiliyor: süre sınırı, sonra bir kez daha.
           sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          sim() { sinirli 120 xcrun simctl "$@" || { echo "yanıtsız: $1" >&2; sleep 15; sinirli 180 xcrun simctl "$@"; }; }
+          # Yanıtsız kalınca o an kimin takıldığı yazılır: uygulama mı, benzetici mi.
+          teshis() {
+            uptime; memory_pressure 2>/dev/null | tail -1
+            ps -Ao pid,%cpu,%mem,etime,command -r | head -14 | cut -c1-150
+            for p in $(pgrep -x GPXerTracker) $(pgrep -x SpringBoard); do
+              echo "-- $p"; sinirli 60 sample "$p" 2 -mayDie 2>/dev/null | grep -A45 "Call graph" | cut -c1-170
+            done
+          }
+          sim() { sinirli 120 xcrun simctl "$@" || { echo "yanıtsız: $1" >&2; teshis >&2 || true; sleep 15; sinirli 180 xcrun simctl "$@"; }; }
           mkdir -p out
           sim io "$UDID" screenshot out/kayit.png
           # Widget durumu paylaşılan kapta olmalı (konum içermez).
