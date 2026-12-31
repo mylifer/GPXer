@@ -2,11 +2,17 @@
 
 > Kalıcı kurallar `AGENTS.md`'de; burada nerede kaldığımız yazar.
 
-## Son durum (30 Aralık 2026)
+## Son durum (31 Aralık 2026)
 
-- **Yayımlanmamış:** aynı ekranda "Burada durdunuz" kesiliyordu, saat varsa yalnızca saat yazar; sonraki sürümle çıkar. Benzeticideki
+- **Şu an:** iPhone **0.21.10** (derleme 69) gönderiliyor. Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
+  - **Kayıt iyi:** 2477 kesin araç ölçümünün çizgiye uzaklığı ortanca 2,4 m, %95'i 7 m altında; kesik çizgi yok; ısı en çok 1.
+  - 09.48-12.24 kayıt yok: pil %1'di, telefon kapandı. Bizden değil.
+  - **İki yanlış etiket düzeldi:** yavaş yürüyüş "araç" yazılıyordu (kısa duruşun yanındaki 1 sn'lik sıçrama, `DayFlow.smooth(under: 10)`);
+    telefon kapalıyken geçen 2,5 saat yürüyüş sayılıyordu (`Engine.leaving`). `engineVersion` 12. Eski günlüklerde de iyileştirdi (30 Aralık'ta 19 dk'lık bekleme).
+  - Araçta uydu iki kez koptu, en üst güçte: 15.58.27-16.00.17 ve 16.26-16.27 (yoldan tamamlandı). **Nedeni yine bilinmiyor**; eski kaydediciyle yan yana deneme bekleniyor.
+- **0.21.10'da:** aynı ekranda "Burada durdunuz" kesiliyordu, saat varsa yalnızca saat yazar. Benzeticideki
   uydurma arşivin dosyaları yok, bilgisayar kayıtlarında saat orada görünmez (dosyadan okuma birim testinde).
-- **Şu an:** iPhone **0.21.9** (derleme 68) TestFlight'ta ("Kayıt ve veri" geçti, iş 52821161392): aynı ekranda İlk/Son Geliş kartına da saat (kart yarı boydayken satırlar görünmüyordu).
+- iPhone **0.21.9** (derleme 68) TestFlight'ta ("Kayıt ve veri" geçti, iş 52821161392): aynı ekranda İlk/Son Geliş kartına da saat (kart yarı boydayken satırlar görünmüyordu).
 - iPhone **0.21.8** (derleme 67) TestFlight'ta: "Buraya Ne Zaman Geldim?" satırlarında saat (kullanıcı istedi). Geçilen günün saati
   izden, bilgisayar kaydınınki dosyasından, satır ekrana gelince ve teker teker okunarak bulunur (`Spot.times`).
 - iPhone **0.21.7** (derleme 66) TestFlight'ta ("Kayıt ve veri" geçti); **0.21.6** (derleme 65) TestFlight'a yüklendi ("Kayıt ve veri" geçti).

@@ -444,6 +444,7 @@ public struct Engine: Sendable {
         // Kayıt zaten yürürken başlamışsa başta duruş yoktur.
         if firstAnchor, let s = motionSince, let r = restSince, s <= r, first.t - r < 300 { t = r }
         if far > FlightSense.away / 2, let l = sense.takeoff, l < first.t { t = max(l, restSince ?? l) }
+        t = leaving(t, first, far)
         let gap = gapReason(from: (a.lat, a.lon, t), to: first)
         if let o = outing, first.t - o.left > Self.outingTime { outing = nil }
         if outing == nil, far < Self.outingReach {
@@ -456,6 +457,16 @@ public struct Engine: Sendable {
         if far > 500 { breakSegment(gap) }
         land(at: first, gap)
         for f in move { movingFix(f) }
+    }
+
+    /// Çıkış anı, alınan yola uymalı. Telefon kapalıyken geçen saatler yolda geçmiş
+    /// sayılmaz; 40 metre de bir anda alınmaz (yürüyüş araç sanılıyordu).
+    private func leaving(_ t: Double, _ first: Fix, _ far: Double) -> Double {
+        guard far <= 500 else { return t }
+        let since = restSince ?? t
+        if first.t - t > 900 { return max(t, first.t - max(60, far / 0.5)) }
+        guard motion == .walking || motion == .running else { return t }
+        return max(min(t, first.t - min(60, far / max(first.speed ?? 0, 1.5))), min(t, since))
     }
 
     private mutating func relocate() {

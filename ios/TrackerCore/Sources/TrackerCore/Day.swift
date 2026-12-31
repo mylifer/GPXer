@@ -57,6 +57,8 @@ public enum DayFlow {
         // Konumun sıçraması ya da geç başlayan çizgi birkaç yüz metrelik "uçuş" yazdırmasın.
         for i in raw.indices where raw[i].kind == .trip(.flight) && raw[i].distance < 5000 { raw[i].kind = .trip(.vehicle) }
         merge(&raw)
+        // Duruş yerine birkaç saniyelik sıçrama tür belirlemesin; kısa duruş türünü ondan alıyordu.
+        smooth(&raw, under: 10, short: 0)
         absorbShortStays(&raw)
         smooth(&raw)
         for i in raw.indices {
@@ -151,11 +153,11 @@ public enum DayFlow {
     }
 
     /// Kısa tür değişimleri (ışıkta yavaşlayan araç) komşusuna katılır.
-    private static func smooth(_ a: inout [DayItem]) {
+    private static func smooth(_ a: inout [DayItem], under: Double = 120, short: Double = 100) {
         while let i = a.indices.filter({ i in
             guard isTrip(a[i]), a[i].kind != .trip(.flight) else { return false }
             let near = (i > 0 && isTrip(a[i - 1])) || (i + 1 < a.count && isTrip(a[i + 1]))
-            return near && (a[i].duration < 120 || (a[i].kind == .trip(.foot) && a[i].distance < 100))
+            return near && (a[i].duration < under || (a[i].kind == .trip(.foot) && a[i].distance < short))
         }).min(by: { a[$0].duration < a[$1].duration }) {
             let l = i > 0 && isTrip(a[i - 1]) ? a[i - 1] : nil, r = i + 1 < a.count && isTrip(a[i + 1]) ? a[i + 1] : nil
             a[i].kind = (l?.duration ?? -1) >= (r?.duration ?? -1) ? l!.kind : r!.kind

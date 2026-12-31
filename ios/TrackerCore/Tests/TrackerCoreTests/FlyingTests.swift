@@ -184,6 +184,32 @@ struct RoadBridgeTests {
         #expect(top([p(2000, 15_000, 160, 200)]) < 20)
     }
 
+    /// Yürürken iki dakika durulunca çizgi durulan yere bir saniyede atlar: bu araç değildir.
+    @Test func pauseDoesNotTurnAWalkIntoADrive() {
+        func p(_ t: Double, _ x: Double, _ m: MotionKind, _ r: TrackPoint.Role) -> TrackPoint { TrackPoint(t: t, lat: 41, lon: 29 + x / Simulator.kx, ele: nil, acc: 3, motion: m, role: r) }
+        var a = [p(0, 0, .stationary, .arrive), p(1000, 0, .stationary, .depart), p(1000.01, 38, .walking, .move)]
+        for i in 1...10 { a.append(p(1000 + Double(i) * 10, 38 + Double(i) * 11, .walking, .move)) }
+        a += [p(1101, 164, .stationary, .arrive), p(1228, 164, .stationary, .depart), p(1232, 192, .walking, .move)]
+        for i in 1...20 { a.append(p(1232 + Double(i) * 10, 192 + Double(i) * 10, .walking, .move)) }
+        #expect(DayFlow.items([Segment(points: a)]).map(\.kind) == [.stay, .trip(.foot)])
+    }
+
+    /// Telefon üç saat kapalı kaldı, biraz ötede açılıp araçla yola çıkıldı: o süre yürüyüş değildir.
+    @Test func hoursSwitchedOffAreNotAWalk() {
+        var e = Engine(), t = 1_700_000_000.0
+        func fix(_ x: Double, _ v: Double?) { e.handle(.fix(Fix(t: t, lat: 41, lon: 29 + x / Simulator.kx, acc: 5, speed: v, speedAcc: v == nil ? nil : 0.3))) }
+        e.handle(.motion(t: t, kind: .stationary, since: t))
+        for _ in 0..<900 { t += 1; fix(0, 0) }
+        t += 10_800
+        e.handle(.note(t: t, text: "açıldı", launch: true))
+        let on = t
+        for _ in 0..<5 { t += 10; fix(220, nil) }
+        for i in 0..<300 { t += 1; fix(220 + Double(i) * 12, 12) }
+        let r = DayFlow.items(e.snapshot())
+        #expect(r.first?.kind == .stay && r.last?.kind == .trip(.vehicle))
+        #expect(on - (r.first?.to ?? 0) < 600)
+    }
+
     /// Yolda uydu kopunca GPS yarım saat boyunca hiç uyumaz.
     @Test func gpsStaysAwakeWhileDrivingBlind() {
         var e = Engine(), t = 1_700_000_000.0
