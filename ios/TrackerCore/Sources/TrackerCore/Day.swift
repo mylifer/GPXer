@@ -152,12 +152,13 @@ public enum DayFlow {
         merge(&a)
     }
 
-    /// Kısa tür değişimleri (ışıkta yavaşlayan araç) komşusuna katılır.
+    /// Kısa tür değişimleri (ışıkta yavaşlayan araç) ve yürünemeyecek kadar hızlı
+    /// "yürüyüş" (otoparktan ağır ağır çıkan araç) komşusuna katılır.
     private static func smooth(_ a: inout [DayItem], under: Double = 120, short: Double = 100) {
         while let i = a.indices.filter({ i in
             guard isTrip(a[i]), a[i].kind != .trip(.flight) else { return false }
             let near = (i > 0 && isTrip(a[i - 1])) || (i + 1 < a.count && isTrip(a[i + 1]))
-            return near && (a[i].duration < under || (a[i].kind == .trip(.foot) && a[i].distance < short))
+            return near && (a[i].duration < under || (a[i].kind == .trip(.foot) && short > 0 && (a[i].distance < short || a[i].distance > 2.1 * a[i].duration)))
         }).min(by: { a[$0].duration < a[$1].duration }) {
             let l = i > 0 && isTrip(a[i - 1]) ? a[i - 1] : nil, r = i + 1 < a.count && isTrip(a[i + 1]) ? a[i + 1] : nil
             a[i].kind = (l?.duration ?? -1) >= (r?.duration ?? -1) ? l!.kind : r!.kind

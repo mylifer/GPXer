@@ -194,6 +194,14 @@ struct RoadBridgeTests {
         #expect(DayFlow.items([Segment(points: a)]).map(\.kind) == [.stay, .trip(.foot)])
     }
 
+    /// Algılayıcı türü bilmezken ağır ağır yola çıkan araç yürüyüş sayılmaz.
+    @Test func crawlingOutIsPartOfTheDrive() {
+        func p(_ t: Double, _ x: Double) -> TrackPoint { TrackPoint(t: t, lat: 41, lon: 29 + x / Simulator.kx, ele: nil, acc: 3, motion: .unknown, role: .move) }
+        var a = (0..<25).map { p(Double($0) * 10, Double($0) * 28) }
+        for i in 1...60 { a.append(p(240 + Double(i) * 10, 672 + Double(i) * 120)) }
+        #expect(DayFlow.items([Segment(points: a)]).map(\.kind) == [.trip(.vehicle)])
+    }
+
     /// Telefon üç saat kapalı kaldı, biraz ötede açılıp araçla yola çıkıldı: o süre yürüyüş değildir.
     @Test func hoursSwitchedOffAreNotAWalk() {
         var e = Engine(), t = 1_700_000_000.0
