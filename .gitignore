@@ -11,3 +11,4 @@ ios/**/xcuserdata/
 ios/**/DerivedData/
 # Kişisel konum günlükleri depoya girmez.
 ham-*.jsonl
+__pycache__/

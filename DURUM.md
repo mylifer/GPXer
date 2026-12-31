@@ -11,7 +11,7 @@
   - **Çözüm:** `SignalGuard` isteği kendisi yeniler (ios/README, "Uydu bekçisi"). Gerçek günlüklerde günde 8-62 kez çalışırdı; Avrasya Tüneli'nde susar.
   - **Kanıtlanmadı:** yenilemenin uyduyu geri getirdiği ancak telefonda görülür. Sonraki günlükte "gps yenilendi" ve "uydu döndü" satırlarına bak:
     süreler kısalmadıysa sıradaki şüpheli arka plan oturumunun kapalı olması (`hidesMark`, 0.10.6'dan beri) ve `automotiveNavigation`.
-- iPhone **0.21.10** (derleme 69) TestFlight'a yükleniyor (sonucuna bakılacak). Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
+- iPhone **0.21.10** (derleme 69) TestFlight'ta. Kullanıcı 31 Aralık günlüğünü atıp "iyi kaydediyor mu" dedi. Sonuç:
   - **Kayıt iyi:** 2477 kesin araç ölçümünün çizgiye uzaklığı ortanca 2,4 m, %95'i 7 m altında; kesik çizgi yok; ısı en çok 1.
   - 09.48-12.24 kayıt yok: pil %1'di, telefon kapandı. Bizden değil.
   - **İki yanlış etiket düzeldi:** yavaş yürüyüş "araç" yazılıyordu (kısa duruşun yanındaki 1 sn'lik sıçrama, `DayFlow.smooth(under: 10)`; 2,1 m/sn'den hızlı "yürüyüş" araca katılır);
