@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.14
+- Kayıt Denetimi (gün ekranının altında): telefon, çizdiği yolu kendi kesin ölçümleriyle karşılaştırır. Biten gün kendiliğinden, bugün "Kaydı Denetle" ile denetlenir.
+- Çizginin kaydığı, koptuğu ya da tahmin edildiği yerler saatleriyle listelenir; dokununca haritada gösterilir.
+- "Özeti Gönder" konum içermeyen kısa bir metin paylaşır.
+
 0.21.13
 - Çizgi artık yanlış ya da yandaki yola yapışmaz: telefon yeri kesin biliyorsa çizgi ölçülen yerden geçer.
 - Gidilmeyen sokağa girip çıkan uçlar, kavşağı kesen köşeler ve otopark girişinde donan çizgi düzeldi.
