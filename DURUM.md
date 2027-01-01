@@ -14,6 +14,11 @@
     Türkiye'nin yollarında aramak: yer bulunamadı.
   - **Bilinen sınır:** sokaklar Apple haritasından, çizgi OpenStreetMap yollarından; iki harita yer yer birkaç metre ayrıdır. Çizgiyi kesin GPS'e doğru kaydırmak denenmedi,
     hangisinin doğru olduğu eldeki günlüklerle gösterilemedi.
+- **Sıradaki (kullanıcı 1 Ocak: "Sürekli yeni hata çıkıyor, kökten çözemiyor muyuz?"):** yeni özellik yok, önce sağlamlık. Son 16 sürümün 11'i kayıt ve çizgi düzeltmesiydi;
+  hataları hep kullanıcı ilk gördü. Söz verilen işler:
+  - Uygulama her yolculuktan sonra kendi kaydını denetler: çizginin kesin GPS'ten uzaklığı, kopukluk, imkânsız sıçrama. Özet **konumsuz** sayılardır, kullanıcı ekran/ham günlük yerine onu atar.
+  - Bütün haritalar çizgiyi tek kuraldan alır (şimdi: gün tam, geçmiş `simpleLines`, arşiv `GPXReader.outline` 12 m ve 2 m).
+  - Tahmin edilen kısımlar haritada belli olur.
 - **1 Ocak gece denemesi (53121574758, 0.21.11):** açık tema ve Dynamic Island geçti; koyu tema benzeticide "SpringBoard probably crashed" ile kaldı; "Kartı çekme" ve
   "Kayıt ve veri" bir saatlik süre sınırına takıldı (nedeni bilinmiyor, günlüğü yok). 0.21.12'nin "Kayıt ve veri" sonucuna bak.
 - iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" **geçti** (iş 52993424337). Önce üç kez kalmıştı (bir çökme, iki

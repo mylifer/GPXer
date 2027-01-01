@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.12
+- Ay, geçmiş ve takvim haritalarında telefon kayıtlarının çizgisi sadeleşirken sokağın yanına düşmüyor; gün haritasındaki kadar doğru.
+- Eski günlerin çizgileri ilk açılışta bir kez yeniden hazırlanır.
+
 0.21.11
 - Yolda uydu kesilince (tünel çıkışı, uzun duruştan sonra) uygulama artık beklemez, GPS'ten yeniden ister; gelene kadar iki ayrı yolla dener.
 - Her denemenin sonucu ham günlüğe yazılır.
