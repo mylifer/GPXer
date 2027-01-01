@@ -365,6 +365,8 @@ jobs:
           ekran $T-gun-akis -sekme 0 -gun "$GUN" -buyuk YES -akis YES
           ekran $T-gun-denetim -sekme 0 -gun "$GUN" -buyuk YES -in denetim -denetim YES
           ekran $T-gun-tahmin -sekme 0 -gun "$GUN" -buyuk YES -in denetim -denetimGoster YES
+          ekran $T-gun-saat -sekme 0 -gun "$GUN" -saatSec YES
+          ekran $T-durum -sekme 0 -ac durum -buyuk YES
           # Açılış canlandırmasının üç anı dondurulup çekilir (Splash.swift).
           ekran $T-acilis-ciz -sekme 0 -acilisAn 0.36
           ekran $T-acilis-simge -sekme 0 -acilisAn 0.8
@@ -401,6 +403,7 @@ jobs:
             ekran $T-foto -sekme 1 -ac foto -fotografGecmis YES
             ekran $T-kesif -sekme 2 -ac kesif
             ekran $T-sehirler -sekme 2 -ac sehirler -gezdigimSira "En Çok Kalınan"
+            ekran $T-uzun -sekme 2 -ac sehirler -buyuk YES -gezdigimSira "Uzun Zamandır Gidilmeyen"
             ekran $T-sehir -sekme 2 -ac sehir -fotografGecmis YES
             ekran $T-ucuslar -sekme 2 -ac ucuslar
             ekran $T-rekorlar -sekme 2 -ac rekorlar
@@ -538,12 +541,17 @@ jobs:
           sleep 30; perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl terminate "$UDID" $ID || true
           cd ios/deneme/parmak
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov & V=$!; T0=$(python3 -c "import time; print(time.time())")
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov > /dev/null 2>&1 & V=$!; T0=$(python3 -c "import time; print(time.time())")
           S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build -skip-testing:Parmak/Parmak/testAda > test.log 2>&1 || S=$?
           grep -E "^EKRAN|^HARITA|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
           sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          sinirli 60 xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'subsystem == "gpxer"' | cut -c1-200 || true
-          kill -INT $V; for i in $(seq 1 30); do kill -0 $V 2>/dev/null || break; sleep 1; done
-          sinirli 240 swift kareler.swift kayit.mov kareler.jpg 0.1 74 30 $(grep "^AN " test.log | awk -v t="$T0" '{print $2 - t}') || true
+          # Kalan deneme benzeticinin arızası mı: çizim programı ya da SpringBoard çöktüyse burada görünür.
+          [ $S = 0 ] || { find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Logs" -name "*.ips" -mmin -60 2>/dev/null | sed 's|.*/|RAPOR |' | sort | uniq | head -20; python3 ../araclar/cokme.py 60 || true; }
+          # Dosyaya yazılır: donan benzeticide süresi dolan komutun çocuğu boruyu tutuyor, iş bir saat bekliyordu.
+          sinirli 60 xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'subsystem == "gpxer"' > gunluk.txt 2>/dev/null < /dev/null || true
+          cut -c1-200 gunluk.txt
+          kill -INT $V; for i in $(seq 1 30); do kill -0 $V 2>/dev/null || break; sleep 1; done; kill -9 $V 2>/dev/null || true
+          sinirli 240 swift kareler.swift kayit.mov kareler.jpg 0.1 74 30 $(grep "^AN " test.log | awk -v t="$T0" '{print $2 - t}') > kareler.txt 2>&1 || true
+          tail -5 kareler.txt
           [ -f kareler.jpg ] && echo "EKRAN parmak $(base64 -i kareler.jpg | tr -d '\n')"
           exit $S

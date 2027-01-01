@@ -10,7 +10,7 @@ struct AuditSection: View {
     @State private var fresh: TrackAudit?
     @State private var busy = false
     /// Benzetici denemesi: `-in denetim -denetim YES` listeyi açık gösterir.
-    @State private var open = UserDefaults.standard.bool(forKey: "denetim")
+    @State private var open = UserDefaults.standard.bool(forKey: "denetim") || Nav.shared.seek == "denetim"
 
     private var audit: TrackAudit? { live ? fresh : History.shared.audits[day] }
 

@@ -85,6 +85,9 @@ final class Archive {
         }
     }
 
+    /// Telefondaki kopya okundu.
+    func ready() async { await loading?.value }
+
     private func name() {
         folderName = Self.folder?.url?.lastPathComponent
         usesMain = !Self.own.isSet && Self.folder != nil

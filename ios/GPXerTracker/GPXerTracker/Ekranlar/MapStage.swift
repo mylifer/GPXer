@@ -143,6 +143,10 @@ final class MapStage {
     }
     func goToUser() { locate += 1 }
 
+    /// Saat Kaydırıcısı'nın noktası; nil kaldırır. SwiftUI'dan geçmez: parmak
+    /// oynadıkça yalnızca işaretin yeri değişir, harita yeniden çizilmez.
+    func probe(_ at: CLLocationCoordinate2D?) { if let m = map { (m.delegate as? StageMap.Coordinator)?.probe(at, on: m) } }
+
     /// Tek yere (yolculuk, duruş) yakınlaşır.
     func focus(_ r: MKMapRect) {
         var s = scene
@@ -508,6 +512,38 @@ struct StageMap: UIViewRepresentable {
             see(MKMapRect(x: p.x - half, y: p.y - half, width: 2 * half, height: 2 * half), on: m, animated: animated)
         }
 
+        private var probed: MKPointAnnotation?
+        /// Nokta ekranda görünmediği için değiştirilen görünüm; parmak kalkınca geri gelir.
+        private var before: (camera: MKMapCamera, follow: Bool, moved: Bool)?
+
+        fileprivate func probe(_ at: CLLocationCoordinate2D?, on m: MKMapView) {
+            guard let at else {
+                if let p = probed { m.removeAnnotation(p); probed = nil }
+                if let b = before {
+                    before = nil
+                    follow = b.follow
+                    moved = b.moved
+                    m.setCamera(b.camera, animated: true)
+                }
+                return
+            }
+            if let p = probed { p.coordinate = at } else {
+                let p = MKPointAnnotation(coordinate: at)
+                probed = p
+                m.addAnnotation(p)
+            }
+            guard before == nil else { return }
+            let p = m.convert(at, toPointTo: m), view = CGRect(x: 0, y: m.safeAreaInsets.top, width: m.bounds.width, height: m.bounds.height - bottom - m.safeAreaInsets.top).insetBy(dx: 16, dy: 16)
+            guard !view.contains(p), let c = m.camera.copy() as? MKMapCamera else { return }
+            // Günün tamamı bir kez gösterilir: nokta gezerken harita kaymaz, yeni kareler istenmez.
+            let box = drawn.filter { !$0.key.hasPrefix("rota-") }.values.joined().reduce(MKMapRect.null) { $0.union($1.boundingMapRect) }
+            guard !box.isNull else { return }
+            before = (c, follow, moved)
+            follow = false
+            moved = true
+            see(box, on: m, animated: true)
+        }
+
         func mapView(_ m: MKMapView, didUpdate u: MKUserLocation) {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.double(forKey: "uyut") > 0 {
@@ -550,6 +586,11 @@ struct StageMap: UIViewRepresentable {
         }
 
         func mapView(_ m: MKMapView, viewFor a: MKAnnotation) -> MKAnnotationView? {
+            if a === probed {
+                let v = m.dequeueReusableAnnotationView(withIdentifier: "saat") ?? ProbeView(annotation: a, reuseIdentifier: "saat")
+                v.annotation = a
+                return v
+            }
             guard let p = a as? PinPoint else { return nil }
             let id = p.label ? "ad" : "isaret"
             let v = m.dequeueReusableAnnotationView(withIdentifier: id) as? PinView ?? PinView(annotation: a, reuseIdentifier: id)
@@ -731,6 +772,30 @@ private final class PinPoint: NSObject, MKAnnotation {
     let label: Bool
     var coordinate: CLLocationCoordinate2D { .init(latitude: pin.lat, longitude: pin.lon) }
     init(_ p: MapScene.Pin, key k: String, label l: Bool) { pin = p; key = k; label = l }
+}
+
+/// Saat Kaydırıcısı'nın noktası.
+private final class ProbeView: MKAnnotationView {
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        let side: CGFloat = 24, d = UIView(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        bounds = d.frame
+        d.backgroundColor = .systemOrange
+        d.layer.cornerRadius = side / 2
+        d.layer.borderWidth = 4
+        d.layer.borderColor = UIColor.white.cgColor
+        d.isUserInteractionEnabled = false
+        addSubview(d)
+        layer.shadowOpacity = 0.35
+        layer.shadowRadius = 3
+        layer.shadowOffset = .zero
+        layer.shadowPath = UIBezierPath(ovalIn: d.frame).cgPath
+        displayPriority = .required
+        collisionMode = .none
+        zPriority = .max
+        isEnabled = false
+    }
+    required init?(coder: NSCoder) { nil }
 }
 
 private final class PinView: MKAnnotationView {

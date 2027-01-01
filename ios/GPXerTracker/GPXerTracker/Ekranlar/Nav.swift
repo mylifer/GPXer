@@ -41,6 +41,9 @@ final class Nav {
     /// Benzetici denemesi: `-sekme 1` o sekmeyle açar.
     var tab = AppTab(rawValue: UserDefaults.standard.integer(forKey: "sekme")) ?? .today
 
+    /// Açılan günün kayacağı satır (`denetim`); benzetici denemesi: `-in KİMLİK`.
+    @ObservationIgnored var seek = UserDefaults.standard.string(forKey: "in")
+
     var today = Route.launch(.today)
     var history = Route.launch(.history)
     var places = Route.launch(.places)

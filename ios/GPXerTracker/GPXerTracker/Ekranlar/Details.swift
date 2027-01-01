@@ -84,14 +84,16 @@ extension TrackMetrics {
 /// Yol boyunca rakım ve hız. En çok 120 nokta çizilir.
 struct ProfileSections: View {
     let profile: [TrackDetail.Sample]
+    /// Grafikte gezen parmağın altındaki an; kalkınca nil.
+    var at: ((Double?) -> Void)?
 
     var body: some View {
         let heights = profile.compactMap { s in s.ele.map { ProfileChart.Point(km: s.km, value: $0, t: s.t) } }, speeds = profile.compactMap { s in s.speed.map { ProfileChart.Point(km: s.km, value: $0, t: s.t) } }
         if heights.count > 10, let lo = heights.map(\.value).min(), let hi = heights.map(\.value).max() {
             let pad = max(5, (hi - lo) * 0.1)
-            Section("Rakım") { ProfileChart(points: heights, floor: lo - pad, top: hi + pad, unit: "m", color: .green) }
+            Section("Rakım") { ProfileChart(points: heights, floor: lo - pad, top: hi + pad, unit: "m", color: .green, at: at) }
         }
-        if speeds.count > 10, let hi = speeds.map(\.value).max() { Section("Hız") { ProfileChart(points: speeds, floor: 0, top: hi * 1.1, unit: "km/sa", color: .blue) } }
+        if speeds.count > 10, let hi = speeds.map(\.value).max() { Section("Hız") { ProfileChart(points: speeds, floor: 0, top: hi * 1.1, unit: "km/sa", color: .blue, at: at) } }
     }
 }
 
@@ -104,6 +106,7 @@ private struct ProfileChart: View {
     let top: Double
     let unit: String
     let color: Color
+    var at: ((Double?) -> Void)?
     /// Seçili nokta. Parmak oynadıkça değil, nokta değişince yenilenir.
     @State private var picked: Int?
 
@@ -138,7 +141,9 @@ private struct ProfileChart: View {
 
     private func pick(_ km: Double?) {
         let i = km.flatMap { k in points.indices.min { abs(points[$0].km - k) < abs(points[$1].km - k) } }
-        if i != picked { picked = i }
+        guard i != picked else { return }
+        picked = i
+        at?(i.flatMap { points[$0].t })
     }
 
     private func tip(_ p: Point) -> some View {

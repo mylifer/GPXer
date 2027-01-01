@@ -24,6 +24,7 @@ struct SettingsView: View {
                 Section {
                     Toggle(isOn: .init(get: { recorder.recording }, set: { $0 ? recorder.start() : (confirmStop = true) })) { SettingLabel("Konum Kaydı", "location.fill", .green) }
                     Toggle(isOn: $live) { SettingLabel("Kilit Ekranında Göster", "lock.iphone", .blue) }
+                    link("Kayıt Durumu", "checkmark.shield.fill", .green, recorder.recording ? "Hazır" : "", !recorder.warnings.isEmpty) { StatusView() }
                 } header: { Text("Kayıt") } footer: {
                     Text("Bugünün yolu ve saatleri kilit ekranında ve Dynamic Island'da görünür; Island'ı büyütmek için basılı tutun. iOS bunu yalnızca uygulama açıkken başlatır, sekiz saat sonra kaldırır.\(live && recorder.recording ? "\n\nŞu an: \(LiveTrip.status)" : "")")
                 }

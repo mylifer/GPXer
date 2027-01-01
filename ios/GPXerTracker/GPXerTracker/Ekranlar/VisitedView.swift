@@ -6,7 +6,7 @@ import TrackerCore
 /// gidildi, neresi kaldı; haritada boyalı ya da sisli.
 struct VisitedView: View {
     enum Level: String, CaseIterable { case country = "Ülke", province = "İl", district = "İlçe" }
-    enum Order: String, CaseIterable { case share = "En Çok Gezilen", days = "En Çok Kalınan", first = "İlk Gidiş", name = "Ada Göre" }
+    enum Order: String, CaseIterable { case share = "En Çok Gezilen", days = "En Çok Kalınan", first = "İlk Gidiş", last = "Uzun Zamandır Gidilmeyen", name = "Ada Göre" }
 
     /// Bir yerin satırı.
     fileprivate struct Row: Identifiable, Sendable {
@@ -14,13 +14,15 @@ struct VisitedView: View {
         let title: String
         /// İlk gidiş; tarihsiz bir kayıttan biliniyorsa nil.
         var first: First?
+        /// Uzun zamandır gidilmeyense son gidiş.
+        var last: LastVisit?
         var days = 0
         var wards = 0
         var share: Explored.Share?
     }
     private struct Group: Identifiable, Sendable { let id: String; var rows: [Row] }
     /// Kayıtlardan bir kez çıkarılan bilgi.
-    private struct Sums: Sendable { var firsts: [Level: [First]] = [:]; var seen: [Level: Set<String>] = [:]; var cities: [String: City] = [:] }
+    private struct Sums: Sendable { var firsts: [Level: [First]] = [:]; var seen: [Level: Set<String>] = [:]; var cities: [String: City] = [:]; var lasts: [Level: [LastVisit]] = [:] }
     /// Ekrandaki liste: süzme ve sıralama arka planda yapılır.
     private struct Shown: Sendable { var level = Level.province; var order = Order.share; var groups: [Group] = [] }
 
@@ -52,11 +54,13 @@ struct VisitedView: View {
         switch level {
         case .country: [.first, .name]
         case .province: Order.allCases
-        case .district: [.share, .first, .name]
+        case .district: [.share, .first, .last, .name]
         }
     }
     /// Seçilen sıra bu bölgede yoksa ilki geçerlidir; seçim değişmez.
     private var current: Order { orders.contains(order) ? order : orders[0] }
+
+    private static let missed = "En az \(LastVisit.often) gün gidilen, bir yıldan uzun süredir gidilmeyen yerler; son gidilen yıla göre."
 
     private var areas: Districts? {
         switch level {
@@ -70,14 +74,14 @@ struct VisitedView: View {
         List {
             Section { Segments(title: "Bölge", selection: $level, options: Level.allCases.map { ($0, $0.rawValue) }).bareRow() }
             if let s = shown {
-                if s.groups.isEmpty { ContentUnavailableView(history.loading || archive.progress != nil ? "Okunuyor…" : "Henüz gezilen yer yok", systemImage: "map").bareRow() } else {
+                if s.groups.isEmpty { ContentUnavailableView(history.loading || archive.progress != nil ? "Okunuyor…" : s.order == .last ? "Böyle bir yer yok" : "Henüz gezilen yer yok", systemImage: "map", description: s.order == .last ? Text(Self.missed) : nil).bareRow() } else {
                     Section { FactGrid(facts: facts(s.level)) }
                     ForEach(s.groups) { g in
                         Section {
                             ForEach(g.rows) { VisitedRow(row: $0, level: s.level, first: s.order == .first) }
                         } header: {
-                            if !g.id.isEmpty { SectionHead(title: g.id, detail: "\(g.rows.count) yeni \(s.level.rawValue.lowercased(with: Locale(identifier: "tr")))") }
-                        }
+                            if !g.id.isEmpty { SectionHead(title: g.id, detail: "\(g.rows.count) \(s.order == .last ? "" : "yeni ")\(s.level.rawValue.lowercased(with: Locale(identifier: "tr")))") }
+                        } footer: { if s.order == .last, g.id == s.groups.last?.id { Text(Self.missed) } }
                     }
                     if s.level != .country {
                         Section { rest(s.level) } footer: { Text("Yüzde, yerin ne kadarını gezdiğinizdir. Harita yaklaşık 460 metrelik karelere bölünür; içinden geçtiğiniz kare gezilmiş sayılır. Uçuşlar ve saati olmayan dosyalar sayılmaz.") }
@@ -183,6 +187,8 @@ struct VisitedView: View {
             put(.province, provinces, Set(known.compactMap { $0.components(separatedBy: ", ").last }))
             put(.district, districts, known)
             for c in City.all(days: days, records: records, photos: photos, long: long) { out.cities[c.name] = c }
+            let lasts = LastVisit.all(days: days, records: records, photos: photos, long: long)
+            out.lasts = [.province: lasts.provinces, .district: lasts.districts]
             return out
         }.value
         guard !Task.isCancelled else { return }
@@ -211,6 +217,16 @@ struct VisitedView: View {
                 }
                 let loose = seen.filter { dated[$0] == nil }.map(row).sorted(by: byName)
                 if !loose.isEmpty { out.groups.append(Group(id: "Tarihsiz", rows: loose)) }
+                return out
+            }
+            if order == .last {
+                let limit = LogStore.dayName(Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date())
+                for v in LastVisit.missed(sums.lasts[level] ?? [], before: limit) {
+                    let y = String((v.until ?? v.day).prefix(4))
+                    var r = row(v.name)
+                    r.last = v
+                    if out.groups.last?.id == y { out.groups[out.groups.count - 1].rows.append(r) } else { out.groups.append(Group(id: y, rows: [r])) }
+                }
                 return out
             }
             var rows = seen.map(row).sorted(by: byName)
@@ -243,17 +259,19 @@ private struct VisitedRow: View {
     private var when: String? { row.first.map { $0.until == nil ? SpotView.date($0.day) : SpotView.span($0.day, $0.until) } }
     /// Yalnızca fotoğraftan bilinen ilkin kaydı yoktur.
     private var mark: String? { row.first?.origin == .photo ? "camera" : nil }
+    /// "Son gidiş: 12 Ağu 2021 · 14 gün"
+    private var gone: String? { row.last.map { "\($0.until == nil ? SpotView.date($0.day) : SpotView.span($0.day, $0.until)) · \($0.days) gün" } }
     private var il: String? { row.id.components(separatedBy: ", ").dropFirst().first }
 
     @ViewBuilder private var content: some View {
         switch level {
         case .country: ItemRow(icon: "globe.europe.africa.fill", color: .orange, title: row.title, subtitle: when.map { first ? $0 : "İlk gidiş: \($0)" }, mark: mark)
         case .province:
-            if first { ItemRow(icon: "building.2.fill", color: .teal, title: row.title, subtitle: when, mark: mark) } else {
+            if let gone { ItemRow(icon: "building.2.fill", color: .teal, title: row.title, subtitle: gone) } else if first { ItemRow(icon: "building.2.fill", color: .teal, title: row.title, subtitle: when, mark: mark) } else {
                 ShareRow(icon: "building.2.fill", title: row.title, subtitle: "\(row.wards)\((Exploring.shared.shares?.wards[row.id]).map { " / \($0)" } ?? "") ilçe · \(row.days) gün", share: row.share)
             }
         case .district:
-            if first { ItemRow(icon: "mappin", color: .blue, title: row.title, subtitle: when, value: il, mark: mark) } else {
+            if let gone { ItemRow(icon: "mappin", color: .blue, title: row.title, subtitle: gone, value: il) } else if first { ItemRow(icon: "mappin", color: .blue, title: row.title, subtitle: when, value: il, mark: mark) } else {
                 ShareRow(icon: "mappin", color: .blue, title: row.title, subtitle: [il, row.share.map { Explored.Share.km2($0.area) }].compactMap { $0 }.joined(separator: " · "), share: row.share)
             }
         }

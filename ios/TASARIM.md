@@ -111,6 +111,11 @@ geçemediği için yazı boyutu ayarı burada `large`'da durur. Sayıları çeki
   bütün ayarları `SettingsView`'dadır.
 - Rakım ve hız grafiğinde parmakla gezilir (`ProfileChart`): değer ve geçilen saat,
   çizginin üstünde bunun için boş duran yerde yazar; satırın boyu değişmez.
+- Saat Kaydırıcısı (`HourScrub`): noktayı `MapStage.probe` oynatır, SwiftUI sahnesi değişmez.
+  İz yalnızca parmak ekrandayken taranmaya hazırlanır; görünmeyen yerde harita bir kez
+  günün tamamına uzaklaşır, parmak kalkınca eski yerine döner.
+- Telefonun kayda hazır olup olmadığı tek ekrandadır (`StatusView`): uygun olan satır
+  gri, düzeltilecek olan turuncu ve ne yapılacağıyla yazılır.
 - Hız, süre, rakım ve nabız gün, kayıt ve ay ekranlarında aynı parçalarla
   gösterilir (`Details.swift`). Ölçülemeyen değer yazılmaz.
 - Dört sekme: Bugün, Geçmiş, Yerler, Pasaport. Arama Geçmiş'in içindedir.

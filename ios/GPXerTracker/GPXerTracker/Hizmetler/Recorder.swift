@@ -147,6 +147,7 @@ final class Recorder: NSObject {
             housekeeping(force: true)
             sendToday()
             Archive.shared.refreshIfOld(after: 900)
+            TrackerShortcuts.refreshNames()
             if recording { live(start: true) }
         } else {
             store.flush()

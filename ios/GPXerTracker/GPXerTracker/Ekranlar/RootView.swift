@@ -35,6 +35,8 @@ enum Route: Hashable {
     case city(String), travels, bests
     /// İki şehir arasındaki yol (`Road.id`).
     case road(String)
+    /// Kayıt Durumu: telefon hazır mı, geçen günler düzgün mü.
+    case status
 
     /// Gösterdiği asıl haritada olan ekran.
     var onMap: Bool {
@@ -65,6 +67,7 @@ enum Route: Hashable {
         case .travels: TravelsView()
         case .bests: BestsView()
         case .road(let id): RoadView(id: id)
+        case .status: StatusView()
         }
     }
 
@@ -98,6 +101,7 @@ enum Route: Hashable {
         if let g = d.string(forKey: "gun") { return [.day(g)] }
         switch d.string(forKey: "ac") {
         case "takvim": return [.calendar]
+        case "durum": return [.status]
         case "gezi": return [.journeys, .journey("deneme")]
         case "geziler": return [.journeys]
         case "bolge", "sehirler", "kesif": return [.regions]

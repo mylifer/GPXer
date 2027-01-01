@@ -24,6 +24,7 @@ struct DayView: View {
     @State private var share: Shared?
     @State private var error: String?
     @State private var work = Work()
+    @State private var probe = MapProbe()
 
     private struct Shared: Identifiable { let id = UUID(); let urls: [URL] }
 
@@ -46,6 +47,7 @@ struct DayView: View {
             if !items.isEmpty {
                 let t = DayTotals(items), sum: String? = t.seconds > 0 ? Fmt.distance(t.meters) + " · " + Fmt.duration(t.seconds) : nil
                 Section {
+                    if let track, let s = HourScrub.span(items) { HourScrub(items: items, track: track, span: s).padding(.horizontal, 4).bareRow() }
                     DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow().id("akis")
                 } header: { SectionHead(title: "Günün Akışı", detail: sum) } footer: { if !photoState.isEmpty { Text(photoState) } }
                 // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
@@ -53,7 +55,7 @@ struct DayView: View {
                 if let d = detail {
                     Section("Ayrıntılar") { FactGrid(facts: d.facts) }
                     if !d.modes.isEmpty { Section("Ulaşım") { ForEach(d.modes, id: \.mode) { m in ItemRow(mode: m.mode, meters: m.meters, seconds: m.seconds, max: m.max) } } }
-                    ProfileSections(profile: d.profile)
+                    ProfileSections(profile: d.profile) { probe.move(to: $0, on: track ?? []) }
                 }
             }
             if !notes.isEmpty {
@@ -84,8 +86,9 @@ struct DayView: View {
         .task(id: detail != nil) {
             // Benzetici denemesi: `-akis YES` akışı, `-in KİMLİK` o satırı gösterir.
             // `-grafikSec YES` rakım grafiğine iner, ortasını seçer.
-            let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec"), row = d.string(forKey: "in")
+            let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec"), row = Nav.shared.seek
             guard detail != nil, chart || row != nil || d.bool(forKey: "akis") else { return }
+            defer { Nav.shared.seek = nil }
             if row == "denetim" { for _ in 0..<30 where History.shared.audits[day] == nil { try? await Task.sleep(for: .milliseconds(500)) } }
             try? await Task.sleep(for: .seconds(1))
             scroll.scrollTo(chart ? "grafik-m" : row ?? "akis", anchor: UnitPoint(x: 0.5, y: 0.25))
@@ -110,6 +113,7 @@ struct DayView: View {
             }
             photoButton
             shareMenu
+            if live { Button("Kayıt Durumu", systemImage: "checkmark.shield") { Nav.shared.push(.status) } }
         }
         .modifier(DayStage(day: day, live: live, items: items, track: track, notes: notes, photos: photos, tick: { tick() }) { id in
             if let n = notes.first(where: { "not-" + $0.id == id }) { note = n }
