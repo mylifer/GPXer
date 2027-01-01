@@ -9,8 +9,8 @@
     "Uzun Zamandır Gidilmeyen" ve Siri'ye "en son ne zaman gittim" (`LastVisit`). Siri cümlesi telefonda denenmedi: benzeticide Siri yok.
   - **"Kartı çekme" denemesi:** iş, `log show … | cut` borusunu açık tutan yetim süreç yüzünden asılıyordu; düzeltildi. Testin kendisinin 1 Ocak'ta neden kaldığı kanıtlanmadı
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
-  - **0.23.0'ın ilk derlemesi** (iş 164687959115) 30 dakikalık sınırda kesildi, günlüğü kalmadı (0.22.0 9-13 dakikada derlenmişti). Nedeni bilinmiyor: kod derleyiciyi
-    yavaşlatmış ya da makine takılmış olabilir. Şüpheli ifadeler (`HourScrub.marks`, `HealthRoutes` sorguları) sadeleştirildi; derleme adımı artık 16. ve 25. dakikada ne derlediğini yazar.
+  - **0.23.0'ın ilk derlemesi** 30 dakikalık sınırda kesilmişti (günlüksüz, nedeni bilinmiyor). Şüpheli ifadeler sadeleşince 11 dakikada geçti. Derleme adımı artık uzarsa ne derlediğini,
+    iki saniyeden uzun süren ifadeleri de yazar: `PassportView.swift:349` 2-3,6 sn sürüyor, sadeleştirilebilir.
   - **Sağlık'taki eski rotalar** (0.23.0, derleme 76): `HealthRoutes`, `HealthRoute`; yayın dalına alındı. Uygulamaya yeni HealthKit yetkisi ekler:
     ilk yüklemede imzaya bak. Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
   - **Bellek ölçümü (benzetici, iş 164668974810, 2500 kayıtlık uydurma arşiv):** Bugün 159 MB, arkada 126; arşivsiz 92 → 90. Fark arşivin kendisi (~60 MB). Harita çizimi benzeticide

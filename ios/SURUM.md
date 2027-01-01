@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.23.0
+- Sağlık'taki Rotalar (Ayarlar > Veriler): Apple Watch'un ya da başka uygulamaların Sağlık'a yazdığı eski yürüyüş, koşu ve bisiklet rotaları geçmişinize eklenir. Siz açana kadar çalışmaz; kaydı zaten olan günler ikinci kez eklenmez.
+- Saat Kaydırıcısı'nın sağ ucundaki saat artık yarım görünmez.
+
 0.22.0
 - Saat Kaydırıcısı: gün ekranında Günün Akışı'nın başındaki saatlerde parmağınızı gezdirin, haritadaki nokta o saatte olduğunuz yere gider. Rakım ve hız grafiklerinde gezerken de çalışır.
 - Kayıt Durumu (Ayarlar'da ve Bugün'ün menüsünde): yola çıkmadan telefonun kayda hazır olup olmadığını söyler; altında son 30 günün karnesi. "Özeti Gönder" hepsini tek, konumsuz metinle paylaşır.
