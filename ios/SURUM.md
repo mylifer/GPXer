@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.22.0
+- Saat Kaydırıcısı: gün ekranında Günün Akışı'nın başındaki saatlerde parmağınızı gezdirin, haritadaki nokta o saatte olduğunuz yere gider. Rakım ve hız grafiklerinde gezerken de çalışır.
+- Kayıt Durumu (Ayarlar'da ve Bugün'ün menüsünde): yola çıkmadan telefonun kayda hazır olup olmadığını söyler; altında son 30 günün karnesi. "Özeti Gönder" hepsini tek, konumsuz metinle paylaşır.
+- Gezdiğim Yerler'de yeni sıra: Uzun Zamandır Gidilmeyen.
+- Siri'ye "GPXer Tracker en son ne zaman gittim" deyin, yeri sorar ve tarihi söyler.
+
 0.21.15
 - Uydunun olmadığı yerlerde yol tahmindir; günün haritasında artık aynı renkte ama soluk çizilir. Ölçülen yol her zamanki gibi koyudur.
 - Eski günler ilk açılışta bir kez yeniden çizilir. Ham günlük değişmez.
