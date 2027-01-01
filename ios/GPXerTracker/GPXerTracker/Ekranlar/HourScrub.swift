@@ -62,7 +62,7 @@ struct HourScrub: View {
     }
 
     private func bars(_ s: (from: Double, to: Double)) -> some View {
-        let hours = (s.to - s.from) / 3600
+        let marks = Self.marks(s)
         return Chart {
             // Yolculuklar üstte: kısa olan duruşun altında kalmasın.
             ForEach(items.filter { $0.kind == .stay } + items.filter { $0.kind != .stay }) { i in
@@ -80,10 +80,9 @@ struct HourScrub: View {
         .chartYScale(domain: 0...1)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: max(1, Int((hours / 6).rounded(.up))))) { v in
+            AxisMarks(values: marks) { _ in
                 AxisGridLine()
-                // Sağ uca sığmayan saat yarım yazılmaz.
-                if let d = v.as(Date.self), (s.to - d.timeIntervalSince1970) / (s.to - s.from) > 0.07 { AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted))) }
+                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)))
             }
         }
         .frame(height: 52)
@@ -95,6 +94,18 @@ struct HourScrub: View {
             try? await Task.sleep(for: .seconds(6))
             pick(Self.date(s.from + (s.to - s.from) * 0.4), s)
         }
+    }
+
+    /// En çok altı tam saat; sağ uca sığmayan yazılmaz.
+    private static func marks(_ s: (from: Double, to: Double)) -> [Date] {
+        let long = s.to - s.from, step = max(1, Int((long / 3600 / 6).rounded(.up)))
+        let start = Calendar.current.startOfDay(for: date(s.from)).timeIntervalSince1970
+        var out: [Date] = [], t = start
+        while t < s.to - long * 0.07 {
+            if t >= s.from { out.append(date(t)) }
+            t += Double(step) * 3600
+        }
+        return out
     }
 
     private func pick(_ d: Date?, _ s: (from: Double, to: Double)) {

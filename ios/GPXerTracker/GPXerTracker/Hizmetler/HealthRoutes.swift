@@ -89,11 +89,15 @@ final class HealthRoutes {
         }
         // Listesi kaybolmuş dosyalar (yarıda kapanma) yeniden okunur.
         let have = Set(s.records.keys)
-        let lost = await Task.detached(priority: .utility) { ((try? FileManager.default.contentsOfDirectory(atPath: Self.folder.path)) ?? []).map { HealthRoute.folder + $0 }.filter { $0.hasSuffix(".gpx") && !have.contains($0) } }.value
+        let lost = await Task.detached(priority: .utility) { () -> [String] in
+            let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: Self.folder.path)) ?? []
+            return names.filter { $0.hasSuffix(".gpx") }.map { HealthRoute.folder + $0 }.filter { !have.contains($0) }
+        }.value
         for id in lost { if let r = await Self.record(id, districts) { s.records[id] = r; new += 1 } }
         if new > 0 { await publish(s) }
 
-        guard let all = try? await HKSampleQueryDescriptor(predicates: [.workout()], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)]).result(for: store) else { return }
+        let query = HKSampleQueryDescriptor<HKWorkout>(predicates: [HKSamplePredicate<HKWorkout>.workout()], sortDescriptors: [SortDescriptor(\HKWorkout.startDate, order: .reverse)])
+        guard let all: [HKWorkout] = try? await query.result(for: store) else { return }
         let todo = all.filter { !s.checked.contains($0.uuid.uuidString) }
         for (i, w) in todo.enumerated() {
             // Arkadayken okunmaz: kalanı uygulamaya dönünce sürer.
@@ -116,7 +120,9 @@ final class HealthRoutes {
     /// nil: okunamadı, sonra yeniden denenir. `record` nil: antrenmanın rotası yok.
     private nonisolated static func read(_ w: HKWorkout, as id: String, _ store: HKHealthStore, _ districts: Districts?) async -> Found? {
         do {
-            let routes = try await HKSampleQueryDescriptor(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: w))], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+            let mine = HKSamplePredicate<HKWorkoutRoute>.workoutRoute(HKQuery.predicateForObjects(from: w))
+            let query = HKSampleQueryDescriptor<HKWorkoutRoute>(predicates: [mine], sortDescriptors: [SortDescriptor(\HKWorkoutRoute.startDate)])
+            let routes: [HKWorkoutRoute] = try await query.result(for: store)
             var points: [HealthRoute.Point] = []
             for r in routes {
                 for try await l in HKWorkoutRouteQueryDescriptor(r).results(for: store) {
