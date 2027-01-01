@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.13
+- Çizgi artık yanlış ya da yandaki yola yapışmaz: telefon yeri kesin biliyorsa çizgi ölçülen yerden geçer.
+- Gidilmeyen sokağa girip çıkan uçlar, kavşağı kesen köşeler ve otopark girişinde donan çizgi düzeldi.
+- Eski günler ilk açılışta bir kez yeniden çizilir. Ham günlük değişmez.
+
 0.21.12
 - Ay, geçmiş ve takvim haritalarında telefon kayıtlarının çizgisi sadeleşirken sokağın yanına düşmüyor; gün haritasındaki kadar doğru.
 - Eski günlerin çizgileri ilk açılışta bir kez yeniden hazırlanır.
