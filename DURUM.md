@@ -4,7 +4,7 @@
 
 ## Son durum (1 Ocak 2027)
 
-- **Şu an:** iPhone **0.21.15** (derleme 74) yükleniyor; **0.21.14** (derleme 73) TestFlight'ta, "Kayıt ve veri" geçti (iş 53155902621; 0.21.13'ünkü yarıda kesilmişti, aynı kod).
+- **Şu an:** iPhone **0.21.15** (derleme 74) TestFlight'ta, "Kayıt ve veri" denemesi sürüyor; **0.21.14** (derleme 73) TestFlight'ta, "Kayıt ve veri" geçti (iş 53155902621; 0.21.13'ünkü yarıda kesilmişti, aynı kod).
   Kullanıcıdan beklenen: gerçek yolculukta bakması ve "Özeti Gönder" metni. 0.21.13'te **Çizgilerin kaymasının kök nedeni bulundu:** kayıt motorunun çizgisi kesin GPS'e ortanca 0,2 m uzakta, yola oturtma
   (`RoadMatcher`, 0.21.0'dan beri) onu kaydırıyordu. ±2 m'lik ölçümleri bile "sıçrama" sayıp atlıyor, yandaki yola yapışıyor, gidilmeyen sokağa girip çıkıyor, otopark girişinde donuyordu.
   - **Çözüm (tek kural):** kesin ölçüm çizgiyle çelişirse ölçüm kazanır (`RoadTrust.swift`). Beş gerçek günlükte denetimin bulduğu kayma ve uç sayısı 14 → 2; çizgiden 5 m'den uzak ölçüm
