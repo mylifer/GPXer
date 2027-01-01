@@ -20,7 +20,9 @@ extension RoadMatcher {
             if cut, let last = out.last, let way = way(last.points, s.points, hints: lone.flatMap { ($0.hints ?? []) + $0.points } + (s.hints ?? [])), lone.allSatisfy({ l in
                 l.points.allSatisfy { p in way.contains { meters($0.lat, $0.lon, p.lat, p.lon) <= 300 + p.acc } }
             }) {
-                out[out.count - 1].points += way + s.points
+                var rest = s.points
+                rest[0].guess = true
+                out[out.count - 1].points += way + rest
             } else { out += lone + [s] }
             lone = []
         }
@@ -75,6 +77,7 @@ extension RoadMatcher {
             var c = a
             c.role = .move
             c.fine = true
+            c.guess = true
             c.motion = foot ? .walking : .automotive
             c.hr = nil
             (c.lat, c.lon, c.t) = (lat, lon, a.t + time * s / all)

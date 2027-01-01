@@ -27,10 +27,16 @@ struct AuditSection: View {
                     }
                     ShareLink(item: a.summary(title: day + " · " + Self.version)) { Label("Özeti Gönder", systemImage: "square.and.arrow.up") }
                 }
+                // Benzetici denemesi: `-in denetim -denetimGoster YES` ilk satırın haritadaki yerini açar.
+                if let first = audit?.issues.first, UserDefaults.standard.bool(forKey: "denetimGoster") {
+                    Color.clear.frame(height: 1).task { try? await Task.sleep(for: .seconds(3)); show(first) }
+                }
                 if live { Button(audit == nil ? "Kaydı Denetle" : "Yeniden Denetle", systemImage: "checkmark.shield") { Task { await check() } }.disabled(busy) }
-            } header: { Text("Kayıt Denetimi") } footer: { Text("Çizilen yol, telefonun kesin ölçümleriyle karşılaştırılır. Özette konum yoktur; yalnızca saat ve metre vardır.") }
+            } header: { Text("Kayıt Denetimi") } footer: { Text((audit?.count(.guessed) ?? 0) > 0 ? "Haritada soluk çizilen yerlerde uydu yoktu; yol tahmindir. " + Self.about : Self.about) }
         }
     }
+
+    private static let about = "Çizilen yol, telefonun kesin ölçümleriyle karşılaştırılır. Özette konum yoktur; yalnızca saat ve metre vardır."
 
     private func check() async {
         guard !busy, let d = LogStore.date(day) else { return }

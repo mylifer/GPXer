@@ -51,6 +51,8 @@ tamamı büyük harf yazı yoktur. Böylece yazı boyutu ayarı her yerde çalı
 - İzlerin kalınlığını, rengini ve stilini kullanıcı seçer (Ayarlar > Harita
   Çizgileri, `LineLook`). Ekran renk ya da kalınlık vermez, çizginin ne olduğunu
   söyler (`MapScene.Paint`, `MapScene.Size`). Satırların simge renkleri değişmez.
+- Ölçülmeyen yol (uydu yokken yoldan tamamlanan) günün haritasında aynı renkte ama
+  **soluk** çizilir; kesik çizgi değildir, o yalnızca yolu bilinmeyen boşluktur.
 - Kırmızı yalnızca geri alınması zor işlerde ve hatada, turuncu uyarıda.
 
 ## Pasaport

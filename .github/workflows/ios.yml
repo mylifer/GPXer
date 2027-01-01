@@ -364,6 +364,7 @@ jobs:
           ekran $T-gun -sekme 0 -gun "$GUN"
           ekran $T-gun-akis -sekme 0 -gun "$GUN" -buyuk YES -akis YES
           ekran $T-gun-denetim -sekme 0 -gun "$GUN" -buyuk YES -in denetim -denetim YES
+          ekran $T-gun-tahmin -sekme 0 -gun "$GUN" -buyuk YES -in denetim -denetimGoster YES
           # Açılış canlandırmasının üç anı dondurulup çekilir (Splash.swift).
           ekran $T-acilis-ciz -sekme 0 -acilisAn 0.36
           ekran $T-acilis-simge -sekme 0 -acilisAn 0.8

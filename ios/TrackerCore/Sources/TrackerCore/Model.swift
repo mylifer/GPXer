@@ -68,6 +68,8 @@ public struct TrackPoint: Equatable, Codable, Sendable {
     public var hr: Double?
     /// Yola oturtuldu ya da kesin ölçümle sağlandı (bkz. `RoadMatcher`): titremez, haritada ince çizilir.
     public var fine: Bool?
+    /// Buraya gelen yol ölçülmedi, tahmindir (bkz. `RoadGuess`); haritada soluk çizilir.
+    public var guess: Bool?
 }
 
 /// Önceki parçayla arada neden kayıt yok.

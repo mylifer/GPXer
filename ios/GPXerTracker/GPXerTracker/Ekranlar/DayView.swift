@@ -313,10 +313,18 @@ private struct DayStage: ViewModifier {
         } else if track == nil { s.fit = .none }
         // Süren günde bitmiş parçalar yeniden çizilmez, yalnızca izin sonu uzar.
         let track = track ?? []
+        /// Uydunun olmadığı yerde yol tahmindir: aynı renkte ama soluk çizilir.
+        func add(_ id: String, _ l: (sure: [[Double]], guessed: [[Double]]), _ paint: MapScene.Paint) {
+            if !l.sure.isEmpty { s.lines.append(.init(id: id, parts: l.sure, paint: paint)) }
+            if !l.guessed.isEmpty { s.lines.append(.init(id: id + "-tahmin", parts: l.guessed, paint: paint, alpha: 0.4)) }
+        }
         for i in live ? Array(items.dropLast()) : items {
             switch i.kind {
             case .trip(let m):
-                s.lines.append(.init(id: "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: dayLines(i, track).flat, paint: .mode(UIColor(m.color)), arc: m == .flight))
+                let id = "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", l = track.drawn(from: i.from, to: i.to)
+                if m == .flight || l.sure.isEmpty && l.guessed.isEmpty {
+                    s.lines.append(.init(id: id, parts: dayLines(i, track).flat, paint: .mode(UIColor(m.color)), arc: m == .flight))
+                } else { add(id, l, .mode(UIColor(m.color))) }
             case .gap:
                 s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [dayEnds(i)].flat, paint: .own(.systemGray), size: .gap, dashed: true))
             case .stay:
@@ -326,7 +334,7 @@ private struct DayStage: ViewModifier {
         if live {
             var paint = MapScene.Paint.main, mode = ""
             if case .trip(let m) = items.last?.kind { paint = .mode(UIColor(m.color)); mode = m.rawValue }
-            s.lines.append(.init(id: "bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(mode)", parts: (recorder.drawn > 0 ? recorder.today : track).lines(from: items.last?.from ?? 0, to: .infinity).flat, paint: paint))
+            add("bugun-\(recorder.drawn)-\(items.last?.from ?? 0)-\(mode)", (recorder.drawn > 0 ? recorder.today : track).drawn(from: items.last?.from ?? 0, to: .infinity), paint)
             if recorder.showsRaw {
                 // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
                 let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }

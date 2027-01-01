@@ -21,11 +21,12 @@
     Türkiye'nin yollarında aramak: yer bulunamadı.
   - **Bilinen sınır:** sokaklar Apple haritasından, çizgi OpenStreetMap yollarından; iki harita yer yer birkaç metre ayrıdır. Çizgiyi kesin GPS'e doğru kaydırmak denenmedi,
     hangisinin doğru olduğu eldeki günlüklerle gösterilemedi.
-- **Sıradaki (kullanıcı 1 Ocak: "Sürekli yeni hata çıkıyor, kökten çözemiyor muyuz?"):** yeni özellik yok, önce sağlamlık. Son 16 sürümün 11'i kayıt ve çizgi düzeltmesiydi;
-  hataları hep kullanıcı ilk gördü. Söz verilen işler:
-  - Uygulama her yolculuktan sonra kendi kaydını denetler: çizginin kesin GPS'ten uzaklığı, kopukluk, imkânsız sıçrama. Özet **konumsuz** sayılardır, kullanıcı ekran/ham günlük yerine onu atar.
-  - Bütün haritalar çizgiyi tek kuraldan alır (şimdi: gün tam, geçmiş `simpleLines`, arşiv `GPXReader.outline` 12 m ve 2 m).
-  - Tahmin edilen kısımlar haritada belli olur.
+- **Söz verilen sağlamlık işleri** (kullanıcı 1 Ocak: "Sürekli yeni hata çıkıyor, kökten çözemiyor muyuz?"; yeni özellik yok, önce bunlar):
+  - Kendi kaydını denetleme: 0.21.14. Kullanıcı hata için ekran ya da ham günlük yerine "Özeti Gönder" metnini atabilir.
+  - Tahminin belli olması: **0.21.15** (derleme 74), `RoadGuess`; uydusuz kısım soluk çizilir. Gerçek günlüklerde yalnızca bilinen kopmaları buldu (25 Aralık'ta hiç, 30 Aralık'ta 13 parça). `engineVersion` 15.
+  - Tek çizgi kuralı: telefonun bütün haritaları aynı `Roads.fit` çizgisinden gelir; çok günlü olanlarda sadeleştirme payı yolda 1 m, dışında 4 m. Başka kaynak kalmadı, ek iş gerekmedi.
+    Bilgisayar arşivi kendi dosyalarındandır (`GPXReader.outline`, 12 m; ayrıntıda 2 m).
+  - **İşe yaramadı:** 30 Aralık 05.08'deki kavşak halkası için uzun boşlukta hız payını 1,5 → 1,2 yapmak; sonuç aynı kaldı, geri alındı. Artık soluk çizilir.
 - **1 Ocak gece denemesi (53121574758, 0.21.11):** açık tema ve Dynamic Island geçti; koyu tema benzeticide "SpringBoard probably crashed" ile kaldı; "Kartı çekme" ve
   "Kayıt ve veri" bir saatlik süre sınırına takıldı (nedeni bilinmiyor, günlüğü yok). 0.21.12'nin "Kayıt ve veri" sonucuna bak.
 - iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" **geçti** (iş 52993424337). Önce üç kez kalmıştı (bir çökme, iki

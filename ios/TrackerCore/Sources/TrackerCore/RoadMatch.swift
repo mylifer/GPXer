@@ -43,7 +43,8 @@ public final class RoadMatcher: @unchecked Sendable {
                 guard let t = trips.first(where: { $0.to > s.points[i].t }), t.from <= s.points[i].t else { out.append(s.points[i]); i += 1; continue }
                 var j = i
                 while j < s.points.count, s.points[j].t <= t.to { j += 1 }
-                out += j - i >= 4 ? run(Array(s.points[i..<j]), foot: t.kind != .trip(.vehicle)) : Array(s.points[i..<j])
+                let p = Array(s.points[i..<j])
+                out += Self.marked(p.count >= 4 ? run(p, foot: t.kind != .trip(.vehicle)) : p, p)
                 // Ara vermeden başlayan yolculuk (arabadan inip yürümek) aynı noktadan sürer.
                 if j - i > 1, j < s.points.count, trips.contains(where: { $0.from == s.points[j - 1].t }) { out.removeLast(); j -= 1 }
                 i = max(j, i + 1)
