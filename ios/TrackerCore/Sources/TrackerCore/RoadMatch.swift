@@ -97,6 +97,7 @@ public final class RoadMatcher: @unchecked Sendable {
         func place(_ q: TrackPoint, _ s: Spot) -> TrackPoint {
             var q = q
             q.lat = o.lat + s.y / ky; q.lon = o.lon + s.x / kx
+            q.road = true
             return q
         }
         var out: [TrackPoint] = []

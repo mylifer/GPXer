@@ -2,9 +2,21 @@
 
 > Kalıcı kurallar `AGENTS.md`'de; burada nerede kaldığımız yazar.
 
-## Son durum (31 Aralık 2026)
+## Son durum (1 Ocak 2027)
 
-- **Şu an:** iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" **geçti** (iş 52993424337). Önce üç kez kalmıştı (bir çökme, iki
+- **Şu an:** iPhone **0.21.12** (derleme 71) yükleniyor. Kullanıcı yakınlaştırılmış harita ekranı atıp "hâlâ çizgiler düzgün çizilmiyor" dedi (Bugün sekmesi, çizgi
+  sokağın birkaç metre yanında, köşeli, kavşağı kesiyor).
+  - **Düzelen:** ay, geçmiş ve takvim haritaları günün çizgisini 4 m payla sadeleştiriyordu; yola oturmuş çizginin %15-21'i yoldan 2 m'den fazla ayrılıyordu. Artık yola
+    oturmuş noktalarda (`TrackPoint.road`) pay 1 m. Dört gerçek günlükte sade çizgi, gün haritasındaki kadar doğru (köşe sayısı 1,6-1,8 katı). Yola oturmayan iz 4 m'de
+    kaldı: orada 1 m köşeyi 7 katına çıkarıyordu. `engineVersion` 13, özet anahtarı 8.
+  - **Kanıtlanmadı:** ekrandaki çizginin nedeni kesin bu mu. Ekran süren günün haritasıysa bu düzeltme onu **değiştirmez**. Kesin cevap için o günün ham günlüğü gerekiyor.
+  - **İşe yaramadı, yeniden deneme:** yol verisini ince üretmek (`yollar.py` payı 0,7 m, dosya 64 → 71 MB): ölçümlerin çizgiye uzaklığı değişmedi. Ekrandaki biçimi bütün
+    Türkiye'nin yollarında aramak: yer bulunamadı.
+  - **Bilinen sınır:** sokaklar Apple haritasından, çizgi OpenStreetMap yollarından; iki harita yer yer birkaç metre ayrıdır. Çizgiyi kesin GPS'e doğru kaydırmak denenmedi,
+    hangisinin doğru olduğu eldeki günlüklerle gösterilemedi.
+- **1 Ocak gece denemesi (53121574758, 0.21.11):** açık tema ve Dynamic Island geçti; koyu tema benzeticide "SpringBoard probably crashed" ile kaldı; "Kartı çekme" ve
+  "Kayıt ve veri" bir saatlik süre sınırına takıldı (nedeni bilinmiyor, günlüğü yok). 0.21.12'nin "Kayıt ve veri" sonucuna bak.
+- iPhone **0.21.11** (derleme 70) TestFlight'ta. "Kayıt ve veri" **geçti** (iş 52993424337). Önce üç kez kalmıştı (bir çökme, iki
   yanıtsız açılış). Yan yana denendi: eski kod (0.21.10) da yeni kod da geçti; 0.21.9'un gece ekranları ise iki kez aynı biçimde kaldı ve çökme raporunda nedeni yazıyor:
   "Connection to SimMetalHost was lost", benzeticinin çizim programı (telefonda yoktur). Yine olursa ios.yml'deki `teshis` takılan süreci yazar. Kullanıcı: "Çözülemeyen şeyleri kökten çöz, kayıtta 0 hata istiyorum." Uydu kopması:
   - **Bulunan:** bütün Türkiye'nin tünel verisiyle karşılaştırıldı (burada, çevrimdışı). Kopmaların çoğu kısa bir tünelde ya da uzun uykudan

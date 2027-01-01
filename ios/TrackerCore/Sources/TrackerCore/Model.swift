@@ -66,6 +66,8 @@ public struct TrackPoint: Equatable, Codable, Sendable {
     public var motion: MotionKind
     public var role: Role
     public var hr: Double?
+    /// Yola oturtuldu (bkz. `RoadMatcher`): yeri yolun kendisidir, titremez.
+    public var road: Bool?
 }
 
 /// Önceki parçayla arada neden kayıt yok.

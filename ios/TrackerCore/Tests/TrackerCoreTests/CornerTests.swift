@@ -56,4 +56,27 @@ struct CornerTests {
         let g = try #require(GPXReader(data: Data(GPX.write(track, name: "Deneme").utf8)))
         #expect(Self.far(raw, xy(try #require(g.detail().lines))).last! < 5)
     }
+
+    /// Kıvrılan sokakta yola oturmuş çizgi, ay ve geçmiş haritalarında da yolun üstünde kalır.
+    @Test func mapLinesStayOnACurvedStreet() {
+        // Sağa sola kıvrılan sokak; her 8 m'de bir köşe.
+        var street: [(x: Double, y: Double)] = [], points: [TrackPoint] = []
+        for i in 0...120 {
+            let y = Double(i) * 8, x = 12 * sin(y / 27)
+            let la: Double = 41 + y / Simulator.ky, lo: Double = 29 + x / Simulator.kx
+            street.append((x: x, y: y))
+            points.append(TrackPoint(t: 1_700_000_000 + Double(i), lat: la, lon: lo, ele: nil, acc: 5, motion: .automotive, role: .move, road: true))
+        }
+        var drawn: [[(x: Double, y: Double)]] = []
+        for a in [Segment(gap: nil, points: points)].simpleLines() {
+            var line: [(x: Double, y: Double)] = []
+            for i in 0..<(a.count / 2) { line.append((x: (a[2 * i + 1] - 29) * Simulator.kx, y: (a[2 * i] - 41) * Simulator.ky)) }
+            drawn.append(line)
+        }
+        #expect(Self.far(street, drawn).last! < 1.8)
+        #expect(drawn[0].count < points.count)
+        // Yola oturmayan iz eski payında kalır: harita ağırlaşmaz.
+        for i in points.indices { points[i].road = nil }
+        #expect([Segment(gap: nil, points: points)].simpleLines()[0].count / 2 < drawn[0].count)
+    }
 }
