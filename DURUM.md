@@ -11,8 +11,8 @@
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
   - **0.23.0'ın ilk derlemesi** 30 dakikalık sınırda kesilmişti (günlüksüz, nedeni bilinmiyor). Şüpheli ifadeler sadeleşince 11 dakikada geçti. Derleme adımı artık uzarsa ne derlediğini,
     iki saniyeden uzun süren ifadeleri de yazar: `PassportView.swift:349` 2-3,6 sn sürüyor, sadeleştirilebilir.
-  - **Sağlık'taki eski rotalar** (0.23.0, derleme 76): `HealthRoutes`, `HealthRoute`; yayın dalına alındı. Uygulamaya yeni HealthKit yetkisi ekler:
-    ilk yüklemede imzaya bak. Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
+  - **Sağlık'taki eski rotalar**: **0.23.0** (derleme 76) TestFlight'ta (iş 53187984832; yeni HealthKit yetkisiyle hatasız yüklendi), "Kayıt ve veri" sürüyor (iş 53187993199). `HealthRoutes`, `HealthRoute`.
+    Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
   - **Bellek ölçümü (benzetici, iş 164668974810, 2500 kayıtlık uydurma arşiv):** Bugün 159 MB, arkada 126; arşivsiz 92 → 90. Fark arşivin kendisi (~60 MB). Harita çizimi benzeticide
     uygulamanın hesabına yazılmıyor: telefondaki 500-690 MB'ın kalanı büyük olasılıkla odur, **kanıtlanmadı**. Karar için kullanıcının 0.22.0'dan atacağı "Özeti Gönder" metnine
     bakılacak ("bellek en çok … yığın …, çizim …"). Çizim büyükse günün çizgileri az katmanda birleştirilir; yığın büyükse arşivin çizgileri sıkı tutulur.
