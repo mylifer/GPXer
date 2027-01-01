@@ -33,7 +33,7 @@ enum DetailCache {
         let key = "\(rule)|\(TimeZone.current.identifier)|\(name)|\(stamp)", at = file(name)
         if let d = try? Data(contentsOf: at), let s = try? JSONDecoder().decode(Saved<T>.self, from: d), s.key == key { return s.detail }
         return autoreleasepool {
-            guard let data = try? source?.use({ try Coordinated.read($0.appending(path: id)) }), let g = GPXReader(data: data), let out = make(g) else { return nil }
+            guard let data = Archive.data(id, source), let g = GPXReader(data: data), let out = make(g) else { return nil }
             if let d = try? JSONEncoder().encode(Saved(key: key, detail: out)) {
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try? d.write(to: at, options: .atomic)

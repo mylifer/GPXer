@@ -148,6 +148,7 @@ final class Recorder: NSObject {
             sendToday()
             Archive.shared.refreshIfOld(after: 900)
             TrackerShortcuts.refreshNames()
+            HealthRoutes.shared.refresh()
             if recording { live(start: true) }
         } else {
             store.flush()

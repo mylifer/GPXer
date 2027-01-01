@@ -22,6 +22,10 @@
 	<string>$(APP_GROUP)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Çektiğiniz fotoğrafları izin üstünde göstermek ve kaydı olmayan günlerde nerede olduğunuzu bulmak için kullanılır. Fotoğraflar kopyalanmaz, telefonunuzdan çıkmaz.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Sağlık'taki eski yürüyüş, koşu ve bisiklet rotalarınızı geçmişinize eklemek için okunur. Telefonunuzdan çıkmaz.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Telefondaki uygulama Sağlık'a bir şey yazmaz; antrenmanları yalnızca Apple Watch uygulaması kaydeder.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Bulunduğunuz yere sesli not bırakmak için kullanılır.</string>
 	<key>NSFaceIDUsageDescription</key>

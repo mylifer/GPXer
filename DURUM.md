@@ -5,11 +5,11 @@
 ## Son durum (1 Ocak 2027)
 
 - **Süren iş (1 Ocak akşamı, kullanıcı önerilerin "hepsini yap" dedi):**
-  - **0.22.0** (derleme 75): Kayıt Durumu (`StatusView`: Yola Çıkış Kontrolü + Kayıt Karnesi), Saat Kaydırıcısı (`HourScrub`, `TrackClock`), Gezdiğim Yerler'de
+  - **0.22.0** (derleme 75), yüklemesi iş 53181600694'te: Kayıt Durumu (`StatusView`: Yola Çıkış Kontrolü + Kayıt Karnesi), Saat Kaydırıcısı (`HourScrub`, `TrackClock`), Gezdiğim Yerler'de
     "Uzun Zamandır Gidilmeyen" ve Siri'ye "en son ne zaman gittim" (`LastVisit`). Siri cümlesi telefonda denenmedi: benzeticide Siri yok.
   - **"Kartı çekme" denemesi:** iş, `log show … | cut` borusunu açık tutan yetim süreç yüzünden asılıyordu; düzeltildi. Testin kendisinin 1 Ocak'ta neden kaldığı kanıtlanmadı
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
-  - **Sağlık'taki eski rotalar** (0.23.0): kod yazıldı (`HealthRoutes`, `HealthRoute`), testleri geçti, yayın dalında değil: `claude/laughing-ptolemy-jdbtui` dalında bekliyor (son iki commit), 0.22.0 yüklenince alınacak. Apple derleyicisinden geçmedi. Uygulamaya yeni HealthKit yetkisi ekler:
+  - **Sağlık'taki eski rotalar** (0.23.0, derleme 76): `HealthRoutes`, `HealthRoute`; yayın dalına alındı. Uygulamaya yeni HealthKit yetkisi ekler:
     ilk yüklemede imzaya bak. Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
   - **Bellek ölçümü (benzetici, iş 164668974810, 2500 kayıtlık uydurma arşiv):** Bugün 159 MB, arkada 126; arşivsiz 92 → 90. Fark arşivin kendisi (~60 MB). Harita çizimi benzeticide
     uygulamanın hesabına yazılmıyor: telefondaki 500-690 MB'ın kalanı büyük olasılıkla odur, **kanıtlanmadı**. Karar için kullanıcının 0.22.0'dan atacağı "Özeti Gönder" metnine

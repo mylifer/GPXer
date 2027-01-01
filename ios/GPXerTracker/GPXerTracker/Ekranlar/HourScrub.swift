@@ -80,9 +80,10 @@ struct HourScrub: View {
         .chartYScale(domain: 0...1)
         .chartYAxis(.hidden)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: max(1, Int((hours / 6).rounded(.up))))) { _ in
+            AxisMarks(values: .stride(by: .hour, count: max(1, Int((hours / 6).rounded(.up))))) { v in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted)))
+                // Sağ uca sığmayan saat yarım yazılmaz.
+                if let d = v.as(Date.self), (s.to - d.timeIntervalSince1970) / (s.to - s.from) > 0.07 { AxisValueLabel(format: .dateTime.hour(.twoDigits(amPM: .omitted))) }
             }
         }
         .frame(height: 52)

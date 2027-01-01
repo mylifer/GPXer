@@ -27,6 +27,7 @@ telefondan çıkmaz: ilçe, havalimanı ve yer adları cihazdaki veriden bulunur
 | Geziler | Birkaç gün bir gezide toplanır; PDF ya da resim olarak paylaşılır. Gizli yerler her zaman çıkarılır. |
 | Rota izleme | Eski bir iz izlenir; dört ölçüm ve 15 sn süren sapmada bildirim gelir. GPS izleme boyunca açık kalır. |
 | Siri ve Kısayollar | Buraya not, bugün ne kadar, en son ne zaman gittim (il, ilçe ya da ad verilen yer), kaydı başlat/durdur; Eylem düğmesine de atanabilir. |
+| Sağlık'taki rotalar | Ayarlar > Sağlık'taki Rotalar açılınca Apple Watch'un ve başka uygulamaların Sağlık'a yazdığı yürüyüş, koşu, bisiklet rotaları bir kez okunup geçmişe katılır (`HealthRoutes`, `HealthRoute`). Telefonun kaydettiği günler ve bilgisayarda kaydı olan saatler atlanır. Yalnızca uygulama öndeyken, teker teker okunur; kapatınca telefondaki kopyalar silinir. |
 | Kayıt Durumu | Ayarlar'da ve Bugün'ün menüsünde. **Yola Çıkış Kontrolü:** izinler, kesin konum, pil, Düşük Güç Modu, boş yer tek yerde. **Kayıt Karnesi:** son 30 günün denetimi; "Özeti Gönder" hepsini konumsuz metin olarak paylaşır, başında telefonun durumu ve belleğin neye gittiği yazar. |
 | Saat Kaydırıcısı | Günün Akışı'nın başında: parmak saatlerde gezerken haritadaki nokta o anda bulunulan yere gider. Rakım ve hız grafiğinde gezerken de. |
 | Uzun zamandır gidilmeyen | Gezdiğim Yerler'in bir sırası: en az 3 gün gidilmiş, bir yıldır gidilmeyen iller ve ilçeler, son gidilen yıla göre. |

@@ -44,7 +44,9 @@ final class Archive {
         }
     }
     /// Klasöre o an ulaşılamasa da eldeki kayıtlar görünür: anahtar bunu söylemeli.
-    var showing: Bool { !hidden && (folderName != nil || !records.isEmpty) }
+    var showing: Bool { !hidden && (folderName != nil || !empty) }
+    /// Görünen kayıtlar arasında bilgisayardan gelen yok (Sağlık'takiler sayılmaz).
+    private(set) var empty = true
     /// Bilgisayardan gelen kayıtlar Pasaport'a katılsın mı; harita ve Geçmiş'i
     /// etkilemez.
     var inPassport = UserDefaults.standard.object(forKey: "pasaportBilgisayar") == nil || UserDefaults.standard.bool(forKey: "pasaportBilgisayar") {
@@ -79,6 +81,7 @@ final class Archive {
             let saved = await Task.detached { (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Index.self, from: $0) } ?? Index() }.value
             guard generation == 0 else { return }
             index = saved
+            await HealthRoutes.shared.load()
             await publish()
             // Eski biçim bir kez yeniden yazılır: her açılışta yavaş ve bellek yiyerek okunuyordu.
             if saved.packed == nil, !saved.records.isEmpty, generation == 0 { await save(saved) }
@@ -88,23 +91,27 @@ final class Archive {
     /// Telefondaki kopya okundu.
     func ready() async { await loading?.value }
 
+    /// Sağlık'tan gelen rotalar değişti.
+    func healthChanged() async { await publish() }
+
     private func name() {
         folderName = Self.folder?.url?.lastPathComponent
         usesMain = !Self.own.isSet && Self.folder != nil
     }
 
     private func publish() async {
-        let all = Array(index.records.values), started = generation, shown = records, hide = hidden
-        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]], districts: Set<String>)? in
+        let all = Array(index.records.values), started = generation, shown = records, hide = hidden, health = HealthRoutes.shared.records
+        let r = await Task.detached { () -> (list: [ArchiveRecord], days: [String: [ArchiveRecord]], districts: Set<String>, empty: Bool)? in
             // Gizliyken klasörden gelen hiçbir şey görünmez, adı telefonunki gibi olan da:
             // yalnızca bu telefonun günlüğündeki günler kalır.
-            let list = hide ? [] : ArchiveRecord.sane(ArchiveRecord.unique(all, own: Set(LogStore.localDays()))).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
+            let own = Set(LogStore.localDays()), computer = hide ? [] : ArchiveRecord.sane(ArchiveRecord.unique(all, own: own))
+            let list = (computer + (health.isEmpty ? [] : ArchiveRecord.sane(HealthRoute.fresh(health, own: own, others: computer)))).sorted { ($0.start ?? 0, $0.id) > ($1.start ?? 0, $1.id) }
             // Değişen bir şey yoksa ekranlar boşuna yenilenmez.
             if list == shown { return nil }
             let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } }, Set(list.filter(\.proves).flatMap(\.districts)))
+            return (list, DayIndex.build(list).mapValues { $0.compactMap { byID[$0] } }, Set(list.filter(\.proves).flatMap(\.districts)), computer.isEmpty)
         }.value
-        if let r, started == generation, hide == hidden { records = r.list; byDay = r.days; districts = r.districts; edition += 1 }
+        if let r, started == generation, hide == hidden { records = r.list; byDay = r.days; districts = r.districts; empty = r.empty; edition += 1 }
     }
 
     /// Yalnızca arşiv için ayrı klasör.
@@ -142,11 +149,14 @@ final class Archive {
             records = []
             byDay = [:]
             districts = []
+            empty = true
             edition += 1
             missing = nil
             skipped = 0
             error = nil
             try? FileManager.default.removeItem(at: Self.file)
+            // Klasör bırakıldıysa Sağlık'taki rotalar yerinde kalır.
+            Task { await publish() }
         }
         refresh()
     }
@@ -204,7 +214,7 @@ final class Archive {
     /// Kaydın hız, rakım ve nabız ayrıntıları; dosyaya ulaşılamazsa nil.
     func detail(_ id: String) async -> TrackDetail? {
         await loading?.value
-        guard let stamp = index.stamps[id] else { return nil }
+        guard let stamp = stamp(id) else { return nil }
         let folder = Self.folder
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, stamp: stamp, from: folder) }.value
     }
@@ -212,7 +222,7 @@ final class Archive {
     /// Çok günlük kaydın tek günü; dosyaya ulaşılamazsa nil.
     func part(_ id: String, day: String) async -> DayPart? {
         await loading?.value
-        guard let stamp = index.stamps[id] else { return nil }
+        guard let stamp = stamp(id) else { return nil }
         let folder = Self.folder
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, day: day, stamp: stamp, from: folder) }.value
     }
@@ -220,19 +230,25 @@ final class Archive {
     /// Çok günlük kaydın günleri ve uçuşları; bir kez okunur, saklanır.
     func recordDays(_ id: String) async -> RecordDays? {
         await loading?.value
-        guard let stamp = index.stamps[id] else { return nil }
+        guard let stamp = stamp(id) else { return nil }
         let folder = Self.folder, districts = AppData.shared.districts, airports = AppData.shared.airports
         return await Task.detached(priority: .utility) { DetailCache.days(id, stamp: stamp, from: folder, districts, airports) }.value
     }
 
     /// Dosyanın boyutu ve değişme zamanı; değişince içindekiler yeniden okunur.
-    func stamp(_ id: String) -> String? { index.stamps[id] }
+    func stamp(_ id: String) -> String? { HealthRoute.isHealth(id) ? "saglik" : index.stamps[id] }
+
+    /// Kaydın dosyası; Sağlık'tan gelenler telefondadır, ötekiler klasörde.
+    nonisolated static func data(_ id: String, _ folder: PickedFolder?) -> Data? {
+        if HealthRoute.isHealth(id) { return try? Data(contentsOf: HealthRoutes.url(id)) }
+        return try? folder?.use { try Coordinated.read($0.appending(path: id)) }
+    }
 
     /// Kaydın durakları ve en yüksek yeri; dosyaya ulaşılamazsa nil. Saklamayı `Traces` yapar.
     func trace(_ id: String) async -> Trace? {
         let folder = Self.folder
         return await Task.detached(priority: .utility) {
-            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }?.trace() }
+            autoreleasepool { Self.data(id, folder).flatMap { GPXReader(data: $0) }?.trace() }
         }.value
     }
 
@@ -240,7 +256,7 @@ final class Archive {
     func visits(_ id: String, at spot: Spot) async -> (days: [String], times: [SpotTime])? {
         let folder = Self.folder
         return await Task.detached(priority: .utility) {
-            autoreleasepool { (try? folder?.use { try Coordinated.read($0.appending(path: id)) }).flatMap { GPXReader(data: $0) }.map { ($0.days(at: spot), $0.times(at: spot)) } }
+            autoreleasepool { Self.data(id, folder).flatMap { GPXReader(data: $0) }.map { ($0.days(at: spot), $0.times(at: spot)) } }
         }.value
     }
 

@@ -315,6 +315,7 @@ jobs:
           GUN=$(python3 ../deneme/sahte-gun.py "$DATA/Documents")
           mkdir -p out "$DATA/Library/Application Support"
           python3 ../deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json"
+          python3 ../deneme/sahte-saglik.py "$DATA/Library/Application Support"
           xcrun simctl ui "$UDID" appearance ${{ matrix.tema }}
           xcrun simctl location "$UDID" set 41.0370,28.9850
           # simctl yanıtsız kalabiliyor: süre sınırı ve o an uygulamanın ne yaptığı.
@@ -403,6 +404,9 @@ jobs:
             ekran $T-foto -sekme 1 -ac foto -fotografGecmis YES
             ekran $T-kesif -sekme 2 -ac kesif
             ekran $T-sehirler -sekme 2 -ac sehirler -gezdigimSira "En Çok Kalınan"
+            # İlkinde dosyalar okunur, ikincisi okunmuş kaydı açar.
+            ekran $T-saglik -sekme 1 -ac ay -ay 2021-05 -saglikGecmis YES -buyuk YES
+            ekran $T-saglik-kayit -sekme 1 -ac kayit -kayit saglik/GPXer-2021-05-03-uydurma.gpx -saglikGecmis YES
             ekran $T-uzun -sekme 2 -ac sehirler -buyuk YES -gezdigimSira "Uzun Zamandır Gidilmeyen"
             ekran $T-sehir -sekme 2 -ac sehir -fotografGecmis YES
             ekran $T-ucuslar -sekme 2 -ac ucuslar

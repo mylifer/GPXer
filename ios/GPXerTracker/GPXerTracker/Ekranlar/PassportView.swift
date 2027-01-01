@@ -126,8 +126,8 @@ struct PassportView: View {
             func inside(_ d: String) -> Bool { (a.map { d >= $0 } ?? true) && (b.map { d < $0 } ?? true) }
             func day(_ r: ArchiveRecord) -> String? { r.start.map { LogStore.dayName(Date(timeIntervalSince1970: $0)) } }
             var s = Sums()
-            // Kapalıyken yalnızca bu telefonun günlüğü sayılır.
-            let records = computer ? all.filter(\.proves) : []
+            // Kapalıyken yalnızca bu telefonun günlüğü ve Sağlık sayılır.
+            let records = HealthRoute.counted(all, computer: computer)
             s.now = Passport(days: days, records: records, from: a, to: b)
             s.old = oldRange.map { Passport(days: days, records: records, from: $0.0, to: $0.1) }
             let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map { r.daily($0).keys.contains(where: inside) } ?? (a == nil) }
