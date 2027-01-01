@@ -16,3 +16,5 @@ extension URL { static var cachesDirectory: URL { temporaryDirectory }; static v
     @discardableResult func live(start: Bool = false, again: Bool = false) -> Task<Void, Never>? { nil }
 }
 @MainActor final class Backup { static let shared = Backup(); func folderChanged() {} }
+@MainActor final class HealthRoutes { static let shared = HealthRoutes(); var records: [ArchiveRecord] = []; func load() async {}
+ nonisolated static func url(_ id: String) -> URL { URL(filePath: id) } }

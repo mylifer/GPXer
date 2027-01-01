@@ -57,6 +57,7 @@ struct SettingsView: View {
                     link("GPXer Klasörü", "folder.fill", .blue, Transfer.shared.folderName ?? "Seçilmedi", Transfer.shared.error != nil) { FolderSettings() }
                     link("Yedek", "externaldrive.fill", .gray, Backup.shared.isOn ? "Açık" : "Kapalı", Backup.shared.error != nil) { BackupSettings() }
                     link("Ad Verilen Yerler", "mappin", .orange, AppData.shared.places.count.formatted()) { PlaceSettings() }
+                    link("Sağlık'taki Rotalar", "heart.fill", .red, HealthRoutes.shared.enabled ? "Açık" : "Kapalı") { HealthSettings() }
                     Toggle(isOn: .init(get: { PhotoLife.shared.enabled }, set: { on in Task { await PhotoLife.shared.turn(on) } })) { SettingLabel("Fotoğraflardan Geçmiş", "photo.fill", .pink) }
                 }
                 Section {
@@ -128,7 +129,7 @@ private struct FolderSettings: View {
                 if transfer.folderName != nil || archive.showing {
                     Toggle("Bilgisayardaki Kayıtları Göster", isOn: .init(get: { archive.showing }, set: {
                         archive.hidden = !$0
-                        if $0, archive.folderName == nil, archive.records.isEmpty { archive.useMain() }
+                        if $0, archive.folderName == nil, archive.empty { archive.useMain() }
                     }))
                     if !archive.usesMain, !archive.hidden, let n = archive.folderName { LabeledContent("İzlerin Ayrı Klasörü", value: n) }
                 }
@@ -194,6 +195,28 @@ private struct BackupSettings: View {
         .confirmationDialog("Yedek geri yüklensin mi?", isPresented: $asking, titleVisibility: .visible) {
             Button("Geri Yükle") { Task { done = await vault.restoreOpen() } }
         } message: { Text("Bu telefondaki kayıtlar silinmez, eksikler eklenir.") }
+    }
+}
+
+private struct HealthSettings: View {
+    private var health: HealthRoutes { .shared }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Geçmişe Ekle", isOn: .init(get: { health.enabled }, set: { on in Task { await health.turn(on) } })).disabled(health.progress != nil)
+                if health.enabled {
+                    LabeledContent("Bulunan Rota", value: health.records.count.formatted())
+                    if let p = health.progress { LabeledContent("Okunuyor", value: p.total > 0 ? "\(p.done) / \(p.total)" : "…") }
+                }
+                if let e = health.error { Text(e).font(.footnote).foregroundStyle(.orange) }
+            } footer: {
+                Text("Apple Watch'un ya da başka bir uygulamanın Sağlık'a yazdığı yürüyüş, koşu ve bisiklet rotaları geçmişinize eklenir. Bu uygulamanın kaydettiği günler ve bilgisayarda kaydı olan saatler atlanır. Konum telefonunuzdan çıkmaz."
+                    + (health.enabled && health.progress == nil && health.records.isEmpty ? "\n\nRota bulunamadı. İzin vermediyseniz iPhone'un Ayarlar'ında Uygulamalar → Sağlık → Veri Erişimi ve Aygıtlar → GPXer Tracker'ı açın." : ""))
+            }
+        }
+        .navigationTitle("Sağlık'taki Rotalar")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

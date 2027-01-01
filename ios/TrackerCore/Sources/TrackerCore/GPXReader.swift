@@ -44,10 +44,10 @@ public struct ArchiveRecord: Codable, Identifiable, Equatable, Sendable {
 }
 
 extension ArchiveRecord {
-    /// İlçeden geçen son bilgisayar kaydının başlangıcı. Bir aydan uzun kayıtta
+    /// İlçeden geçen son bilgisayar ya da Sağlık kaydının başlangıcı. Bir aydan uzun kayıtta
     /// oradan ne zaman geçildiği bilinmez: nil.
     public static func last(in district: String, _ records: [ArchiveRecord]) -> Double? {
-        let mine = records.filter { $0.start != nil && phoneDay($0.id) == nil && $0.districts.contains(district) }
+        let mine = records.filter { $0.start != nil && (phoneDay($0.id) == nil || HealthRoute.isHealth($0.id)) && $0.districts.contains(district) }
         guard let r = mine.max(by: { ($0.end ?? $0.start!) < ($1.end ?? $1.start!) }), let a = r.start, (r.end ?? a) - a <= 31 * 86_400 else { return nil }
         return a
     }

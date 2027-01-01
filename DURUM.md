@@ -9,7 +9,11 @@
     "Uzun Zamandır Gidilmeyen" ve Siri'ye "en son ne zaman gittim" (`LastVisit`). Siri cümlesi telefonda denenmedi: benzeticide Siri yok.
   - **"Kartı çekme" denemesi:** iş, `log show … | cut` borusunu açık tutan yetim süreç yüzünden asılıyordu; düzeltildi. Testin kendisinin 1 Ocak'ta neden kaldığı kanıtlanmadı
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
-  - **Sırada:** Sağlık'taki eski rotalar (0.23.0; uygulamaya yeni HealthKit yetkisi ekler, ilk yüklemede imzaya bak), Bugün ekranının belleği.
+  - **Sağlık'taki eski rotalar** (0.23.0): kod yazıldı (`HealthRoutes`, `HealthRoute`), testleri geçti, henüz gönderilmedi. Uygulamaya yeni HealthKit yetkisi ekler:
+    ilk yüklemede imzaya bak. Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
+  - **Bellek ölçümü (benzetici, iş 164668974810, 2500 kayıtlık uydurma arşiv):** Bugün 159 MB, arkada 126; arşivsiz 92 → 90. Fark arşivin kendisi (~60 MB). Harita çizimi benzeticide
+    uygulamanın hesabına yazılmıyor: telefondaki 500-690 MB'ın kalanı büyük olasılıkla odur, **kanıtlanmadı**. Karar için kullanıcının 0.22.0'dan atacağı "Özeti Gönder" metnine
+    bakılacak ("bellek en çok … yığın …, çizim …"). Çizim büyükse günün çizgileri az katmanda birleştirilir; yığın büyükse arşivin çizgileri sıkı tutulur.
   - **Bellek, bilinen:** telefonda hiç öne gelmeyen süreç 47-55 MB; bir kez açılınca önde 500-690 MB, arkaya geçince 150-300 MB'ta kalıyor. Gerçek bellek uyarısı da düşürmedi (157 → 157 MB).
     Benzeticide Bugün 115 MB. `MemoryMap` belleğin dökümünü (yığın, çizim, sistem bölgeleri) ve ayakta kalan harita sayısını ham günlüğe yazar; `denemeler: yuk bellek` aynısını benzeticide verir.
 - **Şu an:** iPhone **0.21.15** (derleme 74) TestFlight'ta, "Kayıt ve veri" geçti; **0.21.14** (derleme 73) TestFlight'ta, "Kayıt ve veri" geçti (iş 53155902621; 0.21.13'ünkü yarıda kesilmişti, aynı kod).

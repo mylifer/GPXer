@@ -211,7 +211,7 @@ struct HistoryView: View {
             } header: { Text("Bilgisayardaki İzler") } footer: {
                 Text("Bilgisayarda Ayarlar → GPXer klasörü'nde aynı klasörü seçin ve “İzlerimi telefonda ve diğer bilgisayarlarda göster”i açın.")
             }
-        } else if archive.records.isEmpty, archive.progress == nil, let m = archive.missing {
+        } else if archive.empty, archive.progress == nil, let m = archive.missing {
             Section {
                 switch m {
                 case .desktop:
@@ -278,7 +278,7 @@ struct RecordRow: View {
         let date = record.start.map { Fmt.day(Date(timeIntervalSince1970: $0)) }, n = record.days?.count ?? 1
         let phone = ArchiveRecord.phoneDay(record.id) != nil, one = n > 1 ? day.flatMap { record.days?[$0] } : nil
         ItemRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", color: phone ? .blue : .indigo, title: one != nil ? day.flatMap(LogStore.date).map(Fmt.day) ?? record.name : date ?? record.name,
-                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : RouteName.title(record)), value: Fmt.distance(one ?? record.total), thumb: thumb, slot: slot, mark: phone ? "iphone" : "desktopcomputer")
+                subtitle: (n > 1 ? "\(n) gün · " : "") + (date == nil ? "Tarihsiz" : RouteName.title(record)), value: Fmt.distance(one ?? record.total), thumb: thumb, slot: slot, mark: HealthRoute.isHealth(record.id) ? "heart.fill" : phone ? "iphone" : "desktopcomputer")
     }
 }
 
@@ -309,7 +309,7 @@ struct RecordView: View {
             }
             details(record)
             Section {
-                LabeledContent("Kaynak", value: ArchiveRecord.phoneDay(record.id) == nil ? "Bilgisayar" : "iPhone")
+                LabeledContent("Kaynak", value: HealthRoute.isHealth(record.id) ? "Sağlık" : ArchiveRecord.phoneDay(record.id) == nil ? "Bilgisayar" : "iPhone")
                 // Bilgisayarda aynı kaydı bulmak için.
                 if name != record.name { LabeledContent("Dosya", value: record.name).lineLimit(1).truncationMode(.middle) }
             }
