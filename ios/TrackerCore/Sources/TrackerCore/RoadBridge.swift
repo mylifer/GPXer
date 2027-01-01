@@ -74,6 +74,7 @@ extension RoadMatcher {
         return corners.map { s, lat, lon in
             var c = a
             c.role = .move
+            c.fine = true
             c.motion = foot ? .walking : .automotive
             c.hr = nil
             (c.lat, c.lon, c.t) = (lat, lon, a.t + time * s / all)

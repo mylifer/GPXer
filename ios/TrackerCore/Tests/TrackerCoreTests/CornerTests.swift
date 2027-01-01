@@ -65,7 +65,7 @@ struct CornerTests {
             let y = Double(i) * 8, x = 12 * sin(y / 27)
             let la: Double = 41 + y / Simulator.ky, lo: Double = 29 + x / Simulator.kx
             street.append((x: x, y: y))
-            points.append(TrackPoint(t: 1_700_000_000 + Double(i), lat: la, lon: lo, ele: nil, acc: 5, motion: .automotive, role: .move, road: true))
+            points.append(TrackPoint(t: 1_700_000_000 + Double(i), lat: la, lon: lo, ele: nil, acc: 5, motion: .automotive, role: .move, fine: true))
         }
         var drawn: [[(x: Double, y: Double)]] = []
         for a in [Segment(gap: nil, points: points)].simpleLines() {
@@ -76,7 +76,7 @@ struct CornerTests {
         #expect(Self.far(street, drawn).last! < 1.8)
         #expect(drawn[0].count < points.count)
         // Yola oturmayan iz eski payında kalır: harita ağırlaşmaz.
-        for i in points.indices { points[i].road = nil }
+        for i in points.indices { points[i].fine = nil }
         #expect([Segment(gap: nil, points: points)].simpleLines()[0].count / 2 < drawn[0].count)
     }
 }

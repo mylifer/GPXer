@@ -4,10 +4,16 @@
 
 ## Son durum (1 Ocak 2027)
 
-- **Şu an:** iPhone **0.21.12** (derleme 71) yükleniyor. Kullanıcı yakınlaştırılmış harita ekranı atıp "hâlâ çizgiler düzgün çizilmiyor" dedi (Bugün sekmesi, çizgi
+- **Şu an:** iPhone **0.21.13** (derleme 72) hazırlanıyor. **Çizgilerin kaymasının kök nedeni bulundu:** kayıt motorunun çizgisi kesin GPS'e ortanca 0,2 m uzakta, yola oturtma
+  (`RoadMatcher`, 0.21.0'dan beri) onu kaydırıyordu. ±2 m'lik ölçümleri bile "sıçrama" sayıp atlıyor, yandaki yola yapışıyor, gidilmeyen sokağa girip çıkıyor, otopark girişinde donuyordu.
+  - **Çözüm (tek kural):** kesin ölçüm çizgiyle çelişirse ölçüm kazanır (`RoadTrust.swift`). Beş gerçek günlükte denetimin bulduğu kayma ve uç sayısı 17 → 2; çizgiden 5 m'den uzak ölçüm
+    30 Aralık'ta %16 → %3, 31 Aralık'ta %15 → %3. Yenileme bilgisayarda 1 → 2-3 ms. Çizimlere gözle bakıldı. `engineVersion` 14.
+  - **Kalan 2:** park ederken ±7-14 m'lik ölçümde 17 m'lik uç; uydu 32 sn yokken kavşakta fazladan halka (30 Aralık 05.08, `routes` uzun yolu seçiyor).
+  - **Denetim** (`TrackAudit`): bu hataları bulan araç; kayma, uç, kopukluk, tahmin, sıçrama, konumsuz. Çekirdekte ve testli, **uygulamaya henüz bağlı değil**: sıradaki iş bu.
+- iPhone **0.21.12** (derleme 71) yükleniyor. Kullanıcı yakınlaştırılmış harita ekranı atıp "hâlâ çizgiler düzgün çizilmiyor" dedi (Bugün sekmesi, çizgi
   sokağın birkaç metre yanında, köşeli, kavşağı kesiyor).
   - **Düzelen:** ay, geçmiş ve takvim haritaları günün çizgisini 4 m payla sadeleştiriyordu; yola oturmuş çizginin %15-21'i yoldan 2 m'den fazla ayrılıyordu. Artık yola
-    oturmuş noktalarda (`TrackPoint.road`) pay 1 m. Dört gerçek günlükte sade çizgi, gün haritasındaki kadar doğru (köşe sayısı 1,6-1,8 katı). Yola oturmayan iz 4 m'de
+    oturmuş noktalarda (`TrackPoint.fine`) pay 1 m. Dört gerçek günlükte sade çizgi, gün haritasındaki kadar doğru (köşe sayısı 1,6-1,8 katı). Yola oturmayan iz 4 m'de
     kaldı: orada 1 m köşeyi 7 katına çıkarıyordu. `engineVersion` 13, özet anahtarı 8.
   - **Kanıtlanmadı:** ekrandaki çizginin nedeni kesin bu mu. Ekran süren günün haritasıysa bu düzeltme onu **değiştirmez**. Kesin cevap için o günün ham günlüğü gerekiyor.
   - **İşe yaramadı, yeniden deneme:** yol verisini ince üretmek (`yollar.py` payı 0,7 m, dosya 64 → 71 MB): ölçümlerin çizgiye uzaklığı değişmedi. Ekrandaki biçimi bütün

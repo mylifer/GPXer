@@ -68,7 +68,9 @@ Island'ın ortasını kaplayıp Canlı Etkinlik'i kenara iter. Ayarlar'da "Konum
 içindedir (`Veri/yollar.bin`), hiçbir yere sorulmaz. Ölçümlere yakın ve birinden ötekine
 yolla gidilebilen zincir seçilir; yürürken yalnızca yolun hemen yanındaki kısımlar oturur, trene ve
 yolu olmayan yere dokunulmaz. Dururken GPS uyuduğu için yolun başı ölçülmeyebilir: durakla ilk ölçümün
-arası düz çizgi değil, sokaklardan en kısa yoldur (tahmindir). Ay ve geçmiş haritalarında bu çizgi en çok
+arası düz çizgi değil, sokaklardan en kısa yoldur (tahmindir). Yol verisi eksik ya da kaymış olabilir: kesin
+ölçüm (±10 m ve altı) çizgiyle 6 m'den (kaba ölçümde belirsizliğinin iki katından) fazla çelişirse o parçada ölçülen
+çizgi kalır (`RoadTrust.swift`), geçiş 40 m'ye yayılır. Ay ve geçmiş haritalarında bu çizgi en çok
 1 m sadeleşir (`simpleLines`), yola oturmayan iz 4 m. Ham günlük değişmez. Yol verisi: © OpenStreetMap katkıcıları (ODbL), Overture Maps.
 
 **Araçta en üst güç istenir** (`Engine.isDriving`): navigasyon doğruluğu ve "araç" türü. Hareket

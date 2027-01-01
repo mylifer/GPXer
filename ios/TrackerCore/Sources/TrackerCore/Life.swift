@@ -33,14 +33,14 @@ extension [Segment] {
     /// 12 m'lik pay ara sokaklarda köşeleri belirgin kesiyordu. Yola oturmuş parçada 4 m de
     /// çoktu: yakından bakınca çizginin beşte biri sokağın yanına düşüyordu, orada pay 1 m'dir.
     /// Yola oturmayan izde 1 m yalnızca ölçümün titremesini çizer ve haritayı ağırlaştırır.
-    public func simpleLines(tolerance: Double = 4, road: Double = 1) -> [[Double]] {
+    public func simpleLines(tolerance: Double = 4, fine: Double = 1) -> [[Double]] {
         compactMap { s in
             let p = s.points
             guard p.count > 1 else { return nil }
-            func on(_ i: Int) -> Bool { p[i].road == true && p[i + 1].road == true }
+            func on(_ i: Int) -> Bool { p[i].fine == true && p[i + 1].fine == true }
             var line = [(p[0].lat, p[0].lon)], a = 0
             for i in 1..<p.count where i == p.count - 1 || on(i) != on(a) {
-                line += Simplify.line(p[a...i].map { ($0.lat, $0.lon) }, tolerance: on(a) ? road : tolerance).dropFirst()
+                line += Simplify.line(p[a...i].map { ($0.lat, $0.lon) }, tolerance: on(a) ? fine : tolerance).dropFirst()
                 a = i
             }
             return line.flatMap { [($0.0 * 1e5).rounded() / 1e5, ($0.1 * 1e5).rounded() / 1e5] }

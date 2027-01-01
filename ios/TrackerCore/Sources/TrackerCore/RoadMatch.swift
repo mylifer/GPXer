@@ -97,7 +97,7 @@ public final class RoadMatcher: @unchecked Sendable {
         func place(_ q: TrackPoint, _ s: Spot) -> TrackPoint {
             var q = q
             q.lat = o.lat + s.y / ky; q.lon = o.lon + s.x / kx
-            q.road = true
+            q.fine = true
             return q
         }
         var out: [TrackPoint] = []
@@ -150,7 +150,7 @@ public final class RoadMatcher: @unchecked Sendable {
             // Varış, son ölçümle aynı an ve yerde olabilir: silinirse duruş yürüyüş sanılır.
             if let l = kept.last, l.t == q.t, l.lat == q.lat, l.lon == q.lon { if q.role != .move { kept[kept.count - 1] = q } } else { kept.append(q) }
         }
-        return kept
+        return Self.trusted(kept, p)
 
         func w0(_ q: TrackPoint, _ a: Spot) -> TrackPoint {
             meters(q.lat, q.lon, o.lat + a.y / ky, o.lon + a.x / kx) <= 30 ? place(q, a) : q
