@@ -5,13 +5,15 @@
 ## Son durum (1 Ocak 2027)
 
 - **Süren iş (1 Ocak akşamı, kullanıcı önerilerin "hepsini yap" dedi):**
+  - **Sıradaki adım:** yalnızca bellek kaldı; kullanıcının 0.22.0 ya da sonrasından atacağı "Özeti Gönder" metni bekleniyor. Siri'nin ve Sağlık rotalarının telefonda çalışıp
+    çalışmadığı da ondan öğrenilecek. Gece denemesinde (05.17) "Kartı çekme"ye bak.
   - **0.22.0** (derleme 75) TestFlight'ta, "Kayıt ve veri" geçti (iş 53181613546): Kayıt Durumu (`StatusView`: Yola Çıkış Kontrolü + Kayıt Karnesi), Saat Kaydırıcısı (`HourScrub`, `TrackClock`), Gezdiğim Yerler'de
     "Uzun Zamandır Gidilmeyen" ve Siri'ye "en son ne zaman gittim" (`LastVisit`). Siri cümlesi telefonda denenmedi: benzeticide Siri yok.
   - **"Kartı çekme" denemesi:** iş, `log show … | cut` borusunu açık tutan yetim süreç yüzünden asılıyordu; düzeltildi. Testin kendisinin 1 Ocak'ta neden kaldığı kanıtlanmadı
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
   - **0.23.0'ın ilk derlemesi** 30 dakikalık sınırda kesilmişti (günlüksüz, nedeni bilinmiyor). Şüpheli ifadeler sadeleşince 11 dakikada geçti. Derleme adımı artık uzarsa ne derlediğini,
     iki saniyeden uzun süren ifadeleri de yazar: `PassportView.swift:349` 2-3,6 sn sürüyor, sadeleştirilebilir.
-  - **Sağlık'taki eski rotalar**: **0.23.0** (derleme 76) TestFlight'ta (iş 53187984832; yeni HealthKit yetkisiyle hatasız yüklendi), "Kayıt ve veri" sürüyor (iş 53187993199). `HealthRoutes`, `HealthRoute`.
+  - **Sağlık'taki eski rotalar**: **0.23.0** (derleme 76) TestFlight'ta (iş 53187984832; yeni HealthKit yetkisiyle hatasız yüklendi), "Kayıt ve veri" geçti (iş 53187993199). `HealthRoutes`, `HealthRoute`.
     Benzeticide Sağlık izni verilemez, gerçek okuma ancak telefonda görülür.
   - **Bellek ölçümü (benzetici, iş 164668974810, 2500 kayıtlık uydurma arşiv):** Bugün 159 MB, arkada 126; arşivsiz 92 → 90. Fark arşivin kendisi (~60 MB). Harita çizimi benzeticide
     uygulamanın hesabına yazılmıyor: telefondaki 500-690 MB'ın kalanı büyük olasılıkla odur, **kanıtlanmadı**. Karar için kullanıcının 0.22.0'dan atacağı "Özeti Gönder" metnine
