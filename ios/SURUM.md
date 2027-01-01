@@ -1,5 +1,9 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.21.15
+- Uydunun olmadığı yerlerde yol tahmindir; günün haritasında artık aynı renkte ama soluk çizilir. Ölçülen yol her zamanki gibi koyudur.
+- Eski günler ilk açılışta bir kez yeniden çizilir. Ham günlük değişmez.
+
 0.21.14
 - Kayıt Denetimi (gün ekranının altında): telefon, çizdiği yolu kendi kesin ölçümleriyle karşılaştırır. Biten gün kendiliğinden, bugün "Kaydı Denetle" ile denetlenir.
 - Çizginin kaydığı, koptuğu ya da tahmin edildiği yerler saatleriyle listelenir; dokununca haritada gösterilir.
