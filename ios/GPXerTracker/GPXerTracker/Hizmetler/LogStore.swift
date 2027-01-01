@@ -121,6 +121,12 @@ struct LogStore {
         return days
     }
 
+    /// Günün çizgisi, o günün ham ölçümleriyle karşılaştırılır. Ana iş parçacığında çağrılmamalı.
+    static func audit(localDay: Date) -> TrackAudit {
+        let (from, to) = dayRange(localDay)
+        return TrackAudit(events: events(days: utcDays(from: from, to: to)), track: track(localDay: localDay), from: from, to: to)
+    }
+
     private static func produce(from: Double, to: Double, days: [String]) -> [Segment] {
         let events = events(days: days)
         return RawLog.attachHeart(GPX.clip(Roads.fit(RawLog.replay(events.filter { $0.t < to + 7200 }).snapshot()), from: from, to: to), events: events)

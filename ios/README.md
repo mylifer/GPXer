@@ -73,6 +73,10 @@ arası düz çizgi değil, sokaklardan en kısa yoldur (tahmindir). Yol verisi e
 çizgi kalır (`RoadTrust.swift`), geçiş 40 m'ye yayılır. Ay ve geçmiş haritalarında bu çizgi en çok
 1 m sadeleşir (`simpleLines`), yola oturmayan iz 4 m. Ham günlük değişmez. Yol verisi: © OpenStreetMap katkıcıları (ODbL), Overture Maps.
 
+**Kayıt kendini denetler** (`TrackAudit`): çizgi, telefonun kesin ölçümleriyle iki yönden karşılaştırılır; kayma, gidilmeyen
+yere giren uç, kopukluk ve sıçrama gün ekranının altında saatleriyle yazar. Biten gün bir kez, arka planda (`History`),
+süren gün yalnızca istenince denetlenir. "Özeti Gönder" konumsuz metindir; kullanıcıdan hata için önce bu istenir.
+
 **Araçta en üst güç istenir** (`Engine.isDriving`): navigasyon doğruluğu ve "araç" türü. Hareket
 algılayıcısı araca bindiğini iki dakika geç söyleyebildiği için hızdan da anlaşılır; ışıkta beklerken
 beş dakika sürer. Yürürken, Düşük Güç Modu'nda ve telefon kapanma sınırına kadar ısınınca (`critical`) istenmez. Uydu kopup dönünce

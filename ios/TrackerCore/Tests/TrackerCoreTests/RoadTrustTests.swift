@@ -67,4 +67,16 @@ struct RoadTrustTests {
         #expect(TrackAudit(events: gap, track: cut).issues.map(\.kind) == [.cut])
         #expect(TrackAudit(events: [], track: []).issues.isEmpty)
     }
+
+    /// Gönderilen özet: saat ve metre vardır, yer yoktur.
+    @Test func summaryHasNoPlace() {
+        let raw = RoadMatchTests.ride([(50, 100), (900, 100)], shift: (0, 0), noise: 0.3, acc: 3)
+        var off = raw
+        for i in 40..<60 { off[0].points[i].lat += 30 / Simulator.ky }
+        let a = TrackAudit(events: Self.events(raw), track: off), s = a.summary(title: "deneme", timeZone: TimeZone(identifier: "UTC")!)
+        #expect(a.faults == 1)
+        // Kayan 20 noktanın ilk ve sonuncusu, eğik geçiş çizgisine 8 m uzaktadır: sayılmaz.
+        #expect(s.contains("22.14.01 kayma 17 sn 30 m"), "\(s)")
+        #expect(s.firstMatch(of: /\d+\.\d{3,}/) == nil)
+    }
 }

@@ -78,6 +78,7 @@ struct DayView: View {
                     if Transfer.shared.folderName != nil { Button("Bilgisayara Yeniden Gönder") { Transfer.shared.resend(day) } }
                 } footer: { Text("Bu gün aktarıldı. Sonradan not eklediyseniz ya da izi düzelttiyseniz yeniden gönderin; bilgisayarda eski kopya da kalır, birini silin.") }
             }
+            AuditSection(day: day, live: live) { focus($0.from - 5, $0.to + 5, track ?? []) }
             if live { OnThisDay(); if recorder.recording { RecordingSwitch() } }
         }
         .task(id: detail != nil) {
@@ -85,6 +86,7 @@ struct DayView: View {
             // `-grafikSec YES` rakım grafiğine iner, ortasını seçer.
             let d = UserDefaults.standard, chart = d.bool(forKey: "grafikSec"), row = d.string(forKey: "in")
             guard detail != nil, chart || row != nil || d.bool(forKey: "akis") else { return }
+            if row == "denetim" { for _ in 0..<30 where History.shared.audits[day] == nil { try? await Task.sleep(for: .milliseconds(500)) } }
             try? await Task.sleep(for: .seconds(1))
             scroll.scrollTo(chart ? "grafik-m" : row ?? "akis", anchor: UnitPoint(x: 0.5, y: 0.25))
         } }
@@ -220,8 +222,12 @@ struct DayView: View {
     /// Bugünün son duruşu hâlâ sürüyordur.
     private func times(_ i: DayItem, last: Bool = false) -> String { "\(Fmt.clock(i.from)) – \(last && day == LogStore.dayName(Date()) ? "şimdi" : Fmt.clock(i.to))" }
 
-    private func focus(_ i: DayItem, _ track: [Segment]) {
-        let r = dayLines(i, track).joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
+    private func focus(_ i: DayItem, _ track: [Segment]) { focus(dayLines(i, track)) }
+
+    private func focus(_ from: Double, _ to: Double, _ track: [Segment]) { focus([track.flatMap(\.points).filter { $0.t >= from && $0.t <= to }.map { .init(latitude: $0.lat, longitude: $0.lon) }]) }
+
+    private func focus(_ l: [[CLLocationCoordinate2D]]) {
+        let r = l.joined().reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 1, height: 1))) }
         MapStage.shared.focus(r)
         // Tam boydaki kart haritayı örter.
         Nav.shared.show()

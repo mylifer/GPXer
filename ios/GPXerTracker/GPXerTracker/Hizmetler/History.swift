@@ -14,6 +14,8 @@ final class History {
     private(set) var lines: [String: [[Double]]] = [:]
     /// Aynı çizgilerin uçuşsuz olanları: gidilen yerler bunlardan sayılır.
     private(set) var ground: [String: [[Double]]] = [:]
+    /// Bitmiş günlerin denetimi (bkz. `TrackAudit`).
+    private(set) var audits: [String: TrackAudit] = [:]
     private(set) var loading = true
     private(set) var districts: Set<String> = []
     /// Herhangi bir gün değişince artar; ekranlar yeniden hesaplamak için buna bakar.
@@ -26,7 +28,7 @@ final class History {
     @ObservationIgnored private var busy = false
     @ObservationIgnored private var again = false
 
-    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary; var lines: PackedLines; var air: [Int]? }
+    private struct Entry: Codable, Sendable { var key: String; var day: DaySummary; var lines: PackedLines; var air: [Int]?; var audit: TrackAudit? }
     private nonisolated static let file = URL.cachesDirectory.appending(path: "ozetler.json")
 
     private init() {}
@@ -59,7 +61,7 @@ final class History {
                 let (from, to) = LogStore.dayRange(d)
                 let myFixes = fixes.filter { $0.to > from && $0.from < to }, myEdits = edits.filter { $0.to > from && $0.from < to }
                 let mine = cleared.filter { $0.to > from && $0.from < to }
-                let key = "8|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
+                let key = "9|\(LogStore.stamp(localDay: d))|\(myEdits.map(\.id))|\(myFixes.map { "\($0.from)\($0.mode.rawValue)" })|\(routes)|\(mine.map(\.from))|\(districts != nil)"
                 // Eski özetlerde uçuşun iki ucu yoktur: yalnızca o günler yeniden hesaplanır.
                 if let o = old[name], o.key == key, !o.day.trips.contains(where: { $0.mode == .flight && $0.ends == nil }) { out[name] = o; continue }
                 changed = true
@@ -71,13 +73,17 @@ final class History {
                     let items = DayFlow.items(track, fixes: more + myFixes, airports: airports)
                     let day = DaySummary(day: name, items: items, track: track, districts: districts)
                     let drawn = track.simpleLines(flights: day.trips.filter { $0.mode == .flight }.map { ($0.from, $0.to) })
-                    out[name] = Entry(key: key, day: day, lines: PackedLines(drawn.lines), air: drawn.air.isEmpty ? nil : drawn.air)
+                    out[name] = Entry(key: key, day: day, lines: PackedLines(drawn.lines), air: drawn.air.isEmpty ? nil : drawn.air,
+                                      // Süren gün bitince bir kez denetlenir.
+                                      audit: to < Date().timeIntervalSince1970 ? LogStore.audit(localDay: d) : nil)
                 }
             }
             if changed || out.count != old.count, let d = try? JSONEncoder().encode(out) { try? d.write(to: Self.file, options: .atomic) }
             return (out, found)
         }.value
         cache = r.cache
+        let checked = r.cache.compactMapValues(\.audit)
+        if checked != audits { audits = checked }
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
         let drawn = r.cache.mapValues(\.lines.parts), today = LogStore.dayName(Date())
         let newDays = list != days, newLines = drawn != lines

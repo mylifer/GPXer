@@ -90,7 +90,14 @@ public struct TrackAudit: Codable, Equatable, Sendable {
         close()
         // Gidilmeyen yere girip çıkan çizgi.
         var k = 0, spur: (from: Double, to: Double, worst: Double)?
-        func end() { if let s = spur { issues.append(Issue(kind: .spur, from: s.from, to: s.to, meters: s.worst)) }; spur = nil }
+        func end() {
+            guard let s = spur else { return }
+            spur = nil
+            // Aynı yer bir kez sayılır: kayan çizgi ölçümlerden de uzaktır, uç da birkaç noktadır.
+            if let k = issues.lastIndex(where: { ($0.kind == .off || $0.kind == .spur) && $0.from - 5 <= s.to && $0.to + 5 >= s.from }) {
+                issues[k].meters = max(issues[k].meters, s.worst)
+            } else { issues.append(Issue(kind: .spur, from: s.from, to: s.to, meters: s.worst)) }
+        }
         if marks.count > 2 {
             for (i, d) in RoadMatcher.nearest(line, on: marks).map(\.d).enumerated() {
                 while k + 2 < fix.count, fix[k + 1].t < p[i].t { k += 1 }
@@ -114,4 +121,21 @@ public struct TrackAudit: Codable, Equatable, Sendable {
     }
 
     public func count(_ k: Kind) -> Int { issues.count { $0.kind == k } }
+
+    /// Bakılması gerekenler: uydusuz yerde yoldan tamamlanan kısım hata değildir.
+    public var faults: Int { issues.count { $0.kind != .guessed } }
+
+    /// Gönderilebilecek özet: saat, süre ve metre; konum yoktur.
+    public func summary(title: String, timeZone: TimeZone = .current) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        func clock(_ t: Double) -> String {
+            let c = cal.dateComponents([.hour, .minute, .second], from: Date(timeIntervalSince1970: t))
+            return [c.hour, c.minute, c.second].map { ($0 ?? 0) < 10 ? "0\($0 ?? 0)" : "\($0 ?? 0)" }.joined(separator: ".")
+        }
+        func one(_ v: Double) -> String { "\((v * 10).rounded() / 10)" }
+        let names: [Kind: String] = [.off: "kayma", .spur: "uç", .cut: "kopuk", .guessed: "tahmin", .jump: "sıçrama"]
+        let rows = issues.prefix(60).map { "\(clock($0.from)) \(names[$0.kind] ?? "") \(Int($0.to - $0.from)) sn \(Int($0.meters.rounded())) m" }
+        return (["GPXer denetimi · \(title)", "ölçüm \(fixes) · ortanca \(one(median)) m · %95 \(one(p95)) m"] + rows).joined(separator: "\n")
+    }
 }
