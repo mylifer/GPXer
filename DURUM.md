@@ -5,7 +5,7 @@
 ## Son durum (1 Ocak 2027)
 
 - **Süren iş (1 Ocak akşamı, kullanıcı önerilerin "hepsini yap" dedi):**
-  - **0.22.0** (derleme 75) TestFlight'ta, "Kayıt ve veri" denemesi sürüyor (iş 53181613546): Kayıt Durumu (`StatusView`: Yola Çıkış Kontrolü + Kayıt Karnesi), Saat Kaydırıcısı (`HourScrub`, `TrackClock`), Gezdiğim Yerler'de
+  - **0.22.0** (derleme 75) TestFlight'ta, "Kayıt ve veri" geçti (iş 53181613546): Kayıt Durumu (`StatusView`: Yola Çıkış Kontrolü + Kayıt Karnesi), Saat Kaydırıcısı (`HourScrub`, `TrackClock`), Gezdiğim Yerler'de
     "Uzun Zamandır Gidilmeyen" ve Siri'ye "en son ne zaman gittim" (`LastVisit`). Siri cümlesi telefonda denenmedi: benzeticide Siri yok.
   - **"Kartı çekme" denemesi:** iş, `log show … | cut` borusunu açık tutan yetim süreç yüzünden asılıyordu; düzeltildi. Testin kendisinin 1 Ocak'ta neden kaldığı kanıtlanmadı
     (aynı gece iki ayrı makinede de benzetici çöktü, aynı kod sonra geçti); artık kalınca çökme raporunu da yazar.
