@@ -4,6 +4,11 @@
 
 ## Son durum (1 Ocak 2027)
 
+- **Süren iş (1 Ocak akşamı, kullanıcı önerilerin "hepsini yap" dedi):** sırayla: (1) Bugün ekranının belleği, (2) Kayıt Karnesi (bütün günlerin denetimi tek ekranda),
+  (3) Saat Kaydırıcısı, (4) Yola Çıkış Kontrolü, (5) Gezdiğim Yerler'de "uzun zamandır gidilmeyenler", (6) Siri'ye "en son ne zaman … gittim", (7) Sağlık'taki eski rotalar,
+  (8) gece denemesindeki "Kartı çekme"nin süre sınırına takılması.
+  - **Bellek, bilinen:** telefonda hiç öne gelmeyen süreç 47-55 MB; bir kez açılınca önde 500-690 MB, arkaya geçince 150-300 MB'ta kalıyor. Gerçek bellek uyarısı da düşürmedi (157 → 157 MB).
+    Benzeticide Bugün 115 MB. `MemoryMap` belleğin dökümünü (yığın, çizim, sistem bölgeleri) ve ayakta kalan harita sayısını ham günlüğe yazar; `denemeler: yuk bellek` aynısını benzeticide verir.
 - **Şu an:** iPhone **0.21.15** (derleme 74) TestFlight'ta, "Kayıt ve veri" geçti; **0.21.14** (derleme 73) TestFlight'ta, "Kayıt ve veri" geçti (iş 53155902621; 0.21.13'ünkü yarıda kesilmişti, aynı kod).
   Kullanıcıdan beklenen: gerçek yolculukta bakması ve "Özeti Gönder" metni. 0.21.13'te **Çizgilerin kaymasının kök nedeni bulundu:** kayıt motorunun çizgisi kesin GPS'e ortanca 0,2 m uzakta, yola oturtma
   (`RoadMatcher`, 0.21.0'dan beri) onu kaydırıyordu. ±2 m'lik ölçümleri bile "sıçrama" sayıp atlıyor, yandaki yola yapışıyor, gidilmeyen sokağa girip çıkıyor, otopark girişinde donuyordu.

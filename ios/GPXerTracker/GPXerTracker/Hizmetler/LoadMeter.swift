@@ -24,6 +24,8 @@ final class LoadMeter {
         /// En çok belleğin ölçüldüğü ekran ve uygulama arkadayken tutulan bellek (MB).
         var place: String?
         var back: Double?
+        /// En çok bellek ölçülürken neye gittiği (`MemoryMap`).
+        var parts: String?
     }
 
     private(set) var hours: [Hour] = []
@@ -88,6 +90,7 @@ final class LoadMeter {
         guard i >= 0, m > hours[i].memory + 5 else { return }
         hours[i].memory = m
         hours[i].place = Self.place
+        if m > 200 { hours[i].parts = MemoryMap.text() }
     }
 
     /// Uygulama arkaya geçti, harita bırakıldı: boşalan bellek sisteme geri verilir.
@@ -96,7 +99,7 @@ final class LoadMeter {
         let m = Int(Self.usage().memory)
         Self.relieve()
         let left = Int(Self.usage().memory)
-        if m > 150 { Recorder.shared.jot("arkaya geçti: \(m) MB, sonra \(left) MB") }
+        if m > 150 { Recorder.shared.jot("arkaya geçti: \(m) MB, sonra \(left) MB; \(MemoryMap.text()); harita \(StageMap.Canvas.alive)") }
     }
 
     /// Şu anki hal: süreç açıldığından beri işlemci süresi ve bellek.
@@ -108,7 +111,7 @@ final class LoadMeter {
     }
 
     private static func text(_ h: Hour) -> String {
-        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, önde \(Int(h.front ?? 0)) sn, işlemci \(((h.frontCPU ?? 0) * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB (\(h.place ?? "?")), arkada \(Int(h.back ?? 0)) MB, ısı \(h.heat)"
+        "yük: arkada \(Int(h.seconds)) sn, işlemci \((h.cpu * 10).rounded() / 10) sn, önde \(Int(h.front ?? 0)) sn, işlemci \(((h.frontCPU ?? 0) * 10).rounded() / 10) sn, bellek \(Int(h.memory)) MB (\(h.place ?? "?")), arkada \(Int(h.back ?? 0)) MB, ısı \(h.heat)" + (h.parts.map { "; " + $0 } ?? "")
     }
 
     /// "İşlemcinin %0,8'i · 64 MB"
@@ -116,6 +119,11 @@ final class LoadMeter {
         let s = hours.reduce(0) { $0 + $1.seconds }, c = hours.reduce(0) { $0 + $1.cpu }, m = hours.compactMap(\.back).max() ?? hours.map(\.memory).max() ?? 0
         guard s > 60 else { return "Ölçülüyor…" }
         return "İşlemcinin %\((c / s * 100).formatted(.number.precision(.fractionLength(1)))) · \(Int(m)) MB"
+    }
+
+    /// Son 24 saatin en yüksek belleği ve neye gittiği; konum yoktur.
+    var peak: String? {
+        hours.max { $0.memory < $1.memory }.map { "bellek en çok \(Int($0.memory)) MB (\($0.place ?? "?")), arkada \(Int(hours.compactMap(\.back).max() ?? 0)) MB" + ($0.parts.map { "; " + $0 } ?? "") }
     }
 
     /// Ekran açıkken: "İşlemcinin %6,1'i"

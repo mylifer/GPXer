@@ -463,6 +463,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOT: ${{ github.event.head_commit.message }}
         run: |
+          case "$NOT" in *"denemeler: yuk bellek"*) export YALNIZ_BELLEK=1 ;; esac
           ios/deneme/yuk.sh $(printf '%s\n' "$NOT" | sed -n 's/^denemeler: *yuk//p' | head -1 | tr -cd '0-9 ')
 
   # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.

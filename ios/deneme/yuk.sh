@@ -9,14 +9,25 @@ sn() { ps -o time= -p "$1" 2>/dev/null | awk -F: '{s = 0; for (i = 1; i <= NF; i
 kapat() { sinirli 30 xcrun simctl terminate "$UDID" $ID 2>/dev/null; pkill -9 -x GPXerTracker 2>/dev/null; sleep 2; }
 mb() { sinirli 60 sudo -n footprint "$1" 2>/dev/null | grep -m1 -i "footprint:" | sed 's/.*ootprint: *//; s/ (.*//'; }
 
+dokum() { # Belleğin kalemleri, yığındaki en büyük türler ve ayakta kalan haritalar.
+  echo "DOKUM $1"
+  sinirli 90 sudo -n footprint "$PID" 2>/dev/null | sed -n 5,20p | cut -c1-110 | sed 's/^/  /'
+  sinirli 120 sudo -n heap -s "$PID" > yigin.txt 2>/dev/null
+  grep -m1 "All zones" yigin.txt | cut -c1-160
+  grep -A28 "COUNT *BYTES" yigin.txt | cut -c1-130 | sed 's/^/  > /'
+  grep -E "MKMapView|Canvas|VKMapView|MKBasicMapView" yigin.txt | head -5 | cut -c1-130 | sed 's/^/  harita: /'
+}
+
 bellek() { # ad, açılış seçenekleri…
   AD=$1; shift
   kapat
   PID=$(sinirli 90 xcrun simctl launch "$UDID" $ID -autostart YES -AppleLanguages "(tr)" -AppleLocale tr_TR "$@" | awk '{print $2}')
   [ -n "$PID" ] || { echo "BELLEK $S $AD açılmadı"; return; }
   sleep "${SURE:-30}"; ONDE=$(mb "$PID")
+  [ -n "$DOKUM" ] && dokum "$AD önde"
   sinirli 60 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 12
   echo "BELLEK $S $AD önde $ONDE, arkada $(mb "$PID")"
+  [ -n "$DOKUM" ] && dokum "$AD arkada"
 }
 
 olc() { # ad, açılıştan sonra bekleme, açılış seçenekleri…
@@ -56,6 +67,16 @@ for S in "$@" yeni; do
   python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 2500
   xcrun simctl location "$UDID" set 41.0,29.0
   python3 ios/deneme/sahte-bugun.py "$DATA/Documents"
+  # "denemeler: yuk bellek": yalnızca belleğin dökümü.
+  if [ -n "$YALNIZ_BELLEK" ]; then
+    DOKUM=1
+    bellek bugun -sekme 0
+    bellek gecmis -sekme 1
+    bellek uydu -sekme 0 -haritaGorunumu satellite
+    python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 1
+    bellek bugun-arsivsiz -sekme 0
+    continue
+  fi
   bellek bugun -sekme 0 -buyuk YES
   bellek gecmis -sekme 1
   # Geçmiş'e yedi kez girip çıkar: `gecmis`ten belirgin büyük çıkmamalı.

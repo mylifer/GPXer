@@ -210,8 +210,13 @@ struct StageMap: UIViewRepresentable {
     }
 
     final class Canvas: MKMapView {
+        /// Bellekte duran harita sayısı: arkaya geçince sıfır olmalı.
+        nonisolated(unsafe) private(set) static var alive = 0
         var onSize: (() -> Void)?
         private var size = CGSize.zero
+        override init(frame: CGRect) { super.init(frame: frame); Self.alive += 1 }
+        required init?(coder: NSCoder) { nil }
+        deinit { Self.alive -= 1 }
         override func layoutSubviews() {
             super.layoutSubviews()
             guard bounds.size != size, bounds.width > 0 else { return }
