@@ -5,8 +5,9 @@
 ## Son durum (2 Ocak 2027)
 
 - **Kullanıcı (2 Ocak): "Günün akışında 24 saatlik zamanda aktiviteler çok sınırlı bir alanda kalıyor, basılı tutarak haritada canlı izlemek çok zor."** → **0.24.1** (derleme 78),
-  kodu gönderildi: kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma UIKit tanıyıcılarıdır
-  (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). **Sıradaki adım:** `Derleme` geçince SURUM.md'ye 0.24.1 notu; sonra ekranlara ve `testSaat`e bak.
+  sürüm notu gönderildi (iş 53230769177): kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma
+  UIKit tanıyıcılarıdır (`HoldScrub`, `SlideScrub`). Ekranlar iki temada doğru; gerçek dokunuşta (`testSaat`, `+saat`) basılı tutma, yana kaydırma, büyütme ve dönüş çalıştı. Denemenin son adımı
+  ekrandan çıkan cetvelin değerini okuduğu için kalmıştı, düzeltildi, **yeniden çalıştırılmadı**. `testTakvim` ve `testTarihSec` geçti: tarih seçicinin boyu dört seçenekte de aynı.
 - **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
   yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı.
   → **0.24.2** (derleme 79) kodu yazıldı: `ArchiveRecord.packed` ve `History.lines` sıkı durur (`PackedLines`, nokta 16 → ~4 bayt), haritaya `Tracks` verilir, parçalar okunurken tek tek açılır;
