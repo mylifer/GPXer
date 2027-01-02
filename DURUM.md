@@ -4,8 +4,8 @@
 
 ## Son durum (2 Ocak 2027)
 
-- **Kullanıcı (2 Ocak) harita ekranı ve günün ham günlüğünü attı: çizgi yolların yanından, boşluktan geçiyor görünüyordu.** → **0.24.4** (derleme 81): sürüm notu gönderildi, TestFlight'a yükleniyor
-  (iş 53284658905), "Kayıt ve veri" sürüyor (iş 53284668689). **Sıradaki adım:** ikisinin sonucuna bak, kullanıcıya haber ver; sonra ondan 0.24.4'ün "Özeti Gönder" metni beklenir (arşivin boyu orada).
+- **Kullanıcı (2 Ocak) harita ekranı ve günün ham günlüğünü attı: çizgi yolların yanından, boşluktan geçiyor görünüyordu.** → **0.24.4** (derleme 81) **TestFlight'ta** (iş 53284658905),
+  "Kayıt ve veri" geçti (iş 53284668689). **Sıradaki adım:** kullanıcının 0.24.4'ten atacağı "Özeti Gönder" metni beklenir (arşivin boyu orada); bellek için karar ona göre verilir.
   - **Kök neden çizgi değil, Apple'ın haritası:** orada yeni yapılmış yolu hâlâ eski düzeniyle çiziyor. Bizim yol verimiz (Overture/OpenStreetMap) güncel: araçtaki ölçümler o yolun ortasına ortanca
     2,5 m, çizgi ölçümlere araçta 2-2,6 m, yürürken 0,3-0,5 m. Günün denetimi: kayma 0, uç 0.
   - **Çözüm:** `RoadGround` çizginin geçtiği ve kestiği yolları verir, `MapStage.lay` onları Apple'ın yol renginde çizginin altına koyar. Yalnızca ekranın eni 2,5 km'den darken, standart haritada,
