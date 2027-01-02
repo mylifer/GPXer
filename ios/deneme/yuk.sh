@@ -55,8 +55,8 @@ olc() { # ad, açılıştan sonra bekleme, açılış seçenekleri…
 
 # Uzun GPX dosyası okunurken bellek ne kadar büyüyor.
 if [ -n "$YALNIZ_BELLEK" ]; then
-  swiftc -O -swift-version 5 -parse-as-library ios/deneme/araclar/okuma-olcu.swift ios/TrackerCore/Sources/TrackerCore/*.swift -o okuma-olcu 2>&1 | grep "error:" | head -5
-  for N in 20000 200000 400000; do sinirli 120 ./okuma-olcu $N; done
+  swiftc -O -swift-version 5 -module-name TrackerCore -parse-as-library ios/deneme/araclar/okuma-olcu.swift ios/TrackerCore/Sources/TrackerCore/*.swift -o okuma-olcu 2>&1 | grep "error:" | head -5
+  for N in 20000 200000 400000; do sinirli 120 ./okuma-olcu $N eski; sinirli 120 ./okuma-olcu $N; done
 fi
 
 mkdir -p yeni && tar -xzf uygulama.tgz -C yeni

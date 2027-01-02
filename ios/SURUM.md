@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.24.1
+- Saat Kaydırıcısı: yolculuklar artık geniş, duruşlar dar çizilir; parmağınızla gezmek için yer çok daha bol.
+- Bir yolculuğa dokununca bütün eni o kaplar ve harita ona yakınlaşır. "Tüm Gün" geri döndürür.
+- Yana kaydırınca beklemeden gezilir; basılı tutmak da çalışır.
+- Hız ve rakımı okunamayan haftada ve ayda boş kutu kalmaz.
+
 0.24.0
 - Birden fazla günün izleri birlikte: Bugün'de tarihe ya da Geçmiş'te takvime dokunun; Gün, Hafta, Ay ya da Çoklu seçin. Haritada yalnızca seçtiğiniz günlerin izleri, altında toplamları ve günleri görünür.
 - Çoklu seçimde iki güne dokunup "Aradakileri Ekle" deyince aradaki günler de seçilir.
