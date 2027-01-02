@@ -14,10 +14,11 @@
   - **Ölçüldü** (benzetici, 2500 uydurma kayıt, 0.24.1 → 0.24.2, iş 53229844990): Bugün önde 117 → 94, arkada 107 → 77 MB; Geçmiş 184 → 159; Pasaport 175 → 141; Yollar 133 → 113. Arşivsiz 82.
   - 0.24.2'nin ekranları (gun-saat, pasaport, yollar, burasi, sehir) ve `testSaat` geçti (iş 53234422371). `gun-saat`ta parmak çizgisinin çıkmaması uygulamadan değildi: `simctl terminate` yanıt
     vermeyince eski ekran çekiliyordu; artık süreç durdurulur.
-  - **Kendi GPX okuyucumuz** → **0.24.3** (derleme 80), sürüm notu gönderildi: `GPXScan` baytların üstünde gezer, nesne kurmaz; 200 bin noktalık dosya Linux'ta 1,3 sn → 0,13 sn. Okuyamadığını (UTF-8 dışı,
-    `DOCTYPE`) `XMLParser` okur. 1500 uydurma belgede ikisi aynı sonucu verdi (`GPXScanTests`); CDATA artık ikisinde de okunur. **Sıradaki adım:** yükleme ve "Kayıt ve veri" sonucu; sonra kullanıcıdan yeni "Özeti Gönder" metni.
-  - **Açık soru:** telefondaki 843 MB doruk `XMLParser`'ın geçici nesneleri miydi, **kanıtlanmadı**. Mac ölçümü (`OKUMA` satırları) 53235933916 numaralı işte. Kesin cevap: kullanıcının 0.24.3'ten
-    atacağı yeni "Özeti Gönder" metni.
+  - **Kendi GPX okuyucumuz** → **0.24.3** (derleme 80) **TestFlight'ta** (iş 53237815031), "Kayıt ve veri" geçti (53237824059): `GPXScan` baytların üstünde gezer, nesne kurmaz. 600 bin noktalık dosya
+    Linux'ta 3,7 sn → 0,27 sn işlemci, doruk 236 → 124 MB. Okuyamadığını (UTF-8 dışı, `DOCTYPE`) `XMLParser` okur. 1500 uydurma belgede ikisi aynı sonucu verdi (`GPXScanTests`).
+  - **Çürüdü:** 843 MB'lık doruk `XMLParser`'ın geçici nesneleri değil. Mac'te 400 bin noktalık dosya okunurken bellek 111 MB'ı aşmadı (iş 53235933916). Geriye arşivin çizgileri kalıyor (0.24.2).
+  - **Sıradaki adım:** yayımlanan okuyucunun Mac'teki hızı ayrıca ölçülüyor (`denemeler: yuk okuma`, iş 53240597133): oradaki ilk ölçüm yavaş ara hâlindendi. Sonra kullanıcının 0.24.3'ten atacağı
+    yeni "Özeti Gönder" metniyle 843 MB'ın ne olduğuna bakılır.
   - Yeni tuzak: Swift Testing'in Linux'taki yazıcısı, kalan bir `#expect`i yazarken kendisi çökebiliyor ("Illegal instruction", `ConsoleOutputRecorder`). Çökme görünce önce yığına bakılır.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
   yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
