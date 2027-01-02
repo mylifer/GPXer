@@ -4,10 +4,17 @@
 
 ## Son durum (2 Ocak 2027)
 
+- **Kullanıcı (2 Ocak): "Günün akışında 24 saatlik zamanda aktiviteler çok sınırlı bir alanda kalıyor, basılı tutarak haritada canlı izlemek çok zor."** → **0.24.1** (derleme 78),
+  kodu gönderildi: kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma UIKit tanıyıcılarıdır
+  (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). **Sıradaki adım:** `Derleme` geçince SURUM.md'ye 0.24.1 notu; sonra ekranlara ve `testSaat`e bak.
+- **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
+  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı (`PackedLines`) tutulacak; haritaya da sıkı verilecek. 0.24.1'den sonra.
+- **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün. Bakılacak: 25 Aralık 00.00.00 "kayma 68 m" (gece yarısı sınırı, denetimin yanılması olabilir), 28 Aralık "kopuk 885 sn 275 m",
+  25 Aralık "kopuk 1879 sn 13 km"; 26 ve 30 Aralık'taki birer küçük uç biliniyor.
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
-  - Sürüm notu gönderildi, **TestFlight'a yüklendi** (iş 53224702533); "Kayıt ve veri" (53224717627) sürüyor. Ekranlar iki temada da doğru.
-  - **0.24.1** (derleme 78) hazırlanıyor, kodu `[skip ci]` ile duruyor (derlenmedi; süren parmak denemesi kesilmesin diye): ayrıntısı okunamayan haftada boş kutu kalmaz.
-    "Gün" seçicisi açılışta (`-gunSec`) iki temada da ötekilerden uzun çıktı, 0.21.11'de doğruydu; gerçek dokunuşta da öyle mi, `testTarihSec` gösterecek.
+  - Sürüm notu gönderildi, **TestFlight'a yüklendi** (iş 53224702533); "Kayıt ve veri" geçti (53224717627). Ekranlar iki temada da doğru.
+  - 0.24.1'de ayrıntısı okunamayan haftada boş kutu kalmaz. "Gün" seçicisi açılışta (`-gunSec`) ötekilerden uzun çıktı; gerçek dokunuşta da öyle mi, `testTarihSec` gösterecek.
+    0.24.0'ın parmak denemesi (164819487703) 35 dakikada bitmedi, nedeni bilinmiyor; xcodebuild'e 25 dakikalık sınır kondu ki günlüğü kalsın.
   - Bugün'ün başlığı ve Geçmiş'in takvimi aynı seçiciyi kullanır: Gün, Hafta, Ay, Çoklu (`PickMode`, `PickCalendar`). Seçilen günler `DaySet`, ekranı `PeriodView` (eski `MonthView`).
   - Seçilmeyen günün izi haritaya çıkmaz: çok günlük bilgisayar kaydından yalnızca seçilen günler dosyasından okunur (`Passport.picks`, `GPXReader.part`).
   - Dokunarak seçme denemesi `testTakvim` (gönderi notunda `+takvim`).

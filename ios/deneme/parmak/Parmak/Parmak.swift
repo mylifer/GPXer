@@ -145,6 +145,59 @@ final class Parmak: XCTestCase {
         }
     }
 
+    /// Saat Kaydırıcısı: basılı tutunca ve yana kaydırınca gezilir, dokunulan yolculuk bütün
+    /// eni kaplar; aşağı yukarı çekiş listeyi kaydırır, sağa çekiş sayfayı kapatmaz.
+    @MainActor func testSaat() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker"), day = ProcessInfo.processInfo.environment["GUN"] ?? ""
+        app.launchArguments = ["-sekme", "0", "-gun", day, "-buyuk", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        let strip = app.descendants(matching: .any).matching(identifier: "saatler").firstMatch, whole = app.buttons["Tüm Gün"]
+        XCTAssert(strip.waitForExistence(timeout: 90), "kaydırıcı yok")
+        sleep(6)
+        func at(_ x: Double) -> XCUICoordinate { strip.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.3)) }
+        func clock() -> String { strip.value as? String ?? "" }
+        func say(_ s: String) { print("SAAT \(s): \(clock()), cetvel \(strip.frame)") }
+        shot("saat-gun")
+        at(0.2).press(forDuration: 0.5, thenDragTo: at(0.5), withVelocity: .slow, thenHoldForDuration: 0.5)
+        say("basılı")
+        let first = clock()
+        XCTAssertFalse(first.isEmpty, "basılı tutunca gezilmedi")
+        sleep(2)
+        at(0.5).press(forDuration: 0, thenDragTo: at(0.9), withVelocity: .default, thenHoldForDuration: 0.3)
+        say("yana")
+        XCTAssertGreaterThan(clock(), first, "yana kaydırınca gezilmedi")
+        XCTAssert(strip.exists, "sağa kaydırınca sayfa kapandı")
+        sleep(3)
+        XCTAssertFalse(whole.exists, "gezinirken büyüdü")
+        // Yolculuğun üstü aranır: duruşa dokununca bir şey olmaz.
+        for x in [0.2, 0.3, 0.12, 0.4] where !whole.exists { at(x).tap(); sleep(2) }
+        XCTAssert(whole.exists, "dokununca yolculuk büyümedi")
+        sleep(3)
+        shot("saat-yolculuk")
+        at(0.1).press(forDuration: 0.5, thenDragTo: at(0.3), withVelocity: .slow, thenHoldForDuration: 0.5)
+        let a = clock()
+        at(0.3).press(forDuration: 0.5, thenDragTo: at(0.95), withVelocity: .slow, thenHoldForDuration: 0.5)
+        say("yolculukta \(a) →")
+        XCTAssertGreaterThan(clock(), a, "büyüyen yolculukta gezilmedi")
+        whole.tap()
+        XCTAssert(whole.waitForNonExistence(timeout: 10), "günün tamamına dönülmedi")
+        sleep(3)
+        shot("saat-donus")
+        // Cetvelin üstünden başlayan dikey çekiş listenindir.
+        let y = strip.frame.minY
+        at(0.5).press(forDuration: 0, thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3)), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(2)
+        say("dikey, önce \(y)")
+        XCTAssert(!strip.exists || strip.frame.minY < y - 20, "cetvelin üstünden liste kaymadı")
+        func shot(_ name: String) {
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            print("EKRAN \(name) \(UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }.base64EncodedString())")
+        }
+    }
+
     /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
     /// Yalnızca resim çeker; bakmak insana kalır.
     @MainActor func testAda() {

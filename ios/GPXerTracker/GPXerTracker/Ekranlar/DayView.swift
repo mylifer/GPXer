@@ -25,6 +25,8 @@ struct DayView: View {
     @State private var error: String?
     @State private var work = Work()
     @State private var probe = MapProbe()
+    /// Saat Kaydırıcısı'nda büyütülen yolculuk.
+    @State private var zoomed: String?
 
     private struct Shared: Identifiable { let id = UUID(); let urls: [URL] }
 
@@ -47,7 +49,7 @@ struct DayView: View {
             if !items.isEmpty {
                 let t = DayTotals(items), sum: String? = t.seconds > 0 ? Fmt.distance(t.meters) + " · " + Fmt.duration(t.seconds) : nil
                 Section {
-                    if let track, let s = HourScrub.span(items) { HourScrub(items: items, track: track, span: s).padding(.horizontal, 4).bareRow() }
+                    if let track, HourScrub.worth(items) { HourScrub(items: items, track: track, zoomed: $zoomed) { watch($0, track) }.padding(.horizontal, 4).bareRow() }
                     DayRulerView(items: items) { i in actions(i, items, track ?? []) }.padding(.horizontal, 4).bareRow().id("akis")
                 } header: { SectionHead(title: "Günün Akışı", detail: sum) } footer: { if !photoState.isEmpty { Text(photoState) } }
                 // Henüz yola çıkılmadıysa sıfırlar gösterilmez.
@@ -213,7 +215,8 @@ struct DayView: View {
                     ForEach(TravelMode.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
                 Button("Kendiliğinden Bul", systemImage: "wand.and.stars") { data.setMode(nil, from: i.from, to: i.to, track: track) }
-                Button("Haritada Göster", systemImage: "scope") { focus(i, track) }
+                // Kaydırıcı da o yolculuğu gösterir: saatlerinde parmakla gezilir.
+                Button("Haritada Göster", systemImage: "scope") { zoomed = i.id; focus(i, track) }
                 Button("Bu Rotayı İzle", systemImage: "arrow.triangle.turn.up.right.diamond") {
                     recorder.startGuide(name: m.title + " · " + times(i), line: dayLines(i, track).joined().map { ($0.latitude, $0.longitude) })
                 }
@@ -227,6 +230,9 @@ struct DayView: View {
     private func times(_ i: DayItem, last: Bool = false) -> String { "\(Fmt.clock(i.from)) – \(last && day == LogStore.dayName(Date()) ? "şimdi" : Fmt.clock(i.to))" }
 
     private func focus(_ i: DayItem, _ track: [Segment]) { focus(dayLines(i, track)) }
+
+    /// Kaydırıcıda açılan yolculuk; nil: günün tamamı.
+    private func watch(_ i: DayItem?, _ track: [Segment]) { if let i { focus(i, track) } else { focus(-.infinity, .infinity, track) } }
 
     private func focus(_ from: Double, _ to: Double, _ track: [Segment]) { focus([track.flatMap(\.points).filter { $0.t >= from && $0.t <= to }.map { .init(latitude: $0.lat, longitude: $0.lon) }]) }
 
