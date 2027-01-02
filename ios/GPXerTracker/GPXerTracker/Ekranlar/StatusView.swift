@@ -72,7 +72,13 @@ struct StatusView: View {
 
     /// Telefonun o anki durumu ve belleğin neye gittiği: hatanın nedeni çoğu kez buradan anlaşılır.
     private var notes: [String] {
-        (checks.isEmpty ? [] : [checks.map { "\($0.title): \($0.value)" }.joined(separator: " · ")]) + (LoadMeter.shared.peak.map { [$0] } ?? [])
+        (checks.isEmpty ? [] : [checks.map { "\($0.title): \($0.value)" }.joined(separator: " · ")]) + (LoadMeter.shared.peak.map { [$0] } ?? []) + [Self.size]
+    }
+
+    /// Bellekte duran izlerin boyu.
+    private static var size: String {
+        func text(_ l: [PackedLines]) -> String { "\(l.count), \(l.reduce(0) { $0 + $1.values } / 2) nokta, \(l.reduce(0) { $0 + $1.bytes } / 1024) KB" }
+        return "arşiv \(text(Archive.shared.records.map(\.packed))); gün \(text(Array(History.shared.lines.values)))"
     }
 
     private static func meters(_ m: Double) -> String { m.formatted(.number.precision(.fractionLength(1))) + " m" }

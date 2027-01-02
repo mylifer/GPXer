@@ -26,11 +26,14 @@ final class LoadMeter {
         var back: Double?
         /// En çok bellek ölçülürken neye gittiği (`MemoryMap`).
         var parts: String?
+        /// Hangi sürümde ölçüldüğü: güncellenince eski sürümün rekoru yeniye yazılmaz.
+        var build: String?
     }
 
     private(set) var hours: [Hour] = []
     @ObservationIgnored private var last: (t: Double, cpu: Double, active: Bool)?
     private static let key = "yuk"
+    private static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
 
     private init() {
         hours = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Hour].self, from: $0) } ?? []
@@ -42,9 +45,9 @@ final class LoadMeter {
         defer { last = (now, cpu, active) }
         let hour = Int(now / 3600)
         var done: String?
-        if hours.last?.hour != hour {
+        if hours.last?.hour != hour || hours.last?.build != Self.build {
             done = hours.last.map(Self.text)
-            hours.append(Hour(hour: hour))
+            hours.append(Hour(hour: hour, build: Self.build))
             hours.removeAll { $0.hour <= hour - 24 }
         }
         let i = hours.count - 1
@@ -87,10 +90,10 @@ final class LoadMeter {
     /// Ekran açıkken en çok belleği hangi ekranın tuttuğu dakikada bir bakınca kaçar.
     func peek() {
         let m = Self.usage().memory, i = hours.count - 1
-        guard i >= 0, m > hours[i].memory + 5 else { return }
+        guard i >= 0, hours[i].build == Self.build, m > hours[i].memory + 5 else { return }
         hours[i].memory = m
         hours[i].place = Self.place
-        if m > 200 { hours[i].parts = MemoryMap.text() }
+        if m > 200 { hours[i].parts = MemoryMap.text() + ", dizin \(MapStage.shared.indexSize)" }
     }
 
     /// Uygulama arkaya geçti, harita bırakıldı: boşalan bellek sisteme geri verilir.
@@ -121,9 +124,10 @@ final class LoadMeter {
         return "İşlemcinin %\((c / s * 100).formatted(.number.precision(.fractionLength(1)))) · \(Int(m)) MB"
     }
 
-    /// Son 24 saatin en yüksek belleği ve neye gittiği; konum yoktur.
+    /// Kurulu sürümün son 24 saatteki en yüksek belleği ve neye gittiği; konum yoktur.
     var peak: String? {
-        hours.max { $0.memory < $1.memory }.map { "bellek en çok \(Int($0.memory)) MB (\($0.place ?? "?")), arkada \(Int(hours.compactMap(\.back).max() ?? 0)) MB" + ($0.parts.map { "; " + $0 } ?? "") }
+        let hours = hours.filter { $0.build == Self.build }
+        return hours.max { $0.memory < $1.memory }.map { "bellek en çok \(Int($0.memory)) MB (\($0.place ?? "?")), arkada \(Int(hours.compactMap(\.back).max() ?? 0)) MB" + ($0.parts.map { "; " + $0 } ?? "") }
     }
 
     /// Ekran açıkken: "İşlemcinin %6,1'i"

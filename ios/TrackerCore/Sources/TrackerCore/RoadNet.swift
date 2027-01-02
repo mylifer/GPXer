@@ -22,11 +22,12 @@ public final class RoadNet {
     let size: Int
     private var open: [Key: Cell] = [:]
     /// Açık tutulan hücre: şehirde birkaç MB.
-    private static let most = 60
+    private let most: Int
 
-    public init?(_ data: Data) {
+    public init?(_ data: Data, most: Int = 60) {
         guard data.count > 24, data.prefix(4).elementsEqual("YOL2".utf8) else { return nil }
         self.data = data
+        self.most = most
         let h = (0..<5).map { Self.int(data, 4 + 4 * $0) }
         (x0, y0, size, nx, ny) = (h[0], h[1], h[2], h[3], h[4])
         guard size > 0, nx > 0, ny > 0, nx < 100_000, ny < 100_000, data.count >= 24 + 4 * (nx * ny + 1) else { return nil }
@@ -40,7 +41,7 @@ public final class RoadNet {
 
     func cell(_ k: Key) -> Cell {
         if let c = open[k] { return c }
-        if open.count >= Self.most { open.removeAll(keepingCapacity: true) }
+        if open.count >= most { open.removeAll(keepingCapacity: true) }
         let c = read(k)
         open[k] = c
         return c

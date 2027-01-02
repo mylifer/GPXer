@@ -14,6 +14,8 @@ public struct PackedLines: Codable, Equatable, Sendable, Sequence, ExpressibleBy
     public let values: Int
     private let hash: Int
     public var isEmpty: Bool { count == 0 }
+    /// Bellekte tuttuğu yer (bayt).
+    public var bytes: Int { if case .packed(let b) = store { b.count } else { values * 8 } }
     /// Çizgi değişince değişen sayı; açılıştan açılışa aynı kalmaz, saklanmaz.
     public var mark: Int { if case .open(let p) = store { p.hashValue } else { hash } }
 
