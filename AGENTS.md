@@ -86,7 +86,7 @@ Benzeticide ilk açılış bazen boş ekran verir ya da `simctl` takılır; ikin
   çalışması, TestFlight, saha denemesi. `ios/TASARIM.md`: ekran kuralları.
 - `crates/gpx-core`: GPX okuma, istatistik, GPS temizliği. `src-tauri/src/phone.rs`,
   `sync.rs`: telefonla ortak klasör.
-- `ios/TrackerCore`: arayüzsüz çekirdek. `GPXReader` + `Clean` arşiv dosyalarını
+- `ios/TrackerCore`: arayüzsüz çekirdek. `GPXReader` (`GPXScan`) + `Clean` arşiv dosyalarını
   okur ve temizler, `Passport` dönem toplamlarını çıkarır.
 - `ios/GPXerTracker/GPXerTracker/Ekranlar`: `RootView` (harita + kart), `Nav`
   (hangi ekran açık), `PassportArt` (renkli kartlar ve çizimler), `Design`
