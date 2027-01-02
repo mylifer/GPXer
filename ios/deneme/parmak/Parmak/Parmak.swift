@@ -188,8 +188,10 @@ final class Parmak: XCTestCase {
         let y = strip.frame.minY
         at(0.5).press(forDuration: 0, thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3)), withVelocity: .fast, thenHoldForDuration: 0)
         sleep(2)
-        say("dikey, önce \(y)")
+        // Cetvel ekrandan çıktıysa okunacak değeri de yoktur.
+        print("SAAT dikey, önce \(y): \(strip.exists ? "\(strip.frame.minY)" : "ekrandan çıktı")")
         XCTAssert(!strip.exists || strip.frame.minY < y - 20, "cetvelin üstünden liste kaymadı")
+        XCTAssert(app.buttons["Fotoğraflar"].exists, "dikey çekince sayfa kapandı")
         func shot(_ name: String) {
             let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
             let f = UIGraphicsImageRendererFormat()
