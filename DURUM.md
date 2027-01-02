@@ -8,7 +8,9 @@
   - **Kök neden çizgi değil, Apple'ın haritası:** orada yeni yapılmış yolu hâlâ eski düzeniyle çiziyor. Bizim yol verimiz (Overture/OpenStreetMap) güncel: araçtaki ölçümler o yolun ortasına ortanca
     2,5 m, çizgi ölçümlere araçta 2-2,6 m, yürürken 0,3-0,5 m. Günün denetimi: kayma 0, uç 0.
   - **Çözüm:** `RoadGround` çizginin geçtiği ve kestiği yolları verir, `MapStage.lay` onları Apple'ın yol renginde çizginin altına koyar. Yalnızca ekranın eni 2,5 km'den darken, standart haritada,
-    ekran kadar yer için, arka planda. Bütün yollarımızı çizmek denendi: harita karışıyor, o yüzden yalnızca çizgininkiler.
+    ekran kadar yer için, arka planda. Bütün yollarımızı çizmek denendi: harita karışıyor, o yüzden yalnızca çizgininkiler. Bir bakış bilgisayarda 6-12 ms.
+    Ekranlar iki temada da doğru (iş 53280061423). Başka yola değmeyen 80 m'den kısa parçalar (otopark aralıkları) çizilmez.
+  - **Gece denemesi (2 Ocak, 53276848203):** "Kartı çekme", Island, veri ve koyu tema geçti; açık tema hatadan değil 45 dakikalık sınırdan yarım kaldı (36/52 ekran), sınır 75 oldu.
   - **Gerçek kusurlar da düzeldi** (`engineVersion` 17): araç yolun ortasında bitip durağa 11 m dik iniyordu, artık yanaşır (`docked`); dururken 17 m'lik uç (26 Aralık); uydu 32 sn yokken kavşakta fazladan
     halka (30 Aralık): giren ve çıkan yön aynıysa kendini kesen yol seçilmez (`onward`, `knotted`). Yedi gerçek günlüğün hepsinde denetim artık kayma 0, uç 0; ortanca ve %95 değişmedi.
   - **Karnedeki "843 MB" 0.24.3'ün değil**, son 24 saatte kalan 0.23.0'ın rekoruydu. 0.24.3'ün kendisi: önde en çok 519 MB (Pasaport; yığın 250, çizim 191), arkada 213-279 (önce 270-344). Artık yalnızca

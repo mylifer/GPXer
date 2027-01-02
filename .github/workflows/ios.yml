@@ -311,7 +311,8 @@ jobs:
       && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: parmak"'))
       && !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: yuk"'))) }}
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    # Hepsi çekilince 52 ekran; yavaş makinede 45 dakikaya sığmıyordu.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

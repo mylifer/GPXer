@@ -53,6 +53,13 @@ struct RoadGroundTests {
         #expect(Self.ways(g, [Self.line([(100, 105), (800, 105)])]).count == 1)
     }
 
+    /// Otoparkın kısa aralığı boşlukta çizgicik gibi durmaz; yola bağlanan kısa sokak ise görünür.
+    @Test func looseStubsStayOut() {
+        let g = RoadGround(net: FakeRoads.net([([(0, 100), (500, 100), (900, 100)], false), ([(300, 90), (300, 60)], false), ([(500, 100), (500, 140)], false)]))
+        let w = Self.ways(g, [Self.line([(100, 100), (800, 100)])]).map { Self.xy($0) }
+        #expect(Self.has(w, y: 100) && Self.has(w, x: 500) && !Self.has(w, x: 300))
+    }
+
     /// Yolun 11 m kenarına park eden araç: çizgi durağa dik inmez, yana kayarak yanaşır.
     @Test func carPullsOverWithoutAStep() {
         let net = FakeRoads.net([((0...10).map { (Double($0) * 100, 100.0) }, false)])

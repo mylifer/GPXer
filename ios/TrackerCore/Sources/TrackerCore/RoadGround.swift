@@ -13,6 +13,9 @@ public final class RoadGround: @unchecked Sendable {
 
     /// Karelerin kenarı (m); iz ile yol arasında en az 2, en çok 3 kare kadar açıklık olabilir.
     private static let side = 10.0, around = 2
+    /// Çizilen başka yola değmeyen yol en az bu kadar uzun olmalı (m): otoparkın kısa aralıkları
+    /// haritada boşlukta duran çizgicikler gibi görünüyordu.
+    private static let alone = 80.0
     /// Bakılan yer bundan büyükse (m) bir şey çizilmez.
     public static let widest = 12_000.0
 
@@ -56,7 +59,7 @@ public final class RoadGround: @unchecked Sendable {
         guard any else { return [] }
         lock.lock()
         defer { lock.unlock() }
-        var out: [[Double]] = []
+        var found: [(line: [Double], corners: Set<Int>, long: Double)] = [], meets: [Int: Int] = [:]
         // Yol, başladığı hücrede durur; komşudan taşabilir.
         let low = net.key(Int((west * 1e5).rounded(.down)), Int((south * 1e5).rounded(.down))), high = net.key(Int((east * 1e5).rounded(.up)), Int((north * 1e5).rounded(.up)))
         for cx in (low.x - 1)...(high.x + 1) {
@@ -70,10 +73,15 @@ public final class RoadGround: @unchecked Sendable {
                             return hit
                         }
                     }
-                    if hit { out.append(p.flatMap { [$0.la, $0.lo] }) }
+                    guard hit else { continue }
+                    let corners = Set(zip(way.x, way.y).map { Int($0) << 32 ^ Int($1) })
+                    for c in corners { meets[c, default: 0] += 1 }
+                    var long = 0.0
+                    for (a, b) in zip(p, p.dropFirst()) { long += hypot((b.lo - a.lo) * kx, (b.la - a.la) * ky) }
+                    found.append((p.flatMap { [$0.la, $0.lo] }, corners, long))
                 }
             }
         }
-        return out
+        return found.filter { $0.long >= Self.alone || $0.corners.contains { meets[$0]! > 1 } }.map(\.line)
     }
 }
