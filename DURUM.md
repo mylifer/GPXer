@@ -9,11 +9,11 @@
   UIKit tanıyıcılarıdır (`HoldScrub`, `SlideScrub`). Ekranlar iki temada doğru; gerçek dokunuşta (`testSaat`, `+saat`) basılı tutma, yana kaydırma, büyütme ve dönüş çalıştı. Denemenin son adımı
   ekrandan çıkan cetvelin değerini okuduğu için kalmıştı, düzeltildi, **yeniden çalıştırılmadı**. `testTakvim` ve `testTarihSec` geçti: tarih seçicinin boyu dört seçenekte de aynı.
 - **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
-  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` dururdu. → **0.24.2** (derleme 79): `ArchiveRecord.packed` ve `History.lines` sıkı durur (`PackedLines`, nokta 16 → ~4 bayt),
+  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` dururdu. → **0.24.2** (derleme 79, sürüm notu gönderildi; ekran ve `testSaat` işi 53234422371): `ArchiveRecord.packed` ve `History.lines` sıkı durur (`PackedLines`, nokta 16 → ~4 bayt),
   haritaya `Tracks` verilir, parçalar okunurken tek tek açılır; `TrackIndex` binlerce küçük dizi yerine tek diziyle kurulur.
   - **Ölçüldü** (benzetici, 2500 uydurma kayıt, 0.24.1 → 0.24.2, iş 53229844990): Bugün önde 117 → 94, arkada 107 → 77 MB; Geçmiş 184 → 159; Pasaport 175 → 141; Yollar 133 → 113. Arşivsiz 82.
   - **Açık soru:** Yolculuklar ekranı aylar süren dosyaları baştan okur (`LongRecords`); `XMLParser`'ın geçici nesneleri asıl doruk olabilir, **kanıtlanmadı**. `okuma-olcu.swift` Mac'te ölçer; ilk
-    denemede derlenmemişti (`-module-name TrackerCore` eksikti), düzeltildi. Büyük çıkarsa okuyucu kendi bayt tarayıcımız olur.
+    denemede derlenmemişti (`-module-name TrackerCore` eksikti), düzeltildi. Kendi bayt tarayıcımız (`GPXScan`, 0.24.3 için) `okuyucu` işinde yazıldı, `claude/laughing-ptolemy-jdbtui` dalında ölçülecek.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
   yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
   25 Aralık gecesi "kopuk 1879 sn 13 km": o saatin günlüğü elde yok; 20 dakikayı ve 10 km'yi aştığı için bilerek tamamlanmıyor. 26 ve 30 Aralık'taki birer küçük uç biliniyor.
