@@ -5,6 +5,8 @@
 ## Son durum (2 Ocak 2027)
 
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
+  - **Sıradaki adım:** derleme (iş 53223037525) geçince `ios/SURUM.md`'ye 0.24.0 notu eklenip gönderilir, TestFlight kendiliğinden başlar. İlk derleme tek hatada kaldı
+    (`Route.launch` ana iş parçacığında değildi), düzeltildi. Sonra ekranlara (`bak-hafta`, `takvim-gunler`…) ve `testTakvim`e bakılacak: dokunarak seçme henüz hiç denenmedi.
   - Bugün'ün başlığı ve Geçmiş'in takvimi aynı seçiciyi kullanır: Gün, Hafta, Ay, Çoklu (`PickMode`, `PickCalendar`). Seçilen günler `DaySet`, ekranı `PeriodView` (eski `MonthView`).
   - Seçilmeyen günün izi haritaya çıkmaz: çok günlük bilgisayar kaydından yalnızca seçilen günler dosyasından okunur (`Passport.picks`, `GPXReader.part`).
   - Dokunarak seçme denemesi `testTakvim` (gönderi notunda `+takvim`).
