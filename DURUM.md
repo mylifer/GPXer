@@ -13,8 +13,9 @@
   `TrackIndex` binlerce küçük dizi yerine tek diziyle kurulur. Çekirdek denetimleri geçti; uygulamanın derlemesi ve bellek ölçümü (`denemeler: yuk bellek <eski iş>`, yan yana karşılaştırır)
   `claude/laughing-ptolemy-jdbtui` dalında deneniyor: orası yayın dalının süren işini kesmez. Uzun GPX dosyası okunurken belleğin ne kadar büyüdüğü de ölçülüyor (`okuma-olcu.swift`);
   Yolculuklar ekranı bütün dosyaları okuduğu için asıl doruk o olabilir, **kanıtlanmadı**.
-- **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün. Bakılacak: 25 Aralık 00.00.00 "kayma 68 m" (gece yarısı sınırı, denetimin yanılması olabilir), 28 Aralık "kopuk 885 sn 275 m",
-  25 Aralık "kopuk 1879 sn 13 km"; 26 ve 30 Aralık'taki birer küçük uç biliniyor.
+- **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
+  yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
+  25 Aralık gecesi "kopuk 1879 sn 13 km": o saatin günlüğü elde yok; 20 dakikayı ve 10 km'yi aştığı için bilerek tamamlanmıyor. 26 ve 30 Aralık'taki birer küçük uç biliniyor.
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
   - Sürüm notu gönderildi, **TestFlight'a yüklendi** (iş 53224702533); "Kayıt ve veri" geçti (53224717627). Ekranlar iki temada da doğru.
   - 0.24.1'de ayrıntısı okunamayan haftada boş kutu kalmaz. "Gün" seçicisi açılışta (`-gunSec`) ötekilerden uzun çıktı; gerçek dokunuşta da öyle mi, `testTarihSec` gösterecek.
