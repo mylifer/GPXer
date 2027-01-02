@@ -1,5 +1,10 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.24.0
+- Birden fazla günün izleri birlikte: Bugün'de tarihe ya da Geçmiş'te takvime dokunun; Gün, Hafta, Ay ya da Çoklu seçin. Haritada yalnızca seçtiğiniz günlerin izleri, altında toplamları ve günleri görünür.
+- Çoklu seçimde iki güne dokunup "Aradakileri Ekle" deyince aradaki günler de seçilir.
+- Haftadan, aydan ya da seçilen günlerden bir güne girip geri dönünce seçim yerinde kalır.
+
 0.23.0
 - Sağlık'taki Rotalar (Ayarlar > Veriler): Apple Watch'un ya da başka uygulamaların Sağlık'a yazdığı eski yürüyüş, koşu ve bisiklet rotaları geçmişinize eklenir. Siz açana kadar çalışmaz; kaydı zaten olan günler ikinci kez eklenmez.
 - Saat Kaydırıcısı'nın sağ ucundaki saat artık yarım görünmez.
