@@ -342,7 +342,7 @@ jobs:
               [ -n "$PID" ] && return
               echo "açılış yanıtsız ($DENEME)"; P=$(pgrep -x GPXerTracker | head -1) || true
               [ -n "$P" ] && sample "$P" 2 -mayDie 2>/dev/null | grep -A60 "Call graph" | cut -c1-200 || true
-              sinirli 30 xcrun simctl terminate "$UDID" $ID || true
+              sinirli 30 xcrun simctl terminate "$UDID" $ID || pkill -9 -x GPXerTracker || true
             done
             # Üç açılışa da yanıt vermeyen benzetici düzelmiyor (saati bile donuyor): süre dolmadan durur.
             echo "benzetici takıldı, işi yeniden çalıştır"; exit 1
@@ -352,7 +352,8 @@ jobs:
             # Ara turlarda yalnızca istenen ekranlar: gönderi notunda "denemeler: gun kapali".
             if [ -n "$YALNIZ" ]; then case " $YALNIZ " in *" ${AD#*-} "*) ;; *) return 0 ;; esac; fi
             date -u "+$AD %T"
-            sinirli 30 xcrun simctl terminate "$UDID" $ID || true
+            # Kapanmayan uygulama yeni ayarlarla açılmaz, eski ekran çekilir: yanıt gelmezse süreç durdurulur.
+            sinirli 30 xcrun simctl terminate "$UDID" $ID || pkill -9 -x GPXerTracker || true
             ac "$@"
             sleep 20
             # Yavaş makinede ilk istek yanıtsız kalabiliyor.
