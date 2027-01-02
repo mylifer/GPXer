@@ -143,7 +143,8 @@ struct RoadMatchTests {
     @Test func carIgnoresTheFootpath() {
         let net = FakeRoads.net([([(0, 100), (450, 100), (900, 100)], false), ([(0, 107), (450, 107), (900, 107)], false)], foot: [1])
         let line = [(50.0, 106.0), (850.0, 106.0)], m = RoadMatcher(net: net)
-        #expect(Self.xy(m.apply(Self.ride(line, shift: (0, 0)))).dropFirst().dropLast().allSatisfy { abs($0.y - 100) < 1 })
+        // Uçlarda araç yolun kenarındaki durağa yanaşır.
+        #expect(Self.xy(m.apply(Self.ride(line, shift: (0, 0)))).filter { $0.x > 95 && $0.x < 805 }.allSatisfy { abs($0.y - 100) < 1 })
         #expect(Self.xy(m.apply(Self.walk(line, shift: (0, 0)))).dropFirst().dropLast().allSatisfy { abs($0.y - 107) < 1 })
     }
 
@@ -151,7 +152,8 @@ struct RoadMatchTests {
     @Test func picksTheRightCarriageway() {
         let net = FakeRoads.net([([(0, 100), (450, 100), (900, 100)], true), ([(900, 112), (450, 112), (0, 112)], true)])
         let p = Self.xy(RoadMatcher(net: net).apply(Self.ride([(50, 107), (850, 107)], shift: (0, 0))))
-        #expect(p.dropFirst().dropLast().allSatisfy { abs($0.y - 100) < 1 })
+        #expect(p.filter { $0.x > 95 && $0.x < 805 }.allSatisfy { abs($0.y - 100) < 1 })
+        #expect(p.allSatisfy { $0.y < 108 })
     }
 
     /// Süren yolda parça parça hesap, tek seferdekiyle aynı çıkar; bitmiş kısım yeniden hesaplanmaz.

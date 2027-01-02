@@ -32,6 +32,15 @@ public struct TrackIndex: Sendable {
         return Point(Int32(min(world, max(0, x))), Int32(min(world, max(0, y))))
     }
 
+    /// `project`'in tersi: [enlem, boylam].
+    public static func place(_ p: Point) -> [Double] {
+        let y = 0.5 - Double(p.y) / world
+        return [(2 * atan(exp(y * 2 * .pi)) - .pi / 2) * 180 / .pi, Double(p.x) / world * 360 - 180]
+    }
+
+    /// Bellekte tuttuğu yer (bayt).
+    public var bytes: Int { levels.reduce(0) { $0 + $1.points.count * MemoryLayout<Point>.stride + $1.chunks.count * MemoryLayout<Chunk>.stride } }
+
     /// Bir düzeyin çizgileri art arda tek dizide: binlerce küçük dizi belleği delik deşik ediyordu.
     private struct Run {
         var points: [Point] = []

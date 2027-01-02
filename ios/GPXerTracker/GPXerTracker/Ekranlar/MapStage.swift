@@ -147,6 +147,9 @@ final class MapStage {
     /// oynadıkça yalnızca işaretin yeri değişir, harita yeniden çizilmez.
     func probe(_ at: CLLocationCoordinate2D?) { if let m = map { (m.delegate as? StageMap.Coordinator)?.probe(at, on: m) } }
 
+    /// Haritadaki izlerin hazır dizinlerinin bellekteki yeri (MB).
+    var indexSize: Int { (map?.overlays ?? []).compactMap { $0 as? TracksOverlay }.flatMap(\.source).reduce(0) { $0 + $1.bytes } / 1_048_576 }
+
     /// Tek yere (yolculuk, duruş) yakınlaşır.
     func focus(_ r: MKMapRect) {
         var s = scene
@@ -263,6 +266,13 @@ struct StageMap: UIViewRepresentable {
         private var styles: [ObjectIdentifier: Style] = [:]
         private var tap: ((String) -> Void)?
 
+        /// Apple'ın haritasında olmayabilen yollar: çizginin altında, yalnızca bakılan yer kadar.
+        private struct Ground { var line: MKMultiPolyline?; var box: MKMapRect; var key: String; var mark: Int }
+        private var ground: Ground?
+        private var laying: Task<Void, Never>?
+        /// Altına yol çizilecek izler; `index` binlerce izin hazır dizinidir.
+        private var paths: (key: String, lines: [Tracks], index: [TrackIndex]) = ("", [], [])
+
         /// Yalnızca kullanıcının taşıdığı yer saklanır; ötekiler dönünce yeniden
         /// ortalanır. Hiç ortalanmamış harita eskiden başka bir ülkede kalıyordu.
         fileprivate func leaving(_ m: MKMapView) -> MapStage.Left? {
@@ -278,7 +288,7 @@ struct StageMap: UIViewRepresentable {
         private static let testing = false
         #endif
 
-        func stop() { building?.cancel(); ready = [:]; styles = [:]; drawn = [:]; tap = nil }
+        func stop() { building?.cancel(); laying?.cancel(); ready = [:]; styles = [:]; drawn = [:]; ground = nil; paths = ("", [], []); tap = nil }
 
         func show(_ v: StageMap, on m: MKMapView) {
             if satellite != v.satellite {
@@ -293,6 +303,7 @@ struct StageMap: UIViewRepresentable {
                     c.pointOfInterestFilter = .excludingAll
                     m.preferredConfiguration = c
                 }
+                lay(on: m)
             }
             let s = v.scene
             tap = s.onTap
@@ -389,6 +400,7 @@ struct StageMap: UIViewRepresentable {
             for id in order where drawn[id] == nil { m.addOverlays(keep[id] ?? [], level: .aboveRoads) }
             drawn = keep
             ready = [:]
+            pave(s, on: m)
 
             let old = m.annotations.compactMap { $0 as? PinPoint }, wanted = Dictionary(s.pins.map { ("\($0.id)|\($0.title)|\($0.lat)|\($0.lon)", $0) }, uniquingKeysWith: { a, _ in a })
             m.removeAnnotations(old.filter { wanted[$0.key] == nil })
@@ -398,6 +410,75 @@ struct StageMap: UIViewRepresentable {
                 if !p.title.isEmpty { m.addAnnotation(PinPoint(p, key: k, label: true)) }
             }
         }
+
+        // MARK: Çizginin altındaki yollar
+
+        /// Sokakların görünmediği uzaklıkta (ekranın eni, m) yol eklenmez.
+        private static let streets = 2500.0
+        /// Apple'ın sokaklarının rengi: eklenen yol haritanın kendi yolu gibi durur.
+        private static let asphalt = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 74 / 255, green: 86 / 255, blue: 110 / 255, alpha: 1) : .white }
+
+        private func pave(_ s: MapScene, on m: MKMapView) {
+            paths = ("", [], [])
+            if s.regions == nil, s.fog == nil {
+                for l in s.lines where !l.dashed && !l.arc && !l.dots {
+                    if case .exact = l.size { continue }
+                    paths.key += l.id + "|"
+                    if let t = drawn[l.id]?.first as? TracksOverlay { paths.index += t.source } else if !l.heavy { paths.lines += [l.under, l.parts].compactMap { $0 } }
+                }
+            }
+            lay(on: m)
+        }
+
+        /// Çizginin geçtiği ve kestiği yolları haritaya ekler: yeni açılan yol Apple'ın
+        /// haritasında yoksa iz boşlukta duruyordu. Yakındayken, ekran kadar yere bakılır.
+        private func lay(on m: MKMapView) {
+            laying?.cancel()
+            let r = m.visibleMapRect, unit = MKMapPointsPerMeterAtLatitude(m.centerCoordinate.latitude), wide = r.width / unit
+            guard satellite == false, !(paths.lines.isEmpty && paths.index.isEmpty), m.bounds.width > 0, wide > 0, wide <= Self.streets, let roads = Roads.ground else {
+                if let o = ground?.line { m.removeOverlay(o); styles[ObjectIdentifier(o)] = nil }
+                ground = nil
+                return
+            }
+            // Bir sokak yaklaşık 9 metredir.
+            let width = min(16, max(2, 9 * m.bounds.width / wide)), key = paths.key + "\(m.traitCollection.userInterfaceStyle.rawValue)"
+            if let o = ground?.line {
+                styles[ObjectIdentifier(o)]?.width = width
+                (m.renderer(for: o) as? MKMultiPolylineRenderer)?.lineWidth = width
+            }
+            if let g = ground, g.key == key, g.box.contains(r) { return }
+            let box = r.insetBy(dx: -r.width / 2, dy: -r.height / 4), paths = paths
+            laying = Task { [weak self, weak m] in
+                let found = await Task.detached(priority: .utility) { () -> [[Double]] in
+                    let a = MKMapPoint(x: box.minX, y: box.maxY).coordinate, b = MKMapPoint(x: box.maxX, y: box.minY).coordinate
+                    var lines = paths.lines.flatMap { $0.filter { $0.count >= 4 } }
+                    for i in paths.index {
+                        lines += i.strokes(x: box.minX, y: box.minY, width: box.width, height: box.height, scale: 0.02, margin: 0).map { $0.flatMap(TrackIndex.place) }
+                    }
+                    return roads.ways(near: lines, south: a.latitude, west: a.longitude, north: b.latitude, east: b.longitude)
+                }.value
+                guard let self, let m, !Task.isCancelled else { return }
+                lay(found, box, key, width, on: m)
+            }
+        }
+
+        private func lay(_ found: [[Double]], _ box: MKMapRect, _ key: String, _ width: CGFloat, on m: MKMapView) {
+            let mark = found.hashValue, old = ground
+            ground = Ground(line: old?.line, box: box, key: key, mark: mark)
+            guard mark != old?.mark || key.last != old?.key.last else { return }
+            if let o = old?.line { m.removeOverlay(o); styles[ObjectIdentifier(o)] = nil }
+            ground?.line = nil
+            guard !found.isEmpty else { return }
+            let o = MKMultiPolyline(found.map { a in
+                let c = stride(from: 0, to: a.count - 1, by: 2).map { CLLocationCoordinate2D(latitude: a[$0], longitude: a[$0 + 1]) }
+                return MKPolyline(coordinates: c, count: c.count)
+            })
+            styles[ObjectIdentifier(o)] = Style(color: Self.asphalt.resolvedColor(with: m.traitCollection), width: width)
+            ground?.line = o
+            m.insertOverlay(o, at: 0, level: .aboveRoads)
+        }
+
+        func mapView(_ m: MKMapView, regionDidChangeAnimated animated: Bool) { lay(on: m) }
 
         private func build(_ l: MapScene.Line, dark: UITraitCollection) -> [MKOverlay] {
             if l.heavy, let i = ready[l.id] {
