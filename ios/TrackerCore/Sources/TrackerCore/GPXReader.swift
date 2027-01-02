@@ -107,7 +107,21 @@ public final class GPXReader: NSObject, XMLParserDelegate {
     private var text = ""
     private var stack: [String] = []
 
-    public init?(data: Data) {
+    /// Çoğu dosya `GPXScan` ile okunur; onun okuyamadığını `XMLParser` okur.
+    public convenience init?(data: Data) {
+        if let s = GPXScan(data) { self.init(s) } else { self.init(xml: data) }
+    }
+
+    private init?(_ s: GPXScan) {
+        super.init()
+        name = s.name
+        creator = s.creator
+        segments = s.segments
+        segments.removeAll(where: \.isEmpty)
+        if segments.isEmpty { return nil }
+    }
+
+    init?(xml data: Data) {
         super.init()
         let p = XMLParser(data: data)
         p.delegate = self
@@ -134,6 +148,8 @@ public final class GPXReader: NSObject, XMLParserDelegate {
 
     public func parser(_ parser: XMLParser, foundCharacters s: String) { text += s }
 
+    public func parser(_ parser: XMLParser, foundCDATA d: Data) { text += String(decoding: d, as: UTF8.self) }
+
     public func parser(_ parser: XMLParser, didEndElement e: String, namespaceURI: String?, qualifiedName: String?) {
         let e = local(e)
         stack.removeLast()
@@ -151,12 +167,14 @@ public final class GPXReader: NSObject, XMLParserDelegate {
     }
 
     /// ISO 8601: `2026-12-23T21:00:13.997Z`, `…+03:00` ya da dilimsiz (UTC).
-    static func time(_ s: String) -> Double? {
-        let u = Array(s.utf8)
+    static func time(_ s: String) -> Double? { time(Array(s.utf8)) }
+
+    static func time<Text: RandomAccessCollection>(_ u: Text) -> Double? where Text.Element == UInt8, Text.Index == Int {
+        let o = u.startIndex, end = u.endIndex
         func n(_ a: Int, _ b: Int) -> Int? {
-            guard b <= u.count else { return nil }
+            guard o + b <= end else { return nil }
             var v = 0
-            for c in u[a..<b] { guard c >= 48, c <= 57 else { return nil }; v = v * 10 + Int(c - 48) }
+            for i in (o + a)..<(o + b) { guard u[i] >= 48, u[i] <= 57 else { return nil }; v = v * 10 + Int(u[i] - 48) }
             return v
         }
         guard let y = n(0, 4), let m = n(5, 7), let d = n(8, 10), let h = n(11, 13), let mi = n(14, 16), let sec = n(17, 19), (1...12).contains(m) else { return nil }
@@ -164,14 +182,14 @@ public final class GPXReader: NSObject, XMLParserDelegate {
         let yy = m <= 2 ? y - 1 : y, era = yy / 400, yoe = yy - era * 400
         let doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
         let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
-        var t = Double(days * 86_400 + h * 3600 + mi * 60 + sec), i = 19
-        if i < u.count, u[i] == 46 {
+        var t = Double(days * 86_400 + h * 3600 + mi * 60 + sec), i = o + 19
+        if i < end, u[i] == 46 {
             var f = 0.1
             i += 1
-            while i < u.count, u[i] >= 48, u[i] <= 57 { t += Double(u[i] - 48) * f; f /= 10; i += 1 }
+            while i < end, u[i] >= 48, u[i] <= 57 { t += Double(u[i] - 48) * f; f /= 10; i += 1 }
         }
-        if i < u.count, u[i] == 43 || u[i] == 45, let oh = n(i + 1, i + 3) {
-            let om = n(i + 4, i + 6) ?? n(i + 3, i + 5) ?? 0
+        if i < end, u[i] == 43 || u[i] == 45, let oh = n(i - o + 1, i - o + 3) {
+            let om = n(i - o + 4, i - o + 6) ?? n(i - o + 3, i - o + 5) ?? 0
             t -= Double((u[i] == 43 ? 1 : -1) * (oh * 3600 + om * 60))
         }
         return t
