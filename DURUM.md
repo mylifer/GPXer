@@ -4,7 +4,8 @@
 
 ## Son durum (2 Ocak 2027)
 
-- **Kullanıcı (2 Ocak) harita ekranı ve günün ham günlüğünü attı: çizgi yolların yanından, boşluktan geçiyor görünüyordu.** → **0.24.4** (derleme 81).
+- **Kullanıcı (2 Ocak) harita ekranı ve günün ham günlüğünü attı: çizgi yolların yanından, boşluktan geçiyor görünüyordu.** → **0.24.4** (derleme 81): sürüm notu gönderildi, TestFlight'a yükleniyor
+  (iş 53284658905), "Kayıt ve veri" sürüyor (iş 53284668689). **Sıradaki adım:** ikisinin sonucuna bak, kullanıcıya haber ver; sonra ondan 0.24.4'ün "Özeti Gönder" metni beklenir (arşivin boyu orada).
   - **Kök neden çizgi değil, Apple'ın haritası:** orada yeni yapılmış yolu hâlâ eski düzeniyle çiziyor. Bizim yol verimiz (Overture/OpenStreetMap) güncel: araçtaki ölçümler o yolun ortasına ortanca
     2,5 m, çizgi ölçümlere araçta 2-2,6 m, yürürken 0,3-0,5 m. Günün denetimi: kayma 0, uç 0.
   - **Çözüm:** `RoadGround` çizginin geçtiği ve kestiği yolları verir, `MapStage.lay` onları Apple'ın yol renginde çizginin altına koyar. Yalnızca ekranın eni 2,5 km'den darken, standart haritada,
@@ -29,7 +30,6 @@
     Linux'ta 3,7 sn → 0,27 sn işlemci, doruk 236 → 124 MB. Okuyamadığını (UTF-8 dışı, `DOCTYPE`) `XMLParser` okur. 1500 uydurma belgede ikisi aynı sonucu verdi (`GPXScanTests`).
   - **Çürüdü:** 843 MB'lık doruk `XMLParser`'ın geçici nesneleri değil. Mac'te 400 bin noktalık dosya okunurken bellek 111 MB'ı aşmadı (iş 53235933916). Geriye arşivin çizgileri kalıyor (0.24.2).
   - **Yayımlanan okuyucu Mac'te** (iş 53240597133, `denemeler: yuk okuma`): 600 bin nokta 17 sn → 0,85 sn işlemci (20 kat), okurken doruk 129 → 96 MB, duraklar hesaplanırken ikisinde de 140 MB.
-  - **Sıradaki adım:** kullanıcının 0.24.3'ten atacağı yeni "Özeti Gönder" metniyle 843 MB'ın ne kadar düştüğüne bakılır. Gece denemesinin (05.17) sonucuna oturum başında bakılır.
   - Yeni tuzak: Swift Testing'in Linux'taki yazıcısı, kalan bir `#expect`i yazarken kendisi çökebiliyor ("Illegal instruction", `ConsoleOutputRecorder`). Çökme görünce önce yığına bakılır.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
   yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
