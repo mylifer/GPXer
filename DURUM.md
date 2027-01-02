@@ -17,8 +17,8 @@
   - **Kendi GPX okuyucumuz** → **0.24.3** (derleme 80) **TestFlight'ta** (iş 53237815031), "Kayıt ve veri" geçti (53237824059): `GPXScan` baytların üstünde gezer, nesne kurmaz. 600 bin noktalık dosya
     Linux'ta 3,7 sn → 0,27 sn işlemci, doruk 236 → 124 MB. Okuyamadığını (UTF-8 dışı, `DOCTYPE`) `XMLParser` okur. 1500 uydurma belgede ikisi aynı sonucu verdi (`GPXScanTests`).
   - **Çürüdü:** 843 MB'lık doruk `XMLParser`'ın geçici nesneleri değil. Mac'te 400 bin noktalık dosya okunurken bellek 111 MB'ı aşmadı (iş 53235933916). Geriye arşivin çizgileri kalıyor (0.24.2).
-  - **Sıradaki adım:** yayımlanan okuyucunun Mac'teki hızı ayrıca ölçülüyor (`denemeler: yuk okuma`, iş 53240597133): oradaki ilk ölçüm yavaş ara hâlindendi. Sonra kullanıcının 0.24.3'ten atacağı
-    yeni "Özeti Gönder" metniyle 843 MB'ın ne olduğuna bakılır.
+  - **Yayımlanan okuyucu Mac'te** (iş 53240597133, `denemeler: yuk okuma`): 600 bin nokta 17 sn → 0,85 sn işlemci (20 kat), okurken doruk 129 → 96 MB, duraklar hesaplanırken ikisinde de 140 MB.
+  - **Sıradaki adım:** kullanıcının 0.24.3'ten atacağı yeni "Özeti Gönder" metniyle 843 MB'ın ne kadar düştüğüne bakılır. Gece denemesinin (05.17) sonucuna oturum başında bakılır.
   - Yeni tuzak: Swift Testing'in Linux'taki yazıcısı, kalan bir `#expect`i yazarken kendisi çökebiliyor ("Illegal instruction", `ConsoleOutputRecorder`). Çökme görünce önce yığına bakılır.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
   yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
