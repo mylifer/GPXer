@@ -46,6 +46,8 @@
   - **Bilinen sınır:** sokaklar Apple haritasından, çizgi OpenStreetMap yollarından; iki harita yer yer birkaç metre ayrıdır. Çizgiyi kesin GPS'e doğru kaydırmak denenmedi,
     hangisinin doğru olduğu eldeki günlüklerle gösterilemedi.
 - **Söz verilen sağlamlık işleri** (kullanıcı 1 Ocak: "Sürekli yeni hata çıkıyor, kökten çözemiyor muyuz?"; yeni özellik yok, önce bunlar):
+  - **İlk gerçek sonuç (kullanıcının gönderdiği 1 Ocak özeti, 0.23.0):** 820 kesin ölçüm, çizgiye uzaklık ortanca 1,7 m, %95'i 6 m; kayma, uç, kopukluk ve sıçrama yok. Üç kısa uydusuz
+    yer yoldan tamamlandı (26, 33 ve 46 sn; toplam 667 m). En uzun kopma 46 sn (30 Aralık'ta 14 dk'ya varıyordu); bunun yenilemeden olduğu **tek günle kanıtlanmış sayılmaz**.
   - Kendi kaydını denetleme: 0.21.14. Kullanıcı hata için ekran ya da ham günlük yerine "Özeti Gönder" metnini atabilir.
   - Tahminin belli olması: **0.21.15** (derleme 74), `RoadGuess`; uydusuz kısım soluk çizilir. Gerçek günlüklerde yalnızca bilinen kopmaları buldu (25 Aralık'ta hiç, 30 Aralık'ta 13 parça). `engineVersion` 15.
   - Tek çizgi kuralı: telefonun bütün haritaları aynı `Roads.fit` çizgisinden gelir; çok günlü olanlarda sadeleştirme payı yolda 1 m, dışında 4 m. Başka kaynak kalmadı, ek iş gerekmedi.
