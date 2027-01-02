@@ -123,12 +123,7 @@ struct PeriodView: View {
 
     @ViewBuilder private func page(_ s: PeriodSums) -> some View {
         Section { DayCard(title: s.group.words.full, distance: Fmt.distance(s.pass.ground), facts: cardFacts(s)).bareRow() }
-        Section {
-            FactGrid(facts: s.total.facts(Fmt.short))
-        } header: { Text("Ayrıntılar") } footer: {
-            if s.done < s.picks.count { Text("Bilgisayardaki kayıtlar okunuyor: \(s.done) / \(s.picks.count)").monospacedDigit() }
-            else if s.missing > 0 { Text("\(s.missing) kaydın dosyasına ulaşılamadı; hız ve rakımı burada yok.") }
-        }
+        details(s)
         if s.pass.daily.count > 1 { Section("Gün Gün") { chart(s) } }
         let best = highlights(s)
         if !best.isEmpty { Section("Öne Çıkanlar") { ForEach(best, id: \.title) { b in if let r = b.route { NavigationLink(value: r) { row(b) } } else { row(b) } } } }
@@ -139,6 +134,20 @@ struct PeriodView: View {
             } header: { Text("Ulaşım") } footer: { if s.sources.values.contains(where: { $0 != .phone }) { Text("iPhone ile kaydedilen günler.") } }
         }
         Section("Günler") { PeriodDays(daily: s.pass.daily) }
+    }
+
+    @ViewBuilder private func details(_ s: PeriodSums) -> some View {
+        let facts = s.total.facts(Fmt.short), reading = s.done < s.picks.count
+        if !facts.isEmpty || reading || s.missing > 0 {
+            Section {
+                if !facts.isEmpty { FactGrid(facts: facts) } else if reading { ProgressView().frame(maxWidth: .infinity) } else {
+                    Text("Hız ve rakım için kayıtların dosyası gerekir; GPXer klasörüne şu an ulaşılamıyor.").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } header: { Text("Ayrıntılar") } footer: {
+                if reading { Text("Bilgisayardaki kayıtlar okunuyor: \(s.done) / \(s.picks.count)").monospacedDigit() }
+                else if s.missing > 0, !facts.isEmpty { Text("\(s.missing) kaydın dosyasına ulaşılamadı; hız ve rakımı burada yok.") }
+            }
+        }
     }
 
     private func cardFacts(_ s: PeriodSums) -> [(label: String, value: String)] {

@@ -5,8 +5,8 @@
 ## Son durum (2 Ocak 2027)
 
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
-  - Derleme geçti (iş 53223037525), sürüm notu gönderildi: TestFlight ve "Kayıt ve veri" kendiliğinden başladı. **Sıradaki adım:** yüklemeye, ekranlara (`bak-hafta`,
-    `takvim-gunler`…) ve `testTakvim`e bakmak; dokunarak seçme henüz görülmedi.
+  - Sürüm notu gönderildi, TestFlight (iş 53224702533) ve "Kayıt ve veri" (53224717627) sürüyor. Koyu tema ekranları doğru. **Sonraki sürüme** (kodu `[skip ci]` ile gönderildi,
+    derlenmedi): ayrıntısı okunamayan haftada boş kutu kalıyordu. **Bakılacak:** koyu temada "Gün" seçicisi ötekilerden uzun açıldı (`gunsec`), açık temayla karşılaştır; `testTakvim`.
   - Bugün'ün başlığı ve Geçmiş'in takvimi aynı seçiciyi kullanır: Gün, Hafta, Ay, Çoklu (`PickMode`, `PickCalendar`). Seçilen günler `DaySet`, ekranı `PeriodView` (eski `MonthView`).
   - Seçilmeyen günün izi haritaya çıkmaz: çok günlük bilgisayar kaydından yalnızca seçilen günler dosyasından okunur (`Passport.picks`, `GPXReader.part`).
   - Dokunarak seçme denemesi `testTakvim` (gönderi notunda `+takvim`).
