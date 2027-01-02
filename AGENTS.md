@@ -51,7 +51,7 @@ Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dal
   oturum başında bakılır, çıkan hata sonraki sürümde düzeltilir.
 - Ara turda bir deneme gerçekten gerekiyorsa gönderi notuna başlığın altında, ayrı
   satırda yazılır: `denemeler: gun kapali` (yalnızca o ekranlar, adları temasız),
-  `denemeler: ada`, `parmak`, `veri` ya da `yuk`. Ekran adlarının yanına `+takvim` (takvimde parmakla gün seçme) ya da `+saat` (Saat Kaydırıcısı) eklenir. Hepsi: `gh workflow run ios.yml -f tur=hepsi`.
+  `denemeler: ada`, `parmak`, `veri` ya da `yuk` (`yuk bellek`: ekranların belleği, `yuk okuma`: GPX okuma, 5 dk). Ekran adlarının yanına `+takvim` (takvimde parmakla gün seçme) ya da `+saat` (Saat Kaydırıcısı) eklenir. Hepsi: `gh workflow run ios.yml -f tur=hepsi`.
 - Yayımlanmış sürümler (Releases) silinip değiştirilmez.
 
 ## Denetimler
@@ -86,7 +86,7 @@ Benzeticide ilk açılış bazen boş ekran verir ya da `simctl` takılır; ikin
   çalışması, TestFlight, saha denemesi. `ios/TASARIM.md`: ekran kuralları.
 - `crates/gpx-core`: GPX okuma, istatistik, GPS temizliği. `src-tauri/src/phone.rs`,
   `sync.rs`: telefonla ortak klasör.
-- `ios/TrackerCore`: arayüzsüz çekirdek. `GPXReader` + `Clean` arşiv dosyalarını
+- `ios/TrackerCore`: arayüzsüz çekirdek. `GPXReader` (`GPXScan`) + `Clean` arşiv dosyalarını
   okur ve temizler, `Passport` dönem toplamlarını çıkarır.
 - `ios/GPXerTracker/GPXerTracker/Ekranlar`: `RootView` (harita + kart), `Nav`
   (hangi ekran açık), `PassportArt` (renkli kartlar ve çizimler), `Design`

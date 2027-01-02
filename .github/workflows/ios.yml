@@ -491,6 +491,8 @@ jobs:
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Benzeticiyi ve uygulamayı hazırla
+        if: >-
+          ${{ !contains(github.event.head_commit.message, fromJSON('"\ndenemeler: yuk okuma"')) }}
         run: ios/deneme/araclar/hazirla.sh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -499,7 +501,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOT: ${{ github.event.head_commit.message }}
         run: |
-          case "$NOT" in *"denemeler: yuk bellek"*) export YALNIZ_BELLEK=1 ;; esac
+          case "$NOT" in *"denemeler: yuk bellek"*) export YALNIZ_BELLEK=1 ;; *"denemeler: yuk okuma"*) export YALNIZ_OKUMA=1 ;; esac
           ios/deneme/yuk.sh $(printf '%s\n' "$NOT" | sed -n 's/^denemeler: *yuk//p' | head -1 | tr -cd '0-9 ')
 
   # Ayrı ve kısa: sonucu uzun denemeleri beklemeden okunur.

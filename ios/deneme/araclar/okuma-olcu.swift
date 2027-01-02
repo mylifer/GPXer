@@ -1,4 +1,7 @@
-// GPX okumanın belleği ve süresi (Mac'te): uydurma, uzun bir dosya okunur.
+// GPX okumanın belleği ve süresi (Mac'te): uydurma, uzun bir dosya okunur. Yazan ve okuyan ayrı
+// süreçlerdir, yoksa yazarkenki doruk okumanınkini gizler.
+//   okuma-olcu yaz NOKTA dosya.gpx
+//   okuma-olcu oku dosya.gpx [eski]      eski: XMLParser
 // Çekirdekle birlikte derlenir: swiftc -O -module-name TrackerCore -parse-as-library okuma-olcu.swift TrackerCore/Sources/TrackerCore/*.swift
 import Foundation
 
@@ -10,25 +13,40 @@ import Foundation
         return (Int(i.phys_footprint) / 1_048_576, Int(i.ledger_phys_footprint_peak) / 1_048_576)
     }
 
+    /// İşlemci süresi (ms): makine başka işlerle doluyken de doğru.
+    static func sure() -> Int {
+        var u = rusage()
+        getrusage(RUSAGE_SELF, &u)
+        return (Int(u.ru_utime.tv_sec) + Int(u.ru_stime.tv_sec)) * 1000 + (Int(u.ru_utime.tv_usec) + Int(u.ru_stime.tv_usec)) / 1000
+    }
+
     static func main() {
-        let points = Int(CommandLine.arguments[1])!, eski = CommandLine.arguments.contains("eski")
+        let a = CommandLine.arguments
+        if a[1] == "yaz" { yaz(Int(a[2])!, URL(fileURLWithPath: a[3])) } else { oku(URL(fileURLWithPath: a[2]), eski: a.contains("eski")) }
+    }
+
+    static func yaz(_ points: Int, _ file: URL) {
         var s = "<?xml version=\"1.0\"?><gpx version=\"1.1\" creator=\"deneme\"><trk><trkseg>\n"
         for k in 0..<points {
-            s += "<trkpt lat=\"\(40 + Double(k % 90_000) * 0.00002)\" lon=\"\(29 + sin(Double(k) / 900) * 0.2)\"><ele>\(100 + k % 50).5</ele><time>2020-05-\(10 + k / 86_400 % 20)T\(String(format: "%02d:%02d:%02d", k / 3600 % 24, k / 60 % 60, k % 60))Z</time></trkpt>\n"
+            // Bilgisayardaki kayıtlar çoğu kez yedi sekiz haneli yazılır.
+            let la = Double(Int((40 + Double(k % 90_000) * 0.00002) * 1e7)) / 1e7, lo = Double(Int((29 + sin(Double(k) / 900) * 0.2) * 1e7)) / 1e7
+            s += "<trkpt lat=\"\(la)\" lon=\"\(lo)\"><ele>\(100 + k % 50).5</ele><time>2020-05-\(10 + k / 86_400 % 20)T\(String(format: "%02d:%02d:%02d", k / 3600 % 24, k / 60 % 60, k % 60))Z</time></trkpt>\n"
         }
-        s += "</trkseg></trk></gpx>"
-        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("okuma-olcu.gpx")
-        try! Data(s.utf8).write(to: file)
-        let size = s.utf8.count / 1_048_576
-        s = ""
-        let a = bellek(), t = Date()
-        var n = 0, mid = (now: 0, peak: 0)
+        try! Data((s + "</trkseg></trk></gpx>").utf8).write(to: file)
+    }
+
+    static func oku(_ file: URL, eski: Bool) {
+        let once = bellek().now, t = sure()
+        var n = 0, okuma = 0, okunca = (now: 0, peak: 0)
         autoreleasepool {
-            let g = eski ? GPXReader(xml: try! Data(contentsOf: file))! : GPXReader(data: try! Data(contentsOf: file))!
+            let d = try! Data(contentsOf: file), g = eski ? GPXReader(xml: d)! : GPXReader(data: d)!
             n = g.segments.reduce(0) { $0 + $1.count }
-            mid = bellek()
+            okuma = sure() - t
+            okunca = bellek()
+            // Uygulamanın Yolculuklar'da yaptığı iş.
+            _ = g.trace()
         }
-        let b = bellek()
-        print("OKUMA \(eski ? "XMLParser" : "GPXScan") \(n) nokta, \(size) MB dosya: \(Int(Date().timeIntervalSince(t) * 1000)) ms, önce \(a.now) MB, okurken en çok \(b.peak) MB (önceki en çok \(a.peak)), okununca \(mid.now) MB, bırakınca \(b.now) MB")
+        let son = bellek()
+        print("OKUMA \(eski ? "XMLParser" : "GPXScan") \(n) nokta: \(okuma) ms işlemci, duraklarla \(sure() - t); önce \(once) MB, okurken en çok \(okunca.peak), duraklarla \(son.peak), bırakınca \(son.now)")
     }
 }

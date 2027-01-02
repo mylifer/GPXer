@@ -78,7 +78,8 @@ struct GPXScan {
 
     private mutating func close(_ tag: Tag, _ b: Bytes) {
         switch tag {
-        case .time where point != nil: point!.t = value { GPXReader.time(b[$0.from..<$0.to]) } other: { GPXReader.time($0) }
+        case .time where point != nil:
+            if let r = simple(b) { point!.t = GPXReader.time(Bytes(rebasing: b[r.from..<r.to])) } else { point!.t = GPXReader.time(joined(b)) }
         case .ele where point != nil: point!.ele = number()
         case .hr where point != nil: point!.hr = number()
         case .name where name == nil:
@@ -89,16 +90,20 @@ struct GPXScan {
         default: break
         }
 
-        func number() -> Float? { (value { Self.float($0, b) } other: { Float($0) }).flatMap { $0.isFinite ? $0 : nil } }
-
-        /// Yazı çoğunlukla tek ve sadedir: nesne kurmadan, yerinde okunur.
-        func value<T>(_ read: (Run) -> T?, other: (String) -> T?) -> T? {
-            guard runs.count == 1, var r = runs.first else { return other(joined(b)) }
-            while r.from < r.to, Self.space(b[r.from]) { r.from += 1 }
-            while r.to > r.from, Self.space(b[r.to - 1]) { r.to -= 1 }
-            for k in r.from..<r.to where b[k] == 38 || b[k] >= 128 { return other(joined(b)) }
-            return read(r)
+        func number() -> Float? {
+            let x = if let r = simple(b) { Self.float(r, b) } else { Float(joined(b)) }
+            return x.flatMap { $0.isFinite ? $0 : nil }
         }
+    }
+
+    /// Yazı çoğunlukla tek ve sadedir: nesne kurmadan, yerinde okunur. nil: önce `joined` gerekir.
+    private func simple(_ b: Bytes) -> Run? {
+        guard runs.count == 1 else { return nil }
+        var r = runs[0]
+        while r.from < r.to, Self.space(b[r.from]) { r.from += 1 }
+        while r.to > r.from, Self.space(b[r.to - 1]) { r.to -= 1 }
+        for k in r.from..<r.to where b[k] == 38 || b[k] >= 128 { return nil }
+        return r
     }
 
     private func joined(_ b: Bytes) -> String { runs.map { Self.text($0, b) }.joined().trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -202,7 +207,8 @@ struct GPXScan {
     /// İki tam sayı da ondalıklıya kayıpsız sığınca bölümü, yazıyı okumakla aynı sonucu verir.
     private static func double(_ r: Run, _ b: Bytes) -> Double? {
         if let d = digits(r, b), d.value < 1 << 53 { let x = Double(d.value) / tens[d.places]; return d.minus ? -x : x }
-        return Double(text(r, b, attribute: true))
+        for k in r.from..<r.to where b[k] == 38 || b[k] < 32 { return Double(text(r, b, attribute: true)) }
+        return Double(String(decoding: b[r.from..<r.to], as: UTF8.self))
     }
 
     private static func float(_ r: Run, _ b: Bytes) -> Float? {
