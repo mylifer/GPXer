@@ -111,6 +111,40 @@ final class Parmak: XCTestCase {
         }
     }
 
+    /// Bugün'ün başlığına dokununca açılan seçici her türde aynı boydadır; haftaya dokununca kapanır, o hafta açılır.
+    @MainActor func testTarihSec() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker"), bar = app.navigationBars["Tarih Seç"]
+        app.launchArguments = ["-sekme", "0", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        let head = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bugün,")).firstMatch
+        XCTAssert(head.waitForExistence(timeout: 90), "başlık yok")
+        sleep(5)
+        head.tap()
+        XCTAssert(bar.waitForExistence(timeout: 15), "seçici açılmadı")
+        sleep(3)
+        let top = bar.frame.minY
+        shot("tarih-gun")
+        for name in ["Hafta", "Ay", "Çoklu", "Gün", "Hafta"] {
+            app.buttons[name].firstMatch.tap()
+            sleep(2)
+            print("TAKVIM \(name): başlık \(bar.frame.minY), ekran \(app.frame.height)")
+            XCTAssertEqual(bar.frame.minY, top, accuracy: 2, "\(name): seçicinin boyu değişti")
+        }
+        XCTAssertGreaterThan(top, app.frame.height * 0.2, "seçici bütün ekranı kapladı")
+        let day = Date().formatted(Date.FormatStyle(locale: Locale(identifier: "tr_TR")).month(.wide))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "15 " + day)).firstMatch.tap()
+        XCTAssert(bar.waitForNonExistence(timeout: 15), "haftaya dokununca seçici kapanmadı")
+        shot("tarih-hafta")
+        func shot(_ name: String) {
+            sleep(3)
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            print("EKRAN \(name) \(UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }.base64EncodedString())")
+        }
+    }
+
     /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
     /// Yalnızca resim çeker; bakmak insana kalır.
     @MainActor func testAda() {

@@ -577,7 +577,7 @@ jobs:
           cd ios/deneme/parmak
           xcodebuild build-for-testing -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
           xcrun simctl io "$UDID" recordVideo --codec h264 --force kayit.mov > /dev/null 2>&1 & V=$!; T0=$(python3 -c "import time; print(time.time())")
-          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build $([ "$TAKVIM" = true ] && echo -only-testing:Parmak/Parmak/testTakvim || echo -skip-testing:Parmak/Parmak/testAda) > test.log 2>&1 || S=$?
+          S=0; xcodebuild test-without-building -project Parmak.xcodeproj -scheme Parmak -destination "id=$UDID" -derivedDataPath build $([ "$TAKVIM" = true ] && echo -only-testing:Parmak/Parmak/testTakvim -only-testing:Parmak/Parmak/testTarihSec || echo -skip-testing:Parmak/Parmak/testAda) > test.log 2>&1 || S=$?
           grep -E "^EKRAN|^HARITA|^TAKVIM|çekiş|çubuk|error:|Test Case|dokunuş|dönüş" test.log || tail -40 test.log
           sinirli() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # Kalan deneme benzeticinin arızası mı: çizim programı ya da SpringBoard çöktüyse burada görünür.
