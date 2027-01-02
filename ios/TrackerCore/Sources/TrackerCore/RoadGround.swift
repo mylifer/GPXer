@@ -44,8 +44,8 @@ public final class RoadGround: @unchecked Sendable {
             for i in stride(from: 2, to: l.count - 1, by: 2) {
                 let b = flat(l[i], l[i + 1])
                 walk(a, b) { x, y in
-                    for r in max(0, y - Self.around)...max(0, min(rows - 1, y + Self.around)) where r < rows {
-                        for c in max(0, x - Self.around)...max(0, min(columns - 1, x + Self.around)) where c < columns { near[r * columns + c] = true }
+                    for r in stride(from: max(0, y - Self.around), through: min(rows - 1, y + Self.around), by: 1) {
+                        for c in stride(from: max(0, x - Self.around), through: min(columns - 1, x + Self.around), by: 1) { near[r * columns + c] = true }
                     }
                     any = true
                     return false

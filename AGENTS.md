@@ -92,7 +92,8 @@ Benzeticide ilk açılış bazen boş ekran verir ya da `simctl` takılır; ikin
   (hangi ekran açık), `PassportArt` (renkli kartlar ve çizimler), `Design`
   (ortak satırlar, `Rolling`/`Drawn` canlandırmaları).
 - `ios/GPXerTracker/GPXerTracker/Veri/yollar.bin`: Türkiye'nin araç ve yaya yolları (64 MB, Overture/OpenStreetMap);
-  `ios/deneme/araclar/yollar.py` üretir. Çekirdekte `RoadNet` okur, `RoadMatcher` çizgiyi yola oturtur.
+  `ios/deneme/araclar/yollar.py` üretir. Çekirdekte `RoadNet` okur, `RoadMatcher` çizgiyi yola oturtur,
+  `RoadGround` çizginin altına çizilecek yolları verir (Apple'ın haritasında yeni yol olmayabilir).
 - `ios/GPXerTracker/GPXerTracker/Hizmetler`: `Recorder` (kayıt), `Archive`
   (bilgisayardan gelen kayıtlar), `Transfer` ve `PhoneSync` (ortak klasör).
 

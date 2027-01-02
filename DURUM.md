@@ -4,6 +4,15 @@
 
 ## Son durum (2 Ocak 2027)
 
+- **Kullanıcı (2 Ocak) harita ekranı ve günün ham günlüğünü attı: çizgi yolların yanından, boşluktan geçiyor görünüyordu.** → **0.24.4** (derleme 81).
+  - **Kök neden çizgi değil, Apple'ın haritası:** orada yeni yapılmış yolu hâlâ eski düzeniyle çiziyor. Bizim yol verimiz (Overture/OpenStreetMap) güncel: araçtaki ölçümler o yolun ortasına ortanca
+    2,5 m, çizgi ölçümlere araçta 2-2,6 m, yürürken 0,3-0,5 m. Günün denetimi: kayma 0, uç 0.
+  - **Çözüm:** `RoadGround` çizginin geçtiği ve kestiği yolları verir, `MapStage.lay` onları Apple'ın yol renginde çizginin altına koyar. Yalnızca ekranın eni 2,5 km'den darken, standart haritada,
+    ekran kadar yer için, arka planda. Bütün yollarımızı çizmek denendi: harita karışıyor, o yüzden yalnızca çizgininkiler.
+  - **Gerçek kusurlar da düzeldi** (`engineVersion` 17): araç yolun ortasında bitip durağa 11 m dik iniyordu, artık yanaşır (`docked`); dururken 17 m'lik uç (26 Aralık); uydu 32 sn yokken kavşakta fazladan
+    halka (30 Aralık): giren ve çıkan yön aynıysa kendini kesen yol seçilmez (`onward`, `knotted`). Yedi gerçek günlüğün hepsinde denetim artık kayma 0, uç 0; ortanca ve %95 değişmedi.
+  - **Karnedeki "843 MB" 0.24.3'ün değil**, son 24 saatte kalan 0.23.0'ın rekoruydu. 0.24.3'ün kendisi: önde en çok 519 MB (Pasaport; yığın 250, çizim 191), arkada 213-279 (önce 270-344). Artık yalnızca
+    kurulu sürümün doruğu yazılır; özete arşivin boyu (kayıt, nokta, KB) ve harita dizini eklendi. **Belleğin sıradaki adımı bu sayılar gelince belli olur.**
 - **Kullanıcı (2 Ocak): "Günün akışında 24 saatlik zamanda aktiviteler çok sınırlı bir alanda kalıyor, basılı tutarak haritada canlı izlemek çok zor."** → **0.24.1** (derleme 78),
   **TestFlight'ta** (iş 53230769177), "Kayıt ve veri" geçti (53230781463): kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma
   UIKit tanıyıcılarıdır (`HoldScrub`, `SlideScrub`). Ekranlar iki temada doğru; gerçek dokunuşta (`testSaat`, `+saat`) basılı tutma, yana kaydırma, büyütme ve dönüş çalıştı. Denemenin son adımı

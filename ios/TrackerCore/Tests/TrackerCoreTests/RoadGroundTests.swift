@@ -73,31 +73,44 @@ struct RoadGroundTests {
         #expect(RoadMatchTests.xy(RoadMatcher(net: net).apply(far)).dropLast().allSatisfy { abs($0.y - 100) < 1 })
     }
 
-    /// Ölçümler yerinde sayarken çizgi köşeye kadar uzanıp dönmez.
-    @Test func noExcursionWhileStandingStill() {
-        let net = FakeRoads.net([([(0, 100), (500, 100), (530, 100)], false), ([(530, 100), (530, 108), (0, 108)], false)])
-        var raw = RoadMatchTests.ride([(50, 100), (504, 100)], shift: (0, 0), noise: 0.1, acc: 7)
-        var t = raw[0].points.last!.t
-        raw[0].points.removeLast()
-        let la = 41 + 108 / Simulator.ky
-        for x in stride(from: 500.0, to: 200, by: -8) {
-            t += 1
-            raw[0].points.append(TrackPoint(t: t, lat: la, lon: 29 + x / Simulator.kx, ele: 50, acc: 7, motion: .automotive, role: .move, hr: nil))
+    /// Saat, x, y (m) ve belirsizlikten iz.
+    static func track(_ p: [(t: Double, x: Double, y: Double)], acc: Double) -> [TrackPoint] {
+        p.map { q in
+            let la = 41 + q.y / Simulator.ky, lo = 29 + q.x / Simulator.kx
+            return TrackPoint(t: q.t, lat: la, lon: lo, ele: 50, acc: acc, motion: .automotive, role: .move, hr: nil)
         }
-        let out = RoadMatcher(net: net).apply(raw)
-        #expect(RoadMatchTests.xy(out).map(\.x).max()! < 520)
+    }
+    typealias Mark = (t: Double, x: Double, y: Double)
+    /// Saniyede `step` m, y sabit.
+    static func straight(_ n: ClosedRange<Int>, step: Double, most: Double = 1e9, t0: Double = 0, x0: Double = 0) -> [Mark] {
+        var out: [Mark] = []
+        for i in n { out.append((t: t0 + Double(i), x: x0 + min(Double(i) * step, most), y: 100)) }
+        return out
+    }
+    static func flat(_ p: [TrackPoint]) -> [(x: Double, y: Double)] { RoadMatchTests.xy([Segment(gap: nil, points: p)]) }
+
+    /// Ölçüm yerinde sayarken çizgi köşeye kadar uzanıp dönmüş: o sokağa girilmemiştir.
+    @Test func noExcursionWhileStandingStill() {
+        let spur: [Mark] = [(12.3, 100, 117), (12.5, 93, 117), (12.7, 100, 117)]
+        let raw = Self.track(Self.straight(0...20, step: 10, most: 100), acc: 9)
+        let fit = Self.track(Self.straight(0...12, step: 10, most: 100) + spur + Self.straight(13...20, step: 10, most: 100), acc: 9)
+        #expect(Self.flat(RoadMatcher.trusted(fit, raw)).allSatisfy { abs($0.y - 100) < 1 })
+        // Köşeyi dönen yol uzundur ama geri gelmez: ona dokunulmaz.
+        let corner = Self.track([(0, 0, 100), (2, 40, 100), (5, 90, 101), (6, 99, 108), (8, 100, 150), (10, 100, 180)], acc: 5)
+        let road = Self.track([(0, 0, 100), (2, 40, 100), (5, 90, 100), (5.6, 100, 100), (6, 100, 108), (8, 100, 150), (10, 100, 180)], acc: 5)
+        #expect(RoadMatcher.trusted(road, corner) == road)
     }
 
     /// Uydu yokken tamamlanan yol yonca kavşakta dönüp kendini kesmez: düz giden araç düz çizilir.
     @Test func noLoopWhileTheSatelliteIsGone() {
-        // Yol 400'de kopuk; veriye göre ancak halkadan geçilerek sürülebiliyor.
-        let loop = [(400.0, 100.0), (520, 100), (560, 60), (520, 20), (480, 60), (480, 140), (600, 140), (640, 100), (1000, 100)]
-        let net = FakeRoads.net([([(0, 100), (200, 100), (400, 100)], true), (loop, true)])
-        var raw = RoadMatchTests.ride([(20, 100), (980, 100)], shift: (0, 0), noise: 0.1, acc: 5)
-        let t0 = raw[0].points[0].t
-        raw[0].points.removeAll { $0.t > t0 + 46 && $0.t < t0 + 78 }
-        let p = RoadMatchTests.xy(RoadMatcher(net: net).apply(raw))
-        #expect(p.allSatisfy { abs($0.y - 100) < 15 })
-        #expect(zip(p, p.dropFirst()).allSatisfy { $1.x >= $0.x - 1 })
+        let before = Self.straight(0...10, step: 25), after = Self.straight(0...10, step: 25, t0: 42, x0: 1050)
+        let raw = Self.track(before + after, acc: 8)
+        let loop: [Mark] = [(15, 400, 100), (18, 520, 100), (21, 600, 60), (24, 520, 20), (27, 460, 60), (30, 460, 140), (36, 800, 140)]
+        let out = Self.flat(RoadMatcher.trusted(Self.track(before + loop + after, acc: 8), raw))
+        #expect(out.allSatisfy { abs($0.y - 100) < 1 })
+        // Kendini kesmeyen virajlı yol gerçek olabilir: kalır.
+        let bend: [Mark] = [(15, 400, 100), (20, 520, 380), (25, 640, 100), (30, 760, 380), (36, 900, 100)]
+        let road = Self.track(before + bend + after, acc: 8)
+        #expect(RoadMatcher.trusted(road, raw) == road)
     }
 }
