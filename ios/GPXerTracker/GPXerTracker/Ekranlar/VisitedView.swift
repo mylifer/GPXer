@@ -173,8 +173,8 @@ struct VisitedView: View {
             for p in photos { abroad += p.countries.map { First(name: $0, day: p.day, origin: .photo) } }
             if let countries, let wards {
                 let cal = Calendar.current
-                func look(_ l: [[Double]], _ stays: [DaySummary.Stay]) -> Set<String> { Visited.countries(countries, turkey: wards, lines: l, stays: stays).subtracting(["TR"]) }
-                for d in days { abroad += look(lines[d.day] ?? [], d.stays).map { First(name: $0, day: d.day, origin: .phone) } }
+                func look(_ l: some Sequence<[Double]>, _ stays: [DaySummary.Stay]) -> Set<String> { Visited.countries(countries, turkey: wards, lines: l, stays: stays).subtracting(["TR"]) }
+                for d in days { abroad += look(lines[d.day] ?? PackedLines([]), d.stays).map { First(name: $0, day: d.day, origin: .phone) } }
                 for r in records {
                     guard let s = First.span(r, cal) else { continue }
                     abroad += look(r.ground, []).map { First(name: $0, day: s.day, until: s.until, origin: .record(r.id)) }

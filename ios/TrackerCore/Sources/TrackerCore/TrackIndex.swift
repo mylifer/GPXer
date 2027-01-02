@@ -32,20 +32,25 @@ public struct TrackIndex: Sendable {
         return Point(Int32(min(world, max(0, x))), Int32(min(world, max(0, y))))
     }
 
-    /// - Parameter parts: parça → [enlem, boylam, enlem, boylam…]
-    public init(_ parts: [[Double]]) {
-        var lines: [[Point]] = []
-        lines.reserveCapacity(parts.count)
+    /// Bir düzeyin çizgileri art arda tek dizide: binlerce küçük dizi belleği delik deşik ediyordu.
+    private struct Run {
+        var points: [Point] = []
+        /// Her çizginin bittiği yer.
+        var ends: [Int] = []
+    }
+
+    /// - Parameter parts: parça → [enlem, boylam, enlem, boylam…]; tek tek okunur, saklanmaz
+    public init(_ parts: some Sequence<[Double]>) {
+        var run = Run()
         for p in parts where p.count >= 4 {
-            var l: [Point] = []
-            l.reserveCapacity(p.count / 2)
-            for i in stride(from: 0, to: p.count - 1, by: 2) where p[i].isFinite && p[i + 1].isFinite { l.append(Self.project(lat: p[i], lon: p[i + 1])) }
-            if l.count > 1 { lines.append(l) }
+            let from = run.points.count
+            for i in stride(from: 0, to: p.count - 1, by: 2) where p[i].isFinite && p[i + 1].isFinite { run.points.append(Self.project(lat: p[i], lon: p[i + 1])) }
+            if run.points.count - from > 1 { run.ends.append(run.points.count) } else { run.points.removeSubrange(from...) }
         }
         var out: [Level] = []
         for t in [0, 512, 2048, 8192, 32_768, 131_072] {
-            if t > 0 { for i in lines.indices { lines[i] = Self.thin(lines[i], Int32(t)) } }
-            out.append(Self.level(lines, Double(t)))
+            if t > 0 { run = Self.thin(run, Int32(t)) }
+            out.append(Self.level(run, Double(t)))
         }
         levels = out
         var a = Point(.max, .max), b = Point(.min, .min)
@@ -55,28 +60,33 @@ public struct TrackIndex: Sendable {
     }
 
     /// Son tutulan noktaya `t`'den yakın noktalar atlanır; uçlar kalır.
-    private static func thin(_ l: [Point], _ t: Int32) -> [Point] {
-        guard l.count > 2 else { return l }
-        var out = [l[0]], last = l[0]
-        for p in l[1..<(l.count - 1)] where abs(p.x - last.x) >= t || abs(p.y - last.y) >= t { out.append(p); last = p }
-        out.append(l[l.count - 1])
+    private static func thin(_ r: Run, _ t: Int32) -> Run {
+        var out = Run(), from = 0
+        out.ends.reserveCapacity(r.ends.count)
+        for end in r.ends {
+            var last = r.points[from]
+            out.points.append(last)
+            for p in r.points[(from + 1)..<(end - 1)] where abs(p.x - last.x) >= t || abs(p.y - last.y) >= t { out.points.append(p); last = p }
+            out.points.append(r.points[end - 1])
+            out.ends.append(out.points.count)
+            from = end
+        }
         return out
     }
 
-    private static func level(_ lines: [[Point]], _ t: Double) -> Level {
-        var v = Level(tolerance: t)
-        v.points.reserveCapacity(lines.reduce(0) { $0 + $1.count })
-        for l in lines {
-            let base = v.points.count
-            v.points += l
-            var i = 0
-            while i < l.count - 1 {
-                let j = min(l.count - 1, i + block)
-                var a = l[i], b = l[i]
-                for p in l[i...j] { a = pointwiseMin(a, p); b = pointwiseMax(b, p) }
-                v.chunks.append(Chunk(from: Int32(base + i), to: Int32(base + j), low: a, high: b))
+    private static func level(_ r: Run, _ t: Double) -> Level {
+        // Dizi büyürken iki katı yer ayırır: burada tam boyuna iner.
+        var v = Level(tolerance: t, points: r.points.withUnsafeBufferPointer { Array($0) }), from = 0
+        for end in r.ends {
+            var i = from
+            while i < end - 1 {
+                let j = min(end - 1, i + block)
+                var a = r.points[i], b = a
+                for p in r.points[i...j] { a = pointwiseMin(a, p); b = pointwiseMax(b, p) }
+                v.chunks.append(Chunk(from: Int32(i), to: Int32(j), low: a, high: b))
                 i = j
             }
+            from = end
         }
         return v
     }

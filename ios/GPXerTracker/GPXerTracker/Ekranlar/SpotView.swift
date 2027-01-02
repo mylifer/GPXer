@@ -39,7 +39,7 @@ struct SpotView: View {
         var count = 0
         var seconds = 0.0
         var names: [String: String] = [:]
-        var lines: [[Double]] = []
+        var lines = Tracks()
     }
 
     /// Bir açılışta en çok bu kadar uzun dosya okunur.
@@ -169,7 +169,7 @@ struct SpotView: View {
     // MARK: Harita
 
     private var scene: MapScene {
-        let id = "burasi-\(spot.lat)-\(spot.lon)-\(Int(spot.radius))", ready = sums.map { $0.spot == spot } ?? false, lines = ready ? sums?.lines ?? [] : []
+        let id = "burasi-\(spot.lat)-\(spot.lon)-\(Int(spot.radius))", ready = sums.map { $0.spot == spot } ?? false, lines = ready ? sums?.lines ?? Tracks() : Tracks()
         var s = MapScene(key: "\(id)-\(lines.count)-\(archive.edition)", fitKey: id)
         if !lines.isEmpty { s.lines.append(.tracks("\(id)-\(lines.count)-\(archive.edition)", lines)) }
         s.lines.append(.init(id: id, parts: [Self.circle(spot)], paint: .own(.systemOrange), size: .exact(3), dashed: true))
@@ -209,7 +209,7 @@ struct SpotView: View {
                     switch v.origin {
                     case .record(let id): used.insert(id)
                     case .photo: break
-                    case .phone: s.lines += (lines[v.day] ?? []).flatMap(spot.near)
+                    case .phone: if let l = lines[v.day] { s.lines += l.flatMap(spot.near) }
                     }
                 }
                 for r in records where used.contains(r.id) { s.names[r.id] = names.title(r); s.lines += r.ground.flatMap(spot.near) }

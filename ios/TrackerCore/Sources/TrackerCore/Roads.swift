@@ -198,10 +198,10 @@ public struct Road: Identifiable, Equatable, Sendable {
 
     /// Bu yolculukların haritadaki izleri. Aylar süren dosyanın yalnızca bu
     /// yolun çevresindeki parçaları çizilir.
-    public static func tracks(_ trips: [RoadTrip], phone: [String: [[Double]]], records: [ArchiveRecord], timeZone: TimeZone = .current) -> [[Double]] {
+    public static func tracks(_ trips: [RoadTrip], phone: [String: PackedLines], records: [ArchiveRecord], timeZone: TimeZone = .current) -> Tracks {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        var out: [[Double]] = [], boxes: [String: (s: Double, w: Double, n: Double, e: Double)] = [:], days = Set<String>()
+        var out = Tracks(), boxes: [String: (s: Double, w: Double, n: Double, e: Double)] = [:], days = Set<String>()
         for t in trips {
             let e = t.ends
             for o in t.origins {
@@ -217,7 +217,7 @@ public struct Road: Identifiable, Equatable, Sendable {
         for d in days { out += phone[d] ?? [] }
         for r in records {
             guard let b = boxes[r.id] else { continue }
-            out += r.ground.filter { l in
+            out += r.ground.only { l in
                 stride(from: 0, to: l.count - 1, by: 2).contains { l[$0] > b.s - 0.3 && l[$0] < b.n + 0.3 && l[$0 + 1] > b.w - 0.3 && l[$0 + 1] < b.e + 0.3 }
             }
         }

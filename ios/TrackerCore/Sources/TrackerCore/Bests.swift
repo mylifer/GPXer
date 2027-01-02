@@ -27,7 +27,7 @@ public struct Bests: Equatable, Sendable {
     public private(set) var west: Mark?
     public private(set) var farthest: Mark?
 
-    public init(days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], photos: [PhotoDay] = [], home: (lat: Double, lon: Double)? = nil, timeZone: TimeZone = .current) {
+    public init(days: [DaySummary], lines: [String: PackedLines], records: [ArchiveRecord], photos: [PhotoDay] = [], home: (lat: Double, lon: Double)? = nil, timeZone: TimeZone = .current) {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         func look(_ la: Double, _ lo: Double, _ mark: (Double, Double) -> Mark) {

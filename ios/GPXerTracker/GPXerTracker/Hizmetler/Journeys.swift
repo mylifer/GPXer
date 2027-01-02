@@ -50,9 +50,9 @@ struct JourneyContent {
                 meters = full.distance
             } else {
                 for r in records[name] ?? [] {
-                    let seen = r.lines.flatMap { visible($0, places) }
+                    let seen = r.packed.flatMap { visible($0, places) }
                     lines += seen
-                    parts.append(TripName.given(r.name) ? r.name : names.route(seen) ?? r.name)
+                    parts.append(TripName.given(r.name) ? r.name : names.route(PackedLines(seen)) ?? r.name)
                     meters += r.daily(name)[name] ?? 0
                 }
                 extra += meters

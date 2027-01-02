@@ -99,10 +99,12 @@ struct CalendarView: View {
 
     private var scene: MapScene {
         guard nav.pickMode == .day else { return found?.scene ?? MapScene(key: "takvim-bos", fit: .none, fitKey: "takvim-bos") }
-        let records = archive.byDay[day] ?? [], lines = history.lines[day] ?? [], photo = PhotoLife.shared.day(day)
-        let fit = "takvim-\(day)-\(records.count)-\(lines.count)-\(photo?.count ?? 0)", key = "\(fit)-\(lines.hashValue)"
+        let records = archive.byDay[day] ?? [], lines = history.lines[day] ?? PackedLines([]), photo = PhotoLife.shared.day(day)
+        var all = Tracks(records)
+        all += lines
+        let fit = "takvim-\(day)-\(records.count)-\(lines.count)-\(photo?.count ?? 0)", key = "\(fit)-\(lines.mark)"
         var s = MapScene(key: key, fitKey: fit)
-        s.lines = [.init(id: key, parts: records.flatMap(\.lines) + lines)]
+        s.lines = [.init(id: key, parts: all)]
         if records.isEmpty, lines.isEmpty {
             if let photo { s.lines = []; s.pins = PhotoDayView.pins(photo) } else { s.fit = .none }
         }

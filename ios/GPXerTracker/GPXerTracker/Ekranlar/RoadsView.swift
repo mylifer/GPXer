@@ -28,7 +28,7 @@ struct RoadsView: View {
     struct Sums: Sendable {
         var rows: [Row] = []
         var facts: [Fact] = []
-        var lines: [[Double]] = []
+        var lines = Tracks()
         var cities: [(id: String, lat: Double, lon: Double, name: String)] = []
     }
 
@@ -62,7 +62,7 @@ struct RoadsView: View {
     }
 
     private var scene: MapScene {
-        let s = sums ?? Sums(), key = "yollar-\(s.rows.count)-\(s.lines.count)-\(s.lines.reduce(0) { $0 + $1.count })"
+        let s = sums ?? Sums(), key = "yollar-\(s.rows.count)-\(s.lines.count)-\(s.lines.values)"
         var m = MapScene(key: key, fitKey: "yollar-\(s.rows.isEmpty)")
         if s.lines.isEmpty { m.fit = .none; return m }
         m.lines = [.tracks(key, s.lines)]
@@ -102,7 +102,7 @@ struct RoadsView: View {
 struct RoadView: View {
     let id: String
     private struct Year: Identifiable, Sendable { let id: String; var trips: [RoadTrip] }
-    private struct Sums: Sendable { var road: Road?; var years: [Year] = []; var lines: [[Double]] = [] }
+    private struct Sums: Sendable { var road: Road?; var years: [Year] = []; var lines = Tracks() }
 
     @Environment(\.scenePhase) private var phase
     @State private var sums: Sums?

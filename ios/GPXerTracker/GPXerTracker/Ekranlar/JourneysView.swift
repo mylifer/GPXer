@@ -44,7 +44,7 @@ private struct JourneyCard: View {
             art = await Task.detached {
                 var out: [[Double]] = [], seen = Set<String>()
                 for d in Set(lines.keys).union(records.keys).filter({ $0 >= from && $0 <= to }).sorted() {
-                    if let l = lines[d], !l.isEmpty { out += l } else { for r in records[d] ?? [] where seen.insert(r.id).inserted { out += r.lines } }
+                    if let l = lines[d], !l.isEmpty { out += l.parts } else { for r in records[d] ?? [] where seen.insert(r.id).inserted { out += r.lines } }
                 }
                 return MapArt.route(out, size: CGSize(width: 361, height: 130))
             }.value
@@ -176,7 +176,7 @@ struct JourneyView: View {
 
     private func scene(_ c: JourneyContent) -> MapScene {
         let key = "gezi-\(c.journey.id)-\(c.journey.from)-\(c.journey.to)"
-        return MapScene(key: key, lines: [.init(id: key, parts: c.days.flatMap(\.lines))], fitKey: key)
+        return MapScene(key: key, lines: [.init(id: key, parts: Tracks(c.days.flatMap(\.lines)))], fitKey: key)
     }
 
     private func make(pdf: Bool) {

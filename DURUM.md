@@ -8,7 +8,11 @@
   kodu gönderildi: kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma UIKit tanıyıcılarıdır
   (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). **Sıradaki adım:** `Derleme` geçince SURUM.md'ye 0.24.1 notu; sonra ekranlara ve `testSaat`e bak.
 - **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
-  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı (`PackedLines`) tutulacak; haritaya da sıkı verilecek. 0.24.1'den sonra.
+  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı.
+  → **0.24.2** (derleme 79) kodu yazıldı: `ArchiveRecord.packed` ve `History.lines` sıkı durur (`PackedLines`, nokta 16 → ~4 bayt), haritaya `Tracks` verilir, parçalar okunurken tek tek açılır;
+  `TrackIndex` binlerce küçük dizi yerine tek diziyle kurulur. Çekirdek denetimleri geçti; uygulamanın derlemesi ve bellek ölçümü (`denemeler: yuk bellek <eski iş>`, yan yana karşılaştırır)
+  `claude/laughing-ptolemy-jdbtui` dalında deneniyor: orası yayın dalının süren işini kesmez. Uzun GPX dosyası okunurken belleğin ne kadar büyüdüğü de ölçülüyor (`okuma-olcu.swift`);
+  Yolculuklar ekranı bütün dosyaları okuduğu için asıl doruk o olabilir, **kanıtlanmadı**.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün. Bakılacak: 25 Aralık 00.00.00 "kayma 68 m" (gece yarısı sınırı, denetimin yanılması olabilir), 28 Aralık "kopuk 885 sn 275 m",
   25 Aralık "kopuk 1879 sn 13 km"; 26 ve 30 Aralık'taki birer küçük uç biliniyor.
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:

@@ -50,7 +50,11 @@ final class Exploring {
         let key = Self.key, reading = Self.reading, phone = History.shared.ground, records = Archive.shared.records, districts = AppData.shared.districts, old = shares
         let photos = await PhotoLife.shared.proven()
         let r = await Task.detached(priority: .utility) { () -> (map: Explored, shares: Shares?) in
-            let map = Explored(lines: phone.values.flatMap { $0 } + records.filter(\.proves).flatMap(\.ground), points: photos.flatMap(\.stops).map { ($0.lat, $0.lon) })
+            // Açılan çizgiler biriktirilmez: biri işlenir, sonra öteki açılır.
+            var lines = Tracks()
+            for l in phone.values { lines += l }
+            for r in records where r.proves { lines += r.ground }
+            let map = Explored(lines: lines, points: photos.flatMap(\.stops).map { ($0.lat, $0.lon) })
             // Kayıtlar daha okunurken eski yüzdeler kalır: sayılar düşüp yeniden çıkmasın.
             guard let districts, !reading || old == nil else { return (map, nil) }
             var s = Shares(districts: map.shares(districts))

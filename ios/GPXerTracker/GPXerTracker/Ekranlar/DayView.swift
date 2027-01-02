@@ -325,18 +325,18 @@ private struct DayStage: ViewModifier {
         let track = track ?? []
         /// Uydunun olmadığı yerde yol tahmindir: aynı renkte ama soluk çizilir.
         func add(_ id: String, _ l: (sure: [[Double]], guessed: [[Double]]), _ paint: MapScene.Paint) {
-            if !l.sure.isEmpty { s.lines.append(.init(id: id, parts: l.sure, paint: paint)) }
-            if !l.guessed.isEmpty { s.lines.append(.init(id: id + "-tahmin", parts: l.guessed, paint: paint, alpha: 0.4)) }
+            if !l.sure.isEmpty { s.lines.append(.init(id: id, parts: Tracks(l.sure), paint: paint)) }
+            if !l.guessed.isEmpty { s.lines.append(.init(id: id + "-tahmin", parts: Tracks(l.guessed), paint: paint, alpha: 0.4)) }
         }
         for i in live ? Array(items.dropLast()) : items {
             switch i.kind {
             case .trip(let m):
                 let id = "\(day)-\(i.from)-\(i.to)-\(m.rawValue)-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", l = track.drawn(from: i.from, to: i.to)
                 if m == .flight || l.sure.isEmpty && l.guessed.isEmpty {
-                    s.lines.append(.init(id: id, parts: dayLines(i, track).flat, paint: .mode(UIColor(m.color)), arc: m == .flight))
+                    s.lines.append(.init(id: id, parts: Tracks(dayLines(i, track).flat), paint: .mode(UIColor(m.color)), arc: m == .flight))
                 } else { add(id, l, .mode(UIColor(m.color))) }
             case .gap:
-                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: [dayEnds(i)].flat, paint: .own(.systemGray), size: .gap, dashed: true))
+                s.lines.append(.init(id: "\(day)-\(i.from)-bos-\(i.start.lat)-\(i.end.lat)-\(i.end.lon)", parts: Tracks([dayEnds(i)].flat), paint: .own(.systemGray), size: .gap, dashed: true))
             case .stay:
                 s.pins.append(.init(id: "duruş-\(i.id)", lat: i.start.lat, lon: i.start.lon, title: data.name(at: i.start.lat, i.start.lon).components(separatedBy: ", ")[0]))
             }
@@ -348,7 +348,7 @@ private struct DayStage: ViewModifier {
             if recorder.showsRaw {
                 // Her ölçüm kısa bir çizgidir: binlerce ayrı daireden hafiftir.
                 let raw = recorder.rawToday.suffix(1500).map { [$0.lat, $0.lon, $0.lat + 0.000004, $0.lon] }
-                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: raw, paint: .own(.systemRed), size: .exact(5), alpha: 0.6))
+                s.lines.append(.init(id: "ham-\(recorder.drawn)", parts: Tracks(raw), paint: .own(.systemRed), size: .exact(5), alpha: 0.6))
             }
         }
         s.pins += notes.map { .init(id: "not-\($0.id)", lat: $0.lat, lon: $0.lon, title: $0.title, mark: .note) }

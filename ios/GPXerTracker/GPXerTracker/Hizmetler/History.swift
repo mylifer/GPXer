@@ -11,9 +11,9 @@ final class History {
     /// Yeniden eskiye.
     private(set) var days: [DaySummary] = []
     /// Gün → haritada çizilecek sade çizgiler.
-    private(set) var lines: [String: [[Double]]] = [:]
+    private(set) var lines: [String: PackedLines] = [:]
     /// Aynı çizgilerin uçuşsuz olanları: gidilen yerler bunlardan sayılır.
-    private(set) var ground: [String: [[Double]]] = [:]
+    private(set) var ground: [String: PackedLines] = [:]
     /// Bitmiş günlerin denetimi (bkz. `TrackAudit`).
     private(set) var audits: [String: TrackAudit] = [:]
     private(set) var loading = true
@@ -85,7 +85,7 @@ final class History {
         let checked = r.cache.compactMapValues(\.audit)
         if checked != audits { audits = checked }
         let list = r.cache.values.map(\.day).sorted { $0.day > $1.day }
-        let drawn = r.cache.mapValues(\.lines.parts), today = LogStore.dayName(Date())
+        let drawn = r.cache.mapValues(\.lines), today = LogStore.dayName(Date())
         let newDays = list != days, newLines = drawn != lines
         if newDays || newLines {
             // Sayaçlar en sonda artar: bakan ekran günleri ve izleri birlikte yeni görür.
@@ -98,7 +98,7 @@ final class History {
             }
             if newLines {
                 lines = drawn
-                ground = r.cache.mapValues { e in e.air.map { air in e.lines.parts.enumerated().filter { !air.contains($0.offset) }.map(\.element) } ?? e.lines.parts }
+                ground = r.cache.mapValues { e in e.air.map { air in PackedLines(e.lines.enumerated().filter { !air.contains($0.offset) }.map(\.element)) } ?? e.lines }
             }
             edition += 1
             if older { past += 1 }

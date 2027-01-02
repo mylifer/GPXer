@@ -140,7 +140,7 @@ struct MapArt: Sendable {
 
         /// `step`: bundan yakın noktalar atlanır (pt).
         /// `join`: parçalar birbirine bağlanır.
-        func path(_ lines: [[Double]], step: Double = 0.5, join: Bool = false) -> Path {
+        func path(_ lines: some Sequence<[Double]>, step: Double = 0.5, join: Bool = false) -> Path {
             var p = Path()
             for l in lines where l.count >= 4 {
                 var last = at(l[0], l[1])
@@ -159,7 +159,7 @@ struct MapArt: Sendable {
     typealias Leg = (from: (lat: Double, lon: Double), to: (lat: Double, lon: Double))
 
     /// Pasaportun haritası: karalar, izler ve uçuş yayları.
-    static func world(_ lines: [[Double]], flights legs: [Leg], areas: [Districts], size: CGSize) -> MapArt {
+    static func world(_ lines: Tracks, flights legs: [Leg], areas: [Districts], size: CGSize) -> MapArt {
         guard var b = box(lines, legs.flatMap { [$0.from, $0.to] }) else { return MapArt(size: size) }
         // Çok geniş kutuda bile Türkiye'nin çevresi okunur kalsın diye biraz pay bırakılır.
         let dy = (b.n - b.s) * 0.04, dx = (b.e - b.w) * 0.04
@@ -216,7 +216,7 @@ struct MapArt: Sendable {
         return Frame(south: b.s, west: b.w, north: b.n, east: b.e, size: CGSize(width: thumbSide, height: thumbSide), pad: 9).path(lines, step: 1.5, join: true)
     }
 
-    private static func box(_ lines: [[Double]], _ more: [(lat: Double, lon: Double)]) -> (s: Double, w: Double, n: Double, e: Double)? {
+    private static func box(_ lines: some Sequence<[Double]>, _ more: [(lat: Double, lon: Double)]) -> (s: Double, w: Double, n: Double, e: Double)? {
         var b = (s: 90.0, w: 180.0, n: -90.0, e: -180.0)
         func add(_ la: Double, _ lo: Double) { b = (min(b.s, la), min(b.w, lo), max(b.n, la), max(b.e, lo)) }
         for l in lines { for i in stride(from: 0, to: l.count - 1, by: 2) { add(l[i], l[i + 1]) } }

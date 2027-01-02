@@ -84,7 +84,7 @@ import Testing
         let f = Flight.list(days: [], lines: [:], records: [a, b, c, e], airports: airports, timeZone: utc)
         #expect(f.map(\.day) == ["2021-05-01", "2020-05-01"])
         #expect(f.allSatisfy { $0.from.airport?.iata == "AAA" && $0.to.airport?.iata == "BBB" && abs($0.meters - 485_000) < 10_000 })
-        #expect(f[0].seconds == 9000 && a.ground == [road, after] && b.ground == [road])
+        #expect(f[0].seconds == 9000 && Array(a.ground) == [road, after] && Array(b.ground) == [road])
     }
 
     @Test func flightOnceFromPhoneAndFile() {
