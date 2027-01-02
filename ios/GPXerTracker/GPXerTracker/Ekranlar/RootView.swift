@@ -98,7 +98,7 @@ enum Route: Hashable {
     }
 
     /// Benzetici denemesi: `-gun 2026-12-22` ya da `-ac takvim` açılan sekmede doğrudan açar.
-    static func launch(_ tab: AppTab) -> [Route] {
+    @MainActor static func launch(_ tab: AppTab) -> [Route] {
         let d = UserDefaults.standard
         guard d.integer(forKey: "sekme") == tab.rawValue else { return [] }
         if let g = d.string(forKey: "gun") { return [.day(g)] }
