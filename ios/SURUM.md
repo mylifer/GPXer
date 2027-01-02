@@ -1,5 +1,11 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.24.4
+- Yeni açılan yollar haritada: Apple'ın haritasında olmayan bir yoldan geçtiyseniz o yol ve onu kesen sokaklar çizginin altına eklenir; iz artık boşlukta durmaz. Yakınlaşınca, standart haritada görünür.
+- Araç çizgisi park ettiğiniz yere dik inmez, yana kayarak yanaşır.
+- Dururken ya da uydu yokken çizginin yandaki yola girip çıkması ve kavşakta fazladan dönmesi düzeldi.
+- Kayıt Karnesi'ndeki bellek satırı yalnızca kurulu sürümü gösterir.
+
 0.24.3
 - Bilgisayardan gelen uzun kayıtlar çok daha hızlı ve daha az bellekle okunur.
 
