@@ -69,6 +69,12 @@ public enum DayIndex {
         return out
     }
 
+    /// "2026-12-22" → o günün başı.
+    public static func date(_ name: String, _ cal: Calendar) -> Date? {
+        let n = name.split(separator: "-").compactMap { Int($0) }
+        return n.count == 3 ? cal.date(from: DateComponents(year: n[0], month: n[1], day: n[2])) : nil
+    }
+
     public static func name(_ d: Date, _ cal: Calendar) -> String { name(cal.dateComponents([.year, .month, .day], from: d)) }
 
     public static func name(_ c: DateComponents) -> String {

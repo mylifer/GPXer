@@ -2,8 +2,12 @@
 
 > Kalıcı kurallar `AGENTS.md`'de; burada nerede kaldığımız yazar.
 
-## Son durum (1 Ocak 2027)
+## Son durum (2 Ocak 2027)
 
+- **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
+  - Bugün'ün başlığı ve Geçmiş'in takvimi aynı seçiciyi kullanır: Gün, Hafta, Ay, Çoklu (`PickMode`, `PickCalendar`). Seçilen günler `DaySet`, ekranı `PeriodView` (eski `MonthView`).
+  - Seçilmeyen günün izi haritaya çıkmaz: çok günlük bilgisayar kaydından yalnızca seçilen günler dosyasından okunur (`Passport.picks`, `GPXReader.part`).
+  - Dokunarak seçme denemesi `testTakvim` (gönderi notunda `+takvim`).
 - **Süren iş (1 Ocak akşamı, kullanıcı önerilerin "hepsini yap" dedi):**
   - **Sıradaki adım:** yalnızca bellek kaldı; kullanıcının 0.22.0 ya da sonrasından atacağı "Özeti Gönder" metni bekleniyor. Siri'nin ve Sağlık rotalarının telefonda çalışıp
     çalışmadığı da ondan öğrenilecek. Gece denemesinde (05.17) "Kartı çekme"ye bak.

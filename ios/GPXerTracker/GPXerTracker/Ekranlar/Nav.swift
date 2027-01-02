@@ -51,14 +51,18 @@ final class Nav {
 
     /// Bugün sekmesinde bakılan gün; nil: bugün.
     var day = UserDefaults.standard.string(forKey: "bak")
-    /// Bugün sekmesinde bakılan ay ("2026-11"); nil: gün görünür.
-    var month = UserDefaults.standard.string(forKey: "bakAy")
+    /// Bugün sekmesinde birlikte bakılan günler (hafta, ay, seçilenler); nil: gün görünür.
+    /// Benzetici denemesi: `-bakAy 2026-11`, `-bakHafta 2026-11-05`, `-bakGunler 2026-11-05,2026-11-09`.
+    var group = Nav.launched()
 
     var query = UserDefaults.standard.string(forKey: "ara") ?? ""
     var source = Source.all
     /// 0: bütün yıllar.
     var year = 0
     var calendarDay = UserDefaults.standard.string(forKey: "takvimGun") ?? LogStore.dayName(Date())
+    /// Takvim'de gün mü, hafta mı, ay mı, birkaç gün mü seçiliyor. Benzetici denemesi: `-takvimTur Hafta`.
+    var pickMode = PickMode(rawValue: UserDefaults.standard.string(forKey: "takvimTur") ?? "") ?? .day
+    var manyDays = Set((UserDefaults.standard.string(forKey: "takvimGunler") ?? "").split(separator: ",").map(String.init))
     /// Durduğum Yerler'in dönemi.
     enum Span: String, CaseIterable {
         case week = "Bu Hafta", month = "Bu Ay", year = "Bu Yıl", all = "Tüm Zamanlar"
@@ -86,13 +90,20 @@ final class Nav {
 
     private init() {}
 
+    static func launched() -> DaySet? {
+        let d = UserDefaults.standard
+        if let m = d.string(forKey: "bakAy") { return .month(m) }
+        if let w = d.string(forKey: "bakHafta") { return DaySet.week(of: w, DayCalendar.calendar) }
+        return d.string(forKey: "bakGunler").flatMap { DaySet(picked: $0.split(separator: ",").map(String.init)) }
+    }
+
     /// Bugün sekmesinde o günü gösterir.
     func look(at d: String) {
-        month = nil
+        group = nil
         day = d >= LogStore.dayName(Date()) ? nil : d
     }
 
-    func backToToday() { month = nil; day = nil }
+    func backToToday() { group = nil; day = nil }
 
     /// Kartı yarım boyda açar.
     func show() {

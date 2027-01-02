@@ -51,7 +51,7 @@ Dal: `claude/gpx-file-viewer-da4btd` (varsayılan dal). Başka hesapla ya da dal
   oturum başında bakılır, çıkan hata sonraki sürümde düzeltilir.
 - Ara turda bir deneme gerçekten gerekiyorsa gönderi notuna başlığın altında, ayrı
   satırda yazılır: `denemeler: gun kapali` (yalnızca o ekranlar, adları temasız),
-  `denemeler: ada`, `parmak`, `veri` ya da `yuk`. Hepsi: `gh workflow run ios.yml -f tur=hepsi`.
+  `denemeler: ada`, `parmak`, `veri` ya da `yuk`. Ekran adlarının yanına `+takvim`: takvimde parmakla gün seçme. Hepsi: `gh workflow run ios.yml -f tur=hepsi`.
 - Yayımlanmış sürümler (Releases) silinip değiştirilmez.
 
 ## Denetimler

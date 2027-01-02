@@ -68,14 +68,15 @@ public struct Passport: Equatable, Sendable {
     /// kayıtları. Toplamlarla aynı kural: yolu uzun olan geçerlidir.
     public enum Source: Equatable, Sendable { case phone, records([String]) }
 
-    public static func sources(days list: some Sequence<DaySummary>, records: some Sequence<ArchiveRecord>, from: String, to: String, timeZone: TimeZone = .current) -> [String: Source] {
+    public static func sources(days list: some Sequence<DaySummary>, records: some Sequence<ArchiveRecord>, from: String, to: String, only: Set<String>? = nil, timeZone: TimeZone = .current) -> [String: Source] {
+        func inside(_ d: String) -> Bool { d >= from && d < to && only?.contains(d) ?? true }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         var archive: [String: [Part]] = [:], out: [String: Source] = [:], phone: [String: Double] = [:]
-        for d in list where d.day >= from && d.day < to { phone[d.day] = PeriodStats([d]).ground; out[d.day] = .phone }
+        for d in list where inside(d.day) { phone[d.day] = PeriodStats([d]).ground; out[d.day] = .phone }
         for r in records {
             guard let s = r.start else { continue }
-            for (day, m) in r.daily(DayIndex.name(Date(timeIntervalSince1970: s), cal)) where day >= from && day < to && m <= limit { archive[day, default: []].append((r.id, m, s, r.end ?? s)) }
+            for (day, m) in r.daily(DayIndex.name(Date(timeIntervalSince1970: s), cal)) where inside(day) && m <= limit { archive[day, default: []].append((r.id, m, s, r.end ?? s)) }
         }
         for (day, parts) in archive {
             let kept = distinct(parts)
@@ -84,13 +85,13 @@ public struct Passport: Equatable, Sendable {
         return out
     }
 
-    /// `from` dahil, `to` hariç yerel günler ("2026-01-01"); nil: sınır yok.
+    /// `from` dahil, `to` hariç yerel günler ("2026-01-01"); nil: sınır yok. `only`: içlerinden yalnızca bunlar.
     /// Aynı gün hem telefonda hem arşivde varsa iki kez sayılmaz: uzun olan
     /// geçerlidir (öbürü günün bir parçasıdır).
-    public init(days list: some Sequence<DaySummary>, records: some Sequence<ArchiveRecord>, from: String? = nil, to: String? = nil, timeZone: TimeZone = .current) {
+    public init(days list: some Sequence<DaySummary>, records: some Sequence<ArchiveRecord>, from: String? = nil, to: String? = nil, only: Set<String>? = nil, timeZone: TimeZone = .current) {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        func inside(_ d: String) -> Bool { (from.map { d >= $0 } ?? true) && (to.map { d < $0 } ?? true) }
+        func inside(_ d: String) -> Bool { (from.map { d >= $0 } ?? true) && (to.map { d < $0 } ?? true) && only?.contains(d) ?? true }
         var phone: [String: Double] = [:], archive: [String: [Part]] = [:]
         for d in list where inside(d.day) {
             let s = PeriodStats([d])

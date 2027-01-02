@@ -149,7 +149,7 @@ struct HistoryView: View {
             .stage(scene)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("Takvim", systemImage: "calendar") { nav.calendarDay = LogStore.dayName(Date()); nav.history.append(.calendar) }
+                    Button("Takvim", systemImage: "calendar") { calendar(nav.pickMode) }
                     filter
                 }
             }
@@ -164,12 +164,22 @@ struct HistoryView: View {
         }
     }
 
+    private func calendar(_ mode: PickMode) {
+        nav.pickMode = mode
+        nav.calendarDay = LogStore.dayName(Date())
+        nav.history.append(.calendar)
+    }
+
     private var filter: some View {
         Menu("Süz", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") {
             if mixed {
                 Picker("Kaynak", selection: $nav.source) { ForEach(Nav.Source.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.inline)
             }
-            Section { Button("Fotoğraflardan", systemImage: "photo") { nav.history.append(.photos) } }
+            Section {
+                Button("Hafta ya da Ay Seç", systemImage: "calendar") { calendar(nav.pickMode == .month ? .month : .week) }
+                Button("Birkaç Gün Seç", systemImage: "checkmark.circle") { calendar(.many) }
+                Button("Fotoğraflardan", systemImage: "photo") { nav.history.append(.photos) }
+            }
             Picker("Yıl", selection: $nav.year) {
                 Text("Bütün Yıllar").tag(0)
                 ForEach(shown.years, id: \.self) { Text(String($0)).tag($0) }
@@ -404,7 +414,7 @@ struct RecordDayView: View {
         .screenTitle(LogStore.date(day).map(Fmt.day) ?? day)
         .task(id: day + ids.joined(separator: "|")) {
             var out: [DayPart] = []
-            for id in ids { if let p = await Archive.shared.part(id, day: day) { out.append(p) } }
+            for id in ids { if let p = await Archive.shared.part(id, days: [day]) { out.append(p) } }
             guard !Task.isCancelled else { return }
             parts = out
             loaded = true

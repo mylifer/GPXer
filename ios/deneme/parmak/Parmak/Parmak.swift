@@ -72,6 +72,45 @@ final class Parmak: XCTestCase {
         XCTAssert(home.waitForExistence(timeout: 10), "geri dönünce Yerler açılmadı")
     }
 
+    /// Takvimde birkaç gün, sonra bir hafta seçilir; seçim yazısı ve sonuç her dokunuşta değişmeli.
+    @MainActor func testTakvim() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.mylifer.gpxer.tracker")
+        app.launchArguments = ["-sekme", "1", "-ac", "takvim", "-takvimTur", "Çoklu", "-takvimGun", "2026-11-15", "-buyuk", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launch()
+        let empty = app.staticTexts["Görmek istediğiniz günlere dokunun."]
+        XCTAssert(empty.waitForExistence(timeout: 90), "takvim açılmadı")
+        sleep(5)
+        func day(_ n: Int) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(n) Kasım")).firstMatch }
+        func wait(_ text: String) { XCTAssert(app.staticTexts[text].waitForExistence(timeout: 15), "“\(text)” yazmadı") }
+        if !day(10).waitForExistence(timeout: 10) { print("TAKVIM düğmeler: " + app.buttons.allElementsBoundByIndex.prefix(60).map { "\($0.label) \($0.frame)" }.joined(separator: " | ")) }
+        day(10).tap()
+        wait("1 gün seçili")
+        day(13).tap()
+        wait("2 gün seçili")
+        shot("takvim-iki")
+        app.buttons["Aradakileri Ekle"].tap()
+        wait("4 gün seçili")
+        // Yeniden dokunulan gün seçimden çıkar.
+        day(11).tap()
+        wait("3 gün seçili")
+        shot("takvim-uc")
+        app.buttons["Temizle"].tap()
+        XCTAssert(empty.waitForExistence(timeout: 15), "seçim temizlenmedi")
+        app.buttons["Hafta"].tap()
+        sleep(2)
+        day(18).tap()
+        wait("16 – 22 Kasım 2026")
+        shot("takvim-hafta")
+        func shot(_ name: String) {
+            sleep(3)
+            let s = XCUIScreen.main.screenshot().image, size = CGSize(width: 400, height: 400 * s.size.height / s.size.width)
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            print("EKRAN \(name) \(UIGraphicsImageRenderer(size: size, format: f).jpegData(withCompressionQuality: 0.6) { _ in s.draw(in: CGRect(origin: .zero, size: size)) }.base64EncodedString())")
+        }
+    }
+
     /// Canlı Etkinlik'in üç hâli: Dynamic Island, basılı tutunca, kilit ekranı (uydurma gün).
     /// Yalnızca resim çeker; bakmak insana kalır.
     @MainActor func testAda() {

@@ -1,7 +1,7 @@
 import SwiftUI
 import TrackerCore
 
-/// İlk sekme: açılınca bugünün bütün akışı; başlıktan başka güne ve aya geçilir.
+/// İlk sekme: açılınca bugünün bütün akışı; başlıktan başka güne, haftaya, aya ya da birkaç güne geçilir.
 struct TodayView: View {
     @Bindable private var nav = Nav.shared
     @State private var menu: HeadMenu?
@@ -9,7 +9,7 @@ struct TodayView: View {
     var body: some View {
         NavigationStack(path: $nav.today) {
             Group {
-                if let m = nav.month { MonthView(month: m).id(m) } else if let d = nav.day { PastDay(day: d).id(d) } else { DayView() }
+                if let g = nav.group { PeriodView(g) } else if let d = nav.day { PastDay(day: d).id(d) } else { DayView() }
             }
             .environment(\.embedded, true)
             .onPreferenceChange(HeadMenu.Key.self) { menu = $0 }
@@ -39,18 +39,19 @@ extension View {
     func headMenu(_ id: String, @ViewBuilder _ items: () -> some View) -> some View { preference(key: HeadMenu.Key.self, value: HeadMenu(id: id, items: AnyView(items()))) }
 }
 
-/// Sekmenin tek satırlık başlığı: gün ya da ay (dokununca takvim), önceki ve
+/// Sekmenin tek satırlık başlığı: gün, hafta, ay ya da seçilen günler (dokununca takvim), önceki ve
 /// sonraki, gerisi menüde.
 private struct DayHead: View {
     let menu: HeadMenu?
     @Bindable private var nav = Nav.shared
-    @State private var picking = UserDefaults.standard.bool(forKey: "gunSec")
+    /// Açık seçicinin türü; nil: kapalı.
+    @State private var picking = UserDefaults.standard.bool(forKey: "gunSec") ? PickMode(Nav.shared.group) : nil
 
     var body: some View {
         // Gece yarısı yeni gün başlayınca tarih de yenilensin.
-        let _ = History.shared.past, now = LogStore.dayName(Date()), words = Self.words
+        let _ = History.shared.past, words = Self.words
         HStack(spacing: 8) {
-            Button { picking = true } label: {
+            Button { picking = mode } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
                         Text(words.title).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
@@ -63,16 +64,21 @@ private struct DayHead: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Takvimi açar")
-            HStack(spacing: 0) {
-                arrow("chevron.left", nav.month == nil ? "Önceki Gün" : "Önceki Ay") { step(-1) }
-                arrow("chevron.right", nav.month == nil ? "Sonraki Gün" : "Sonraki Ay") { step(1) }
-                    .disabled(nav.month.map { $0 >= String(now.prefix(7)) } ?? (nav.day == nil))
+            // Tek tek seçilen günlerin öncekisi, sonrakisi yoktur.
+            if nav.group == nil || nav.group?.moved(1, DayCalendar.calendar) != nil {
+                HStack(spacing: 0) {
+                    arrow("chevron.left", "Önceki " + unit) { step(-1) }
+                    arrow("chevron.right", "Sonraki " + unit) { step(1) }.disabled(nav.group == nil ? nav.day == nil : nav.group?.moved(1, DayCalendar.calendar)?.isAhead ?? true)
+                }
+                .background(Color(.tertiarySystemFill), in: .capsule)
             }
-            .background(Color(.tertiarySystemFill), in: .capsule)
             Menu {
                 Section {
-                    if nav.day != nil || nav.month != nil { Button("Bugüne Dön", systemImage: "arrow.uturn.backward") { nav.backToToday() } }
-                    if nav.month == nil { Button("Bu Ayı Göster", systemImage: "calendar") { showMonth() } } else { Button("Gün Gün Göster", systemImage: "calendar.day.timeline.left") { showDay() } }
+                    if nav.day != nil || nav.group != nil { Button("Bugüne Dön", systemImage: "arrow.uturn.backward") { nav.backToToday() } }
+                    if nav.group != nil { Button("Gün Gün Göster", systemImage: "calendar.day.timeline.left") { nav.look(at: anchor) } }
+                    if mode != .week { Button("Haftayı Göster", systemImage: "calendar") { nav.group = PickMode.week.group(anchor, []) } }
+                    if mode != .month { Button("Ayı Göster", systemImage: "calendar") { nav.group = .month(of: anchor) } }
+                    Button("Birkaç Gün Seç", systemImage: "checkmark.circle") { picking = .many }
                 }
                 if let menu { menu.items }
             } label: { icon("ellipsis") }
@@ -84,16 +90,13 @@ private struct DayHead: View {
         .padding(.top, 16)
         .padding(.bottom, 8)
         .background(Color(.systemGroupedBackground))
-        .sheet(isPresented: $picking) { DayPicker() }
+        .sheet(item: $picking) { DayPicker(mode: $0) }
     }
 
     /// Başlık ve altındaki satır: "Dün", "25 Aralık Cuma".
     @MainActor static var words: (title: String, detail: String) {
         let nav = Nav.shared, cal = Calendar.current
-        if let m = nav.month {
-            guard let d = LogStore.date(m + "-01") else { return (m, "") }
-            return (d.formatted(.dateTime.month(.wide)), d.formatted(.dateTime.year()))
-        }
+        if let g = nav.group { return (g.words.title, g.words.detail) }
         let d = nav.day.flatMap(LogStore.date) ?? Date(), full = d.formatted(.dateTime.day().month(.wide).weekday(.wide))
         if nav.day == nil { return ("Bugün", full) }
         if cal.isDateInYesterday(d) { return ("Dün", full) }
@@ -107,93 +110,66 @@ private struct DayHead: View {
 
     private func icon(_ name: String) -> some View { Image(systemName: name).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect) }
 
+    private var mode: PickMode { PickMode(nav.group) }
+
+    private var unit: String { mode == .week ? "Hafta" : mode == .month ? "Ay" : "Gün" }
+
     private func step(_ n: Int) {
-        let cal = Calendar.current
-        if let m = nav.month {
-            guard let d = LogStore.date(m + "-01").flatMap({ cal.date(byAdding: .month, value: n, to: $0) }) else { return }
-            nav.month = String(LogStore.dayName(d).prefix(7))
-        } else if let d = cal.date(byAdding: .day, value: n, to: nav.day.flatMap(LogStore.date) ?? Date()) { nav.look(at: LogStore.dayName(d)) }
+        if let g = nav.group { nav.group = g.moved(n, DayCalendar.calendar) ?? g } else if let d = Calendar.current.date(byAdding: .day, value: n, to: nav.day.flatMap(LogStore.date) ?? Date()) { nav.look(at: LogStore.dayName(d)) }
     }
 
-    private func showMonth() { nav.month = String((nav.day ?? LogStore.dayName(Date())).prefix(7)) }
-
-    /// Aydan güne: bakılan gün o aydaysa kalır, değilse ayın son kayıtlı günü.
-    private func showDay() {
-        guard let m = nav.month else { return }
-        let now = LogStore.dayName(Date())
-        if (nav.day ?? now).hasPrefix(m) { nav.month = nil } else { nav.look(at: Recorded.days.filter { $0.hasPrefix(m) }.max() ?? m + "-01") }
+    /// Günden haftaya ve aya, aydan güne geçerken tutulan gün: bakılan gün seçimin
+    /// içindeyse o, değilse seçimin son kayıtlı günü.
+    private var anchor: String {
+        let day = nav.day ?? LogStore.dayName(Date())
+        guard let g = nav.group else { return day }
+        let all = Set(g.names(DayCalendar.calendar))
+        return all.contains(day) ? day : Recorded.days.filter(all.contains).max() ?? all.min() ?? day
     }
 }
 
-/// Telefonda ya da bilgisayarda kaydı olan günler.
-@MainActor private enum Recorded {
-    static var days: Set<String> { Set(History.shared.days.map(\.day)).union(Archive.shared.byDay.keys) }
-}
-
-/// Başlığa dokununca açılır: takvimden gün ya da kaydı olan aylardan biri.
+/// Başlığa dokununca açılır: takvimden gün, hafta, ay ya da birkaç gün.
 private struct DayPicker: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var months = Nav.shared.month != nil
+    @State private var mode: PickMode
+    @State private var many: Set<String>
     private var nav: Nav { .shared }
+
+    init(mode: PickMode) {
+        _mode = State(initialValue: mode)
+        var now = Set<String>()
+        if case .days(let l)? = Nav.shared.group { now = Set(l) }
+        _many = State(initialValue: now)
+    }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if months { MonthGrid { nav.month = $0; dismiss() } } else {
-                    DayCalendar(marked: Recorded.days.union(PhotoLife.shared.names), day: .init(get: { nav.day ?? LogStore.dayName(Date()) }, set: { nav.look(at: $0); dismiss() }))
-                        .frame(height: 470)
-                        .padding(.horizontal, 16)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                }
+            VStack(spacing: 8) {
+                Segments(title: "Seçim", selection: $mode, options: PickMode.allCases.map { ($0, $0.rawValue) })
+                PickCalendar(mode: mode, day: start, chosen: nav.group, many: $many, pick: pick).frame(height: 470)
+                if mode == .many { ManyBar(many: $many) } else if mode == .week { Text("Haftanın bir gününe dokunun.").font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 28) }
             }
-            .navigationTitle(months ? "Ay Seç" : "Gün Seç")
+            .padding(.horizontal, 16)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Tarih Seç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-                ToolbarItem(placement: .principal) { Segments(title: "Görünüm", selection: $months, options: [(false, "Gün"), (true, "Ay")]).frame(width: 140) }
-                ToolbarItem(placement: .confirmationAction) { Button("Bugün") { nav.backToToday(); dismiss() } }
-            }
-        }
-        .presentationDetents([.height(570)])
-        .presentationBackground(Color(.systemGroupedBackground))
-    }
-}
-
-/// Yıl yıl aylar; kaydı olmayan ay soluktur.
-private struct MonthGrid: View {
-    let pick: (String) -> Void
-
-    var body: some View {
-        let known = Set(Recorded.days.map { String($0.prefix(7)) }), years = Set(known.map { String($0.prefix(4)) }).sorted(by: >), chosen = Nav.shared.month ?? String((Nav.shared.day ?? LogStore.dayName(Date())).prefix(7))
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
-                ForEach(years, id: \.self) { y in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(y).font(.headline)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                            ForEach(1...12, id: \.self) { n in cell(y + (n < 10 ? "-0" : "-") + "\(n)", known, chosen) }
-                        }
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    if mode == .many { Button("Göster") { nav.group = DaySet(picked: many); dismiss() }.disabled(many.isEmpty) } else { Button("Bugün") { nav.backToToday(); dismiss() } }
                 }
             }
-            .padding(16)
         }
-        .overlay { if years.isEmpty { ContentUnavailableView("Henüz kayıt yok", systemImage: "calendar") } }
+        .presentationDetents([.height(630)])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
-    private func cell(_ m: String, _ known: Set<String>, _ chosen: String) -> some View {
-        let has = known.contains(m), on = has && m == chosen, date = LogStore.date(m + "-01")
-        return Button { pick(m) } label: {
-            Text(date?.formatted(.dateTime.month(.abbreviated)) ?? m)
-                .font(.subheadline.weight(on ? .semibold : .regular))
-                .foregroundStyle(on ? AnyShapeStyle(.white) : has ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(on ? Color.accentColor : has ? Color(.tertiarySystemFill) : .clear, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .disabled(!has)
-        .accessibilityLabel(date?.formatted(.dateTime.month(.wide).year()) ?? m)
+    /// Takvimin açılacağı ay.
+    private var start: String { nav.group?.names(DayCalendar.calendar).first ?? nav.day ?? LogStore.dayName(Date()) }
+
+    private func pick(_ d: String) {
+        if mode == .day { nav.look(at: d) } else if let g = mode.group(d, []) { nav.group = g }
+        dismiss()
     }
 }
 
@@ -423,7 +399,7 @@ private struct PastRow: View {
                 thumb: Thumbs.of(found.id + (part == nil ? "" : "#" + found.day), part?.lines ?? found.lines), slot: true, tall: true)
             .task(id: found.id) {
                 // Aylar süren dosya bir ad için okunmaz.
-                if let l = long, (l.days?.count ?? 0) <= 31 { part = await Archive.shared.part(l.id, day: found.day) }
+                if let l = long, (l.days?.count ?? 0) <= 31 { part = await Archive.shared.part(l.id, days: [found.day]) }
             }
     }
 }

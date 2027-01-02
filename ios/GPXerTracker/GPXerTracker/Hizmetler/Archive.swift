@@ -219,12 +219,12 @@ final class Archive {
         return await Task.detached(priority: .userInitiated) { DetailCache.load(id, stamp: stamp, from: folder) }.value
     }
 
-    /// Çok günlük kaydın tek günü; dosyaya ulaşılamazsa nil.
-    func part(_ id: String, day: String) async -> DayPart? {
+    /// Çok günlük kaydın seçilen günleri; dosyaya ulaşılamazsa nil.
+    func part(_ id: String, days: [String]) async -> DayPart? {
         await loading?.value
         guard let stamp = stamp(id) else { return nil }
         let folder = Self.folder
-        return await Task.detached(priority: .userInitiated) { DetailCache.load(id, day: day, stamp: stamp, from: folder) }.value
+        return await Task.detached(priority: .userInitiated) { DetailCache.load(id, days: days, stamp: stamp, from: folder) }.value
     }
 
     /// Çok günlük kaydın günleri ve uçuşları; bir kez okunur, saklanır.

@@ -26,7 +26,7 @@ enum AppTab: Int, CaseIterable {
 
 /// Uygulamanın her yerinden geçilen ekranlar.
 enum Route: Hashable {
-    case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), month(String)
+    case day(String), places, place(String), journeys, journey(String), calendar, regions, record(String), period(DaySet)
     /// Bilgisayar kayıtlarının tek günü: çok günlük dosyanın tamamı açılmaz.
     case part([String], String)
     /// Haritada basılı tutulan yer.
@@ -38,9 +38,12 @@ enum Route: Hashable {
     /// Kayıt Durumu: telefon hazır mı, geçen günler düzgün mü.
     case status
 
+    static func month(_ m: String) -> Route { .period(.month(m)) }
+
     /// Gösterdiği asıl haritada olan ekran.
     var onMap: Bool {
         switch self {
+        case .period(.week), .period(.days): true
         case .day, .record, .part, .road, .journey, .photoDay, .regions, .firsts, .city, .travels, .bests: true
         default: false
         }
@@ -57,7 +60,7 @@ enum Route: Hashable {
         case .regions: VisitedView()
         case .record(let id): RecordView(id: id)
         case .part(let ids, let day): RecordDayView(ids: ids, day: day)
-        case .month(let m): MonthView(month: m)
+        case .period(let g): PeriodView(g)
         // Haritada başka yere basılınca ekran o yer için baştan kurulur.
         case .spot(let s): SpotView(spot: s).id(s)
         case .firsts: VisitedView(order: .first)
@@ -113,6 +116,7 @@ enum Route: Hashable {
         case "rekorlar": return [.bests]
         case "yol": return [.road("Ankara|İstanbul")]
         case "ay": return [.month(d.string(forKey: "ay") ?? String(LogStore.dayName(Date()).prefix(7)))]
+        case "donem": return Nav.launched().map { [.period($0)] } ?? []
         case "kayit": return [.record(d.string(forKey: "kayit") ?? "")]
         case "kayit-gun": return [.part([d.string(forKey: "kayit") ?? ""], d.string(forKey: "kayitGun") ?? "")]
         default: return []

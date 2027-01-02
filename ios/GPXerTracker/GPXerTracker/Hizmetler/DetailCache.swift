@@ -18,9 +18,9 @@ enum DetailCache {
         read(id, name: id, stamp: stamp, from: source) { $0.detail() }
     }
 
-    /// Çok günlük kaydın tek günü.
-    static func load(_ id: String, day: String, stamp: String, from source: PickedFolder?) -> DayPart? {
-        read(id, name: id + "#" + day, stamp: stamp, from: source) { $0.day(day) }
+    /// Çok günlük kaydın seçilen günleri.
+    static func load(_ id: String, days: [String], stamp: String, from source: PickedFolder?) -> DayPart? {
+        read(id, name: id + "#" + days.joined(separator: ","), stamp: stamp, from: source) { $0.part(days) }
     }
 
     /// Çok günlük kaydın gün gün ilçeleri ve uçuşları.

@@ -172,14 +172,23 @@ public final class GPXReader: NSObject, XMLParserDelegate {
 
     /// Çok günlük dosyanın tek günü. Temizlik bütün ize bakar: önce o yapılır,
     /// gün sonra ayrılır. O günden nokta yoksa nil.
-    public func day(_ name: String, timeZone: TimeZone = .current) -> DayPart? {
+    public func day(_ name: String, timeZone: TimeZone = .current) -> DayPart? { part([name], timeZone: timeZone) }
+
+    /// Çok günlük kaydın seçilen günleri; dosya bir kez ayıklanır.
+    public func part(_ names: [String], timeZone: TimeZone = .current) -> DayPart? {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        let n = name.split(separator: "-").compactMap { Int($0) }
-        guard n.count == 3, let date = cal.date(from: DateComponents(year: n[0], month: n[1], day: n[2])), let i = cal.dateInterval(of: .day, for: date) else { return nil }
-        let a = i.start.timeIntervalSince1970, b = i.end.timeIntervalSince1970
+        let days = names.compactMap { DayIndex.date($0, cal).flatMap { cal.dateInterval(of: .day, for: $0) } }.map { ($0.start.timeIntervalSince1970, $0.end.timeIntervalSince1970) }
+        // Ardışık noktalar çoğu kez aynı gündedir: önce son bulunan güne bakılır.
+        var last = (0.0, 0.0)
+        func outside(_ t: Double) -> Bool {
+            if t >= last.0 && t < last.1 { return false }
+            guard let d = days.first(where: { t >= $0.0 && t < $0.1 }) else { return true }
+            last = d
+            return false
+        }
         let pieces = Clean.pieces(segments).flatMap { piece in
-            piece.points.split { p in p.t.map { $0 < a || $0 >= b } ?? true }.map { Clean.Piece(points: Array($0), air: piece.air) }
+            piece.points.split { p in p.t.map(outside) ?? true }.map { Clean.Piece(points: Array($0), air: piece.air) }
         }
         return pieces.isEmpty ? nil : DayPart(detail: TrackDetail(pieces: pieces, timeZone: timeZone), lines: pieces.map { Self.outline($0.points, Self.fine) })
     }
