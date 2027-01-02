@@ -66,10 +66,10 @@ extension ArchiveRecord {
     }
 
     /// Yerdeki izler.
-    public var ground: [[Double]] { air == nil ? lines : lines.filter { !isAir($0) } }
+    public var ground: Tracks { air == nil ? Tracks(packed) : Tracks(PackedLines(lines.filter { !isAir($0) })) }
 
     func hops(_ airports: Airports?) -> [Hop] {
-        Hop.find(lines.filter { $0.count >= 4 }.map { l in
+        Hop.find(packed.filter { $0.count >= 4 }.map { l in
             Hop.Leg(lat: l[0], lon: l[1], toLat: l[l.count - 2], toLon: l[l.count - 1], air: isAir(l))
         }, airports)
     }
@@ -130,7 +130,7 @@ public struct Flight: Identifiable, Equatable, Sendable {
 
     /// Bütün uçuşlar, yeniden eskiye; aynı günün aynı uçuşu bir kez.
     /// - Parameter long: çok günlük kayıt → dosyasından okunan günler
-    public static func list(days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], long: [String: RecordDays] = [:], airports: Airports?, timeZone: TimeZone = .current) -> [Flight] {
+    public static func list(days: [DaySummary], lines: [String: PackedLines], records: [ArchiveRecord], long: [String: RecordDays] = [:], airports: Airports?, timeZone: TimeZone = .current) -> [Flight] {
         var cal = Calendar(identifier: .gregorian), out: [Flight] = [], line: [(leg: Hop.Leg, origin: Origin)] = []
         cal.timeZone = timeZone
         func add(_ h: Hop, _ day: String, _ until: String?, _ o: Origin) {

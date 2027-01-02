@@ -24,7 +24,7 @@ import TrackerCore
 
         /// "Bornova → Çeşme", dönüldüyse "Bornova → Foça → Bornova", hep oradaysa
         /// "Bornova içinde". Yer bilinmiyorsa nil.
-        func route(_ lines: [[Double]]) -> String? {
+        func route(_ lines: PackedLines) -> String? {
             guard districts != nil else { return nil }
             let full = TripName.stops(lines, name: name)
             guard let first = full.first else { return nil }
@@ -39,16 +39,16 @@ import TrackerCore
         }
 
         /// Kullanıcının verdiği ad kalır; dosya adı ya da tarih yerine yol yazılır.
-        func title(_ r: ArchiveRecord) -> String { TripName.given(r.name) ? r.name : route(r.lines) ?? r.name }
+        func title(_ r: ArchiveRecord) -> String { TripName.given(r.name) ? r.name : route(r.packed) ?? r.name }
     }
 
     static var source: Source { Source(places: AppData.shared.places, districts: AppData.shared.districts, countries: Regions.shared.countries) }
 
-    static func of(_ id: String, _ lines: [[Double]]) -> String? {
+    static func of(_ id: String, _ lines: PackedLines) -> String? {
         let s = source
         guard s.districts != nil else { return nil }
-        let end = lines.last?.suffix(2).map { "\($0)" }.joined(separator: ",") ?? "", names = s.places.map { "\($0.name)\($0.lat)\($0.lon)\($0.radiusM)" }.joined().hashValue
-        let key = NSString(string: "\(id)|\(lines.reduce(0) { $0 + $1.count })|\(end)|\(names)|\(s.countries != nil)")
+        let names = s.places.map { "\($0.name)\($0.lat)\($0.lon)\($0.radiusM)" }.joined().hashValue
+        let key = NSString(string: "\(id)|\(lines.mark)|\(names)|\(s.countries != nil)")
         if let b = kept.object(forKey: key) { return b.text }
         let t = s.route(lines)
         // Türkiye dışında: ülke sınırları bir kez okunur, satır kendiliğinden yenilenir.
@@ -57,5 +57,5 @@ import TrackerCore
         return t
     }
 
-    static func title(_ r: ArchiveRecord) -> String { TripName.given(r.name) ? r.name : of(r.id, r.lines) ?? r.name }
+    static func title(_ r: ArchiveRecord) -> String { TripName.given(r.name) ? r.name : of(r.id, r.packed) ?? r.name }
 }

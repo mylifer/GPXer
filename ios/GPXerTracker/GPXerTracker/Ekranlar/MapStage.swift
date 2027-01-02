@@ -16,8 +16,8 @@ struct MapScene {
     struct Line {
         /// Değişmeyen çizgi yeniden kurulmaz.
         var id: String
-        /// Parça → [enlem, boylam, enlem, boylam…].
-        var parts: [[Double]]
+        /// Parça → [enlem, boylam, enlem, boylam…]; kayıtlar sıkı durur, çizilirken açılır.
+        var parts: Tracks
         var paint = Paint.main
         var size = Size.line
         var dashed = false
@@ -28,7 +28,7 @@ struct MapScene {
         var dots = false
         /// Altına çizilen bilgisayar izleri. Aynı katmandadırlar: harita her katman
         /// için ekran boyu ayrı resim tutar.
-        var under: [[Double]]?
+        var under: Tracks?
 
         /// Çok iz ya da çok nokta: hepsini her karede çizdirmek haritayı kasar,
         /// `TrackIndex` ile kare kare çizilir.
@@ -36,17 +36,17 @@ struct MapScene {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.bool(forKey: "eskiCizim") { return false }
             #endif
-            let low = under ?? [], points = { (l: [[Double]]) in l.reduce(0) { $0 + $1.count } }
-            return !dashed && !arc && (dots || parts.count + low.count > 60 || points(parts) + points(low) > 20_000)
+            let low = under ?? Tracks()
+            return !dashed && !arc && (dots || parts.count + low.count > 60 || parts.values + low.values > 20_000)
         }
 
         /// Yerler nokta nokta: iki metrelik çizgi, yuvarlak uçlarıyla nokta görünür.
         static func dots(_ id: String, _ at: [(lat: Double, lon: Double)], color: UIColor) -> Line {
-            Line(id: id, parts: at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }, paint: .own(color), size: .exact(9), dots: true)
+            Line(id: id, parts: Tracks(at.map { [$0.lat, $0.lon, $0.lat + 0.00002, $0.lon] }), paint: .own(color), size: .exact(9), dots: true)
         }
 
         /// Çok sayıda iz: ince ve yarı saydam, üst üste gelen yollar koyulaşır.
-        static func tracks(_ id: String, _ parts: [[Double]], paint: Paint = .main, thin: Bool? = nil) -> Line {
+        static func tracks(_ id: String, _ parts: Tracks, paint: Paint = .main, thin: Bool? = nil) -> Line {
             thin ?? (parts.count > 60) ? Line(id: id, parts: parts, paint: paint, size: .many, alpha: 0.7) : Line(id: id, parts: parts, paint: paint)
         }
     }

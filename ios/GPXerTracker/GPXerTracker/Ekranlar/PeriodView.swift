@@ -9,15 +9,13 @@ struct PeriodSums: Sendable {
     private(set) var modes = PeriodStats([DaySummary]())
     private(set) var total = TrackMetrics()
     private(set) var sources: [String: Passport.Source] = [:]
-    private(set) var lines: [[Double]] = []
+    private(set) var lines = Tracks()
     /// Ayrıntısı dosyasından okunacak kayıtlar.
     private(set) var picks: [Passport.Pick] = []
     private(set) var done = 0
     private(set) var missing = 0
     /// İzi de dosyasından gelecek kayıtlar: çok günlük, yalnızca birkaç günü seçili.
     private(set) var waiting = 0
-    /// İzlerin boyu; değişmedikçe harita çizgileri yeniden kurmaz.
-    private var size = 0
 
     /// Dosya okumadan bilinenler.
     @MainActor static func quick(_ g: DaySet) async -> PeriodSums {
@@ -31,12 +29,11 @@ struct PeriodSums: Sendable {
             s.pass = Passport(days: mine, records: records, from: a, to: b, only: only)
             s.modes = PeriodStats(mine)
             s.sources = Passport.sources(days: mine, records: records, from: a, to: b, only: only)
-            for d in mine where s.sources[d.day] == .phone { s.total += d.metrics ?? TrackMetrics(); s.lines += lines[d.day] ?? [] }
+            for d in mine where s.sources[d.day] == .phone { s.total += d.metrics ?? TrackMetrics(); if let l = lines[d.day] { s.lines += l } }
             s.picks = Passport.picks(s.sources, records)
             let whole = Set(s.picks.filter(\.days.isEmpty).map(\.id))
-            s.lines += records.filter { whole.contains($0.id) }.flatMap(\.lines)
+            s.lines += Tracks(records.filter { whole.contains($0.id) })
             s.waiting = s.picks.count - whole.count
-            s.size = s.lines.reduce(0) { $0 + $1.count }
             return s
         }.value
     }
@@ -47,8 +44,7 @@ struct PeriodSums: Sendable {
         if p.days.isEmpty { detail = await Archive.shared.detail(p.id) } else {
             let part = await Archive.shared.part(p.id, days: p.days)
             detail = part?.detail
-            s.lines += part?.lines ?? []
-            s.size += part?.lines.reduce(0) { $0 + $1.count } ?? 0
+            s.lines += PackedLines(part?.lines ?? [])
             s.waiting -= 1
         }
         s.done += 1
@@ -58,7 +54,7 @@ struct PeriodSums: Sendable {
     }
 
     var scene: MapScene {
-        let id = "donem-\(group.hashValue)", key = "\(id)-\(size)"
+        let id = "donem-\(group.hashValue)", key = "\(id)-\(lines.values)"
         var s = MapScene(key: key, fitKey: "\(id)-\(lines.isEmpty)-\(waiting == 0)")
         if lines.isEmpty { s.fit = .none } else { s.lines = [.tracks(key, lines)] }
         return s

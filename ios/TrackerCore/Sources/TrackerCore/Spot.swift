@@ -148,7 +148,7 @@ public struct SpotVisit: Identifiable, Equatable, Sendable {
     /// - Parameters:
     ///   - lines: telefonun günleri → sade çizgiler
     ///   - exact: çok günlük kayıt → dosyasından bulunan günler
-    public static func list(_ spot: Spot, days: [DaySummary], lines: [String: [[Double]]], records: [ArchiveRecord], photos: [PhotoDay] = [], exact: [String: [String]] = [:], timeZone: TimeZone = .current) -> [SpotVisit] {
+    public static func list(_ spot: Spot, days: [DaySummary], lines: [String: PackedLines], records: [ArchiveRecord], photos: [PhotoDay] = [], exact: [String: [String]] = [:], timeZone: TimeZone = .current) -> [SpotVisit] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         var found: [String: SpotVisit] = [:], spans: [SpotVisit] = []

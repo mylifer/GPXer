@@ -136,7 +136,7 @@ import Testing
         let r = gpx(p).record(id: "ucus.gpx", districts: DayTests.districts, timeZone: utc), mid = Spot(lat: l[600], lon: l[601], radius: 2000)
         #expect(r.air != nil && r.districts.count <= 1, "\(r.districts)")
         #expect(SpotVisit.list(mid, days: [], lines: [:], records: [r], timeZone: utc).isEmpty)
-        #expect(!countries(r.ground).contains("RO") && !countries(r.ground).contains("RS"))
+        #expect(!countries(Array(r.ground)).contains("RO") && !countries(Array(r.ground)).contains("RS"))
     }
 
     /// Başkasının gönderdiği tek fotoğraf ülke eklemez.

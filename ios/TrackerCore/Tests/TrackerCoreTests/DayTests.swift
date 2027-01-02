@@ -87,6 +87,22 @@ final class DayTests: XCTestCase {
         XCTAssertEqual(GPX.clip(t, from: 2000, to: .infinity)[0].points.map(\.t), [2000, 5000, 5010])
     }
 
+    /// Yolda gün değişince çizgi iki günün arasında kopmaz: yolun hepsi iki günden birindedir.
+    func testClipKeepsTheRoadAtMidnight() {
+        let t = [Segment(gap: nil, points: [pt(900, 41, 29), pt(990, 41.01, 29), pt(1010, 41.012, 29), pt(1100, 41.02, 29)])]
+        let a = GPX.clip(t, from: 0, to: 1000), b = GPX.clip(t, from: 1000, to: 2000)
+        XCTAssertEqual(a[0].points.count, 3)
+        XCTAssertEqual(b[0].points.map(\.t), [1000, 1010, 1100])
+        XCTAssertEqual(b[0].points[0].lat, 41.011, accuracy: 1e-9)
+        XCTAssertEqual(a.distance + b.distance, t.distance, accuracy: 0.1)
+        // Sınır tam noktadaysa fazladan nokta eklenmez; boşluk da doldurulmaz.
+        XCTAssertEqual(GPX.clip(t, from: 990, to: 5000)[0].points.map(\.t), [990, 1010, 1100])
+        let gap = [Segment(gap: nil, points: [pt(900, 41, 29), pt(950, 41.01, 29)]), Segment(gap: .signal, points: [pt(1050, 41.03, 29), pt(1100, 41.04, 29)])]
+        XCTAssertEqual(GPX.clip(gap, from: 1000, to: 2000).flatMap(\.points).map(\.t), [1050, 1100])
+        // Aralık iki noktanın arasındaysa o aradaki yol kalır.
+        XCTAssertEqual(GPX.clip(t, from: 1000, to: 1005)[0].points.map(\.t), [1000, 1004.999])
+    }
+
     func testPrivacy() {
         let home = NamedPlace(name: "Ev", lat: 41, lon: 29, private: true)
         let t = [Segment(gap: nil, points: [pt(0, 41, 29), pt(1, 41.002, 29), pt(2, 41.01, 29), pt(3, 41.02, 29), pt(4, 41.001, 29), pt(5, 41.03, 29)])]

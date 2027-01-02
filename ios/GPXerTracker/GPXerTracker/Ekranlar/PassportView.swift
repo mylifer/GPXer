@@ -19,7 +19,7 @@ struct PassportView: View {
         var places: [(id: String, name: String, seconds: Double, count: Int)] = []
         var countries: Set<String> = []
         var stamps: [Stamp] = []
-        var lines: [[Double]] = []
+        var lines = Tracks()
         var world = MapArt()
         var provinces: MapArt?
         var best: MapArt?
@@ -133,7 +133,8 @@ struct PassportView: View {
             let mine = days.filter { inside($0.day) }, theirs = records.filter { r in day(r).map { r.daily($0).keys.contains(where: inside) } ?? (a == nil) }
             s.phoneOnly = theirs.isEmpty
             s.modes = PeriodStats(mine)
-            s.lines = theirs.flatMap(\.lines) + mine.flatMap { lines[$0.day] ?? [] }
+            s.lines = Tracks(theirs)
+            for d in mine { if let l = lines[d.day] { s.lines += l } }
             s.bars = Self.bars(s.now.daily, unit)
             let cal = Calendar.current
             if unit == .year, let x = p.from, let y = p.to { s.heat = Heat(s.now.daily, from: x, to: y) }
@@ -148,7 +149,7 @@ struct PassportView: View {
                 if let o = first[n], (o.day ?? "9") <= (d ?? "9") { return }
                 first[n] = Stamp(name: n, day: d, route: r, abroad: abroad)
             }
-            func visit(_ d: String?, _ route: Route, _ seen: some Sequence<String>, _ l: [[Double]], _ stays: [DaySummary.Stay]) {
+            func visit(_ d: String?, _ route: Route, _ seen: some Sequence<String>, _ l: some Sequence<[Double]>, _ stays: [DaySummary.Stay]) {
                 for il in Set(seen.compactMap { $0.components(separatedBy: ", ").last }) { stamp(il, d, route, abroad: false) }
                 guard let countries, let districts else { return }
                 for c in Visited.countries(countries, turkey: districts, lines: l, stays: stays) {
@@ -157,7 +158,7 @@ struct PassportView: View {
                 }
             }
             for r in theirs { visit(day(r), .record(r.id), r.districts, r.ground, []) }
-            for d in mine { visit(d.day, .day(d.day), d.districts, ground[d.day] ?? [], d.stays) }
+            for d in mine { visit(d.day, .day(d.day), d.districts, ground[d.day] ?? PackedLines([]), d.stays) }
             if !s.now.districts.isEmpty { s.countries.insert("TR") }
             s.stamps = first.values.sorted { ($0.day ?? "", $0.name) > ($1.day ?? "", $1.name) }
 
@@ -174,7 +175,7 @@ struct PassportView: View {
             s.world = MapArt.world(s.lines, flights: legs, areas: [countries, provinces, districts].compactMap { $0 }, size: wide)
             if let provinces, !s.now.provinces.isEmpty { s.provinces = MapArt.provinces(provinces, seen: s.now.provinces, size: turkey) }
             if let x = s.now.best {
-                let phone = lines[x.day] ?? [], other = theirs.filter { day($0) == x.day && ($0.days?.count ?? 1) == 1 }.flatMap(\.lines)
+                let phone = lines[x.day]?.parts ?? [], other = theirs.filter { day($0) == x.day && ($0.days?.count ?? 1) == 1 }.flatMap(\.lines)
                 let l = other.isEmpty ? phone : phone.isEmpty ? other : (days.first { $0.day == x.day }.map { PeriodStats([$0]).ground } ?? 0) >= x.meters ? phone : other
                 if !l.isEmpty { s.best = MapArt.route(l, size: short) }
             }
@@ -338,15 +339,18 @@ struct PassportView: View {
     }
 
     @ViewBuilder private func modes(_ s: Sums) -> some View {
-        let list = TravelMode.allCases.filter { (s.modes.modes[$0]?.meters ?? 0) > 0 }.sorted { s.modes.modes[$0]!.meters > s.modes.modes[$1]!.meters }
-        let total = list.reduce(0) { $0 + s.modes.modes[$1]!.meters }
+        let way: [TravelMode: Double] = s.modes.modes.mapValues(\.meters).filter { $0.value > 0 }
+        let list: [TravelMode] = TravelMode.allCases.filter { way[$0] != nil }.sorted { way[$0]! > way[$1]! }
+        let total: Double = way.values.reduce(0, +)
         if !list.isEmpty {
             ArtCard(color: .slate, title: "Ulaşım", subtitle: s.phoneOnly ? nil : "iPhone ile kaydedilen günler", trailing: { EmptyView() }) {
                 VStack(spacing: 16) {
                     Drawn { p in GeometryReader { g in
                         HStack(spacing: 3) {
+                            let room: Double = Double(g.size.width) - 3 * Double(list.count - 1)
                             ForEach(list, id: \.self) { m in
-                                Capsule().fill(m.color).frame(width: max(6, (g.size.width - 3 * Double(list.count - 1)) * s.modes.modes[m]!.meters / total))
+                                let share: Double = way[m]! / total
+                                Capsule().fill(m.color).frame(width: max(6, room * share))
                             }
                         }
                         .frame(width: g.size.width, alignment: .leading).clipped()

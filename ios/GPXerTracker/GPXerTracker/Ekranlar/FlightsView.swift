@@ -57,7 +57,7 @@ struct FlightsView: View {
         let s = sums ?? Sums(), key = "ucuslar-\(s.arcs.count)-\(s.ports.count)"
         var m = MapScene(key: key, fitKey: key)
         if s.arcs.isEmpty { m.fit = .none; return m }
-        m.lines = [.init(id: key, parts: s.arcs, paint: .own(.systemPink), size: .exact(2.5), arc: true, alpha: 0.85)]
+        m.lines = [.init(id: key, parts: Tracks(s.arcs), paint: .own(.systemPink), size: .exact(2.5), arc: true, alpha: 0.85)]
         m.pins = s.ports.map { .init(id: $0.id, lat: $0.lat, lon: $0.lon, title: $0.name) }
         return m
     }

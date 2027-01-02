@@ -35,7 +35,7 @@ public enum Visited {
     /// Yerdeki izlerin ve duruşların geçtiği ülkeler. Ülke sınırları kabadır:
     /// Türkiye'nin bir ilçesinde ya da 1 km yakınında olan nokta Türkiye'dedir.
     /// - Parameter lines: uçuşsuz izler: parça → [enlem, boylam, enlem, boylam…]
-    public static func countries(_ c: Districts, turkey: Districts, lines: [[Double]], stays: [DaySummary.Stay] = []) -> Set<String> {
+    public static func countries(_ c: Districts, turkey: Districts, lines: some Sequence<[Double]>, stays: [DaySummary.Stay] = []) -> Set<String> {
         var out = Set<String>(), touched = Set<String>(), last: Int?
         let b = turkey.bounds
         /// Türkiye'den uzakta binlerce ilçeye tek tek bakılmaz.

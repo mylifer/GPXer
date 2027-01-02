@@ -15,7 +15,7 @@ public struct Explored: Sendable {
     /// - Parameters:
     ///   - lines: yerdeki izler: parça → [enlem, boylam, enlem, boylam…]
     ///   - points: tek tek yerler (fotoğraflar)
-    public init(lines: [[Double]], points: [(lat: Double, lon: Double)] = []) {
+    public init(lines: some Sequence<[Double]>, points: [(lat: Double, lon: Double)] = []) {
         var cells = Set<UInt32>(), last = UInt32.max
         let side = Double(1 << Self.base)
         func add(_ x: Double, _ y: Double) {

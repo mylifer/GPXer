@@ -53,6 +53,18 @@ public enum GPX {
                 if a.t < from { var x = a; x.t = from; p.insert(x, at: 0) }
                 if b.t >= to { var x = b; x.t = to - 1; if x.t > p.last!.t { p.append(x) } }
             }
+            // Yoldayken sınırdan geçilmişse çizgi tam sınırda bölünür: gece yarısında iki günün
+            // arasında birkaç yüz metre kaybolmasın.
+            for (a, b) in zip(s.points, s.points.dropFirst()) where !(a.role == .arrive && b.role == .depart) && a.t < to && b.t > from {
+                func at(_ t: Double) -> TrackPoint {
+                    var x = b
+                    let k = (t - a.t) / (b.t - a.t)
+                    x.t = t; x.lat = a.lat + (b.lat - a.lat) * k; x.lon = a.lon + (b.lon - a.lon) * k; x.role = .move
+                    return x
+                }
+                if a.t < from { var x = at(from); x.guess = nil; if p.first.map({ $0.t > from }) ?? true { p.insert(x, at: 0) } }
+                if b.t >= to, to - 0.001 > max(a.t, from) { p.append(at(to - 0.001)) }
+            }
             return p.isEmpty ? nil : Segment(gap: p.first == s.points.first ? s.gap : nil, points: p)
         }
     }

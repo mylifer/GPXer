@@ -53,6 +53,12 @@ olc() { # ad, açılıştan sonra bekleme, açılış seçenekleri…
   esac
 }
 
+# Uzun GPX dosyası okunurken bellek ne kadar büyüyor.
+if [ -n "$YALNIZ_BELLEK" ]; then
+  swiftc -O -swift-version 5 -module-name TrackerCore -parse-as-library ios/deneme/araclar/okuma-olcu.swift ios/TrackerCore/Sources/TrackerCore/*.swift -o okuma-olcu 2>&1 | grep "error:" | head -5
+  for N in 20000 200000 400000; do sinirli 120 ./okuma-olcu $N; done
+fi
+
 mkdir -p yeni && tar -xzf uygulama.tgz -C yeni
 for S in "$@" yeni; do
   if [ "$S" != yeni ]; then
@@ -72,7 +78,8 @@ for S in "$@" yeni; do
     DOKUM=1
     bellek bugun -sekme 0
     bellek gecmis -sekme 1
-    bellek uydu -sekme 0 -haritaGorunumu satellite
+    bellek pasaport -sekme 3
+    bellek yollar -sekme 2 -ac yollar
     python3 ios/deneme/sahte-arsiv.py "$DATA/Library/Application Support/arsiv.json" 1
     bellek bugun-arsivsiz -sekme 0
     continue

@@ -13,7 +13,7 @@ struct HistoryView: View {
         let start: Double
         let phone: Bool
         let meters: Double
-        let lines: [[Double]]
+        let lines: PackedLines
         let day: DaySummary?
         let record: ArchiveRecord?
     }
@@ -60,7 +60,7 @@ struct HistoryView: View {
             let kept: [Item] = old.archive == edition ? old.records : records.map { r in
                 Item(id: r.id, year: r.start.map { cal.component(.year, from: Date(timeIntervalSince1970: $0)) }, month: r.start.map { String(LogStore.dayName(Date(timeIntervalSince1970: $0)).prefix(7)) }, start: r.start ?? 0,
                      // Eski telefonun ya da silinip kurulan uygulamanın günleri de telefonundur.
-                     phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.lines, day: nil, record: r)
+                     phone: ArchiveRecord.phoneDay(r.id) != nil, meters: r.distance, lines: r.packed, day: nil, record: r)
             }
             // Uçuş sayılmaz: Bugün'deki mesafeyle aynı olsun.
             let all: [Item] = days.map { d in
@@ -83,10 +83,10 @@ struct HistoryView: View {
         var choice = ""
         var months: [Month] = []
         var count = 0
-        var phone: [[Double]] = []
-        var computer: [[Double]] = []
+        var phone = Tracks()
+        var computer = Tracks()
         /// Bugünün izi ayrıdır: yürüdükçe yalnızca o yenilenir.
-        var today: [[Double]] = []
+        var today = Tracks()
         var years: [Int] = []
         var hasComputer = false
     }
@@ -107,7 +107,7 @@ struct HistoryView: View {
                 s.months[s.months.count - 1].items.append(i)
                 s.months[s.months.count - 1].meters += i.meters
                 s.count += 1
-                if i.day?.day == list.today { s.today = i.lines } else if i.phone { s.phone += i.lines } else { s.computer += i.lines }
+                if i.day?.day == list.today { s.today = Tracks(i.lines) } else if i.phone { s.phone += i.lines } else { s.computer += i.lines }
             }
             s.years = Set(list.items.compactMap(\.year)).sorted(by: >)
             return s
@@ -256,11 +256,10 @@ private struct ArchiveStatus: View {
     private final class Box { let path: Path?; init(_ p: Path?) { path = p } }
     private static let kept: NSCache<NSString, Box> = { let c = NSCache<NSString, Box>(); c.countLimit = 200; return c }()
 
-    static func of(_ id: String, _ lines: [[Double]]) -> Path? {
-        let last = lines.last?.suffix(2).map { "\($0)" }.joined(separator: ",") ?? ""
-        let key = NSString(string: "\(id)|\(lines.reduce(0) { $0 + $1.count })|\(last)")
+    static func of(_ id: String, _ lines: PackedLines) -> Path? {
+        let key = NSString(string: "\(id)|\(lines.mark)")
         if let b = kept.object(forKey: key) { return b.path }
-        let p = MapArt.thumb(lines)
+        let p = MapArt.thumb(lines.parts)
         kept.setObject(Box(p), forKey: key)
         return p
     }
@@ -301,7 +300,7 @@ struct RecordView: View {
     /// Parçalar arasındaki boşluk düz geçilir.
     private func line(_ record: ArchiveRecord) -> [(lat: Double, lon: Double)] {
         var out: [(lat: Double, lon: Double)] = []
-        for l in record.lines { for i in stride(from: 0, to: l.count - 1, by: 2) { out.append((l[i], l[i + 1])) } }
+        for l in record.packed { for i in stride(from: 0, to: l.count - 1, by: 2) { out.append((l[i], l[i + 1])) } }
         return out
     }
 
@@ -336,7 +335,7 @@ struct RecordView: View {
             detail = await Archive.shared.detail(id)
             loaded = true
         }
-        .stage(MapScene(key: "kayit-\(detail?.lines != nil)-" + id, lines: [.init(id: "kayit-\(detail?.lines != nil)-" + id, parts: detail?.lines ?? record.lines)], pins: ends(record), fitKey: "kayit-" + id))
+        .stage(MapScene(key: "kayit-\(detail?.lines != nil)-" + id, lines: [.init(id: "kayit-\(detail?.lines != nil)-" + id, parts: (detail?.lines).map { Tracks($0) } ?? Tracks(record.packed))], pins: ends(record), fitKey: "kayit-" + id))
     }
 
     @ViewBuilder private func details(_ r: ArchiveRecord) -> some View {
@@ -377,7 +376,8 @@ struct RecordView: View {
     }
 
     private func ends(_ r: ArchiveRecord) -> [MapScene.Pin] {
-        guard let a = r.lines.first, let b = r.lines.last, a.count >= 2, b.count >= 2 else { return [] }
+        let l = r.lines
+        guard let a = l.first, let b = l.last, a.count >= 2, b.count >= 2 else { return [] }
         return [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])]
     }
 }
@@ -428,7 +428,7 @@ struct RecordDayView: View {
             s.fit = .none
             return s
         }
-        return MapScene(key: key, lines: [.init(id: key, parts: lines)], pins: [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])], fitKey: key)
+        return MapScene(key: key, lines: [.init(id: key, parts: Tracks(lines))], pins: [.init(id: "bas", lat: a[0], lon: a[1]), .init(id: "son", lat: b[b.count - 2], lon: b[b.count - 1])], fitKey: key)
     }
 }
 

@@ -11,7 +11,7 @@ public enum TripName {
     /// Başlangıç ve varış; aynı yere dönüldüyse arada en uzak nokta da. Hep aynı
     /// yerdeyse tek ad. Uçlardan birinin adı bilinmiyorsa boş.
     /// - Parameter lines: parça → [enlem, boylam, enlem, boylam…]
-    public static func stops(_ lines: [[Double]], name: (Double, Double) -> String?) -> [String] {
+    public static func stops(_ lines: some Sequence<[Double]>, name: (Double, Double) -> String?) -> [String] {
         let l = lines.filter { $0.count >= 2 }
         guard let first = l.first, let last = l.last else { return [] }
         let a = (first[0], first[1]), b = (last[last.count - 2], last[last.count - 1])

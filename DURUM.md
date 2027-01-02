@@ -5,12 +5,18 @@
 ## Son durum (2 Ocak 2027)
 
 - **Kullanıcı (2 Ocak): "Günün akışında 24 saatlik zamanda aktiviteler çok sınırlı bir alanda kalıyor, basılı tutarak haritada canlı izlemek çok zor."** → **0.24.1** (derleme 78),
-  kodu gönderildi: kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma UIKit tanıyıcılarıdır
-  (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). Derleme geçti, sürüm notu gönderildi. **Sıradaki adım:** ekranlara ve `testSaat`e bak (iş 53228706693).
+  **TestFlight'ta** (iş 53230769177), "Kayıt ve veri" geçti (53230781463): kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma
+  UIKit tanıyıcılarıdır (`HoldScrub`, `SlideScrub`). Ekranlar iki temada doğru; gerçek dokunuşta (`testSaat`, `+saat`) basılı tutma, yana kaydırma, büyütme ve dönüş çalıştı. Denemenin son adımı
+  ekrandan çıkan cetvelin değerini okuduğu için kalmıştı, düzeltildi, **yeniden çalıştırılmadı**. `testTakvim` ve `testTarihSec` geçti: tarih seçicinin boyu dört seçenekte de aynı.
 - **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
-  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı (`PackedLines`) tutulacak; haritaya da sıkı verilecek. 0.24.1'den sonra.
-- **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün. Bakılacak: 25 Aralık 00.00.00 "kayma 68 m" (gece yarısı sınırı, denetimin yanılması olabilir), 28 Aralık "kopuk 885 sn 275 m",
-  25 Aralık "kopuk 1879 sn 13 km"; 26 ve 30 Aralık'taki birer küçük uç biliniyor.
+  yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` dururdu. → **0.24.2** (derleme 79): `ArchiveRecord.packed` ve `History.lines` sıkı durur (`PackedLines`, nokta 16 → ~4 bayt),
+  haritaya `Tracks` verilir, parçalar okunurken tek tek açılır; `TrackIndex` binlerce küçük dizi yerine tek diziyle kurulur.
+  - **Ölçüldü** (benzetici, 2500 uydurma kayıt, 0.24.1 → 0.24.2, iş 53229844990): Bugün önde 117 → 94, arkada 107 → 77 MB; Geçmiş 184 → 159; Pasaport 175 → 141; Yollar 133 → 113. Arşivsiz 82.
+  - **Açık soru:** Yolculuklar ekranı aylar süren dosyaları baştan okur (`LongRecords`); `XMLParser`'ın geçici nesneleri asıl doruk olabilir, **kanıtlanmadı**. `okuma-olcu.swift` Mac'te ölçer; ilk
+    denemede derlenmemişti (`-module-name TrackerCore` eksikti), düzeltildi. Büyük çıkarsa okuyucu kendi bayt tarayıcımız olur.
+- **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün; ötekilere bakıldı. 25 Aralık 00.00.00 "kayma 68 m" gerçek bir hataydı: yoldayken gün değişince `GPX.clip` sınırdaki parçayı iki güne de
+  yazmıyordu; 0.24.2'de çizgi tam gece yarısında bölünür (`engineVersion` 16). 28 Aralık 16.23 (885 sn, 275 m): kapalı yerde uydu yok, araç duruyor; iz bilinmiyor, kesik çizgi doğru.
+  25 Aralık gecesi "kopuk 1879 sn 13 km": o saatin günlüğü elde yok; 20 dakikayı ve 10 km'yi aştığı için bilerek tamamlanmıyor. 26 ve 30 Aralık'taki birer küçük uç biliniyor.
 - **Kullanıcı (2 Ocak): "Haftalık, aylık ya da birden fazla günü seçip izlerini görme filtrem yok."** → **0.24.0** (derleme 77), kodu gönderildi:
   - Sürüm notu gönderildi, **TestFlight'a yüklendi** (iş 53224702533); "Kayıt ve veri" geçti (53224717627). Ekranlar iki temada da doğru.
   - 0.24.1'de ayrıntısı okunamayan haftada boş kutu kalmaz. "Gün" seçicisi açılışta (`-gunSec`) ötekilerden uzun çıktı; gerçek dokunuşta da öyle mi, `testTarihSec` gösterecek.

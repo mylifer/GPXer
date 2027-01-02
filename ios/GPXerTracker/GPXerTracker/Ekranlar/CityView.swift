@@ -22,7 +22,7 @@ struct CityView: View {
     private struct Sums: Sendable {
         var city: City?
         var area: Districts?
-        var lines: [[Double]] = []
+        var lines = Tracks()
         var places: [(id: String, name: String, seconds: Double, count: Int)] = []
         var missing: [String] = []
     }
@@ -125,8 +125,8 @@ struct CityView: View {
             guard let area = districts?.only({ $0.components(separatedBy: ", ").last == name }) else { return s }
             s.area = area
             func mine(_ l: [String]) -> Bool { l.contains { $0.components(separatedBy: ", ").last == name } }
-            for d in days where mine(d.districts) { s.lines += lines[d.day] ?? [] }
-            for r in records where mine(r.districts) { s.lines += r.ground.filter(area.near) }
+            for d in days where mine(d.districts) { if let l = lines[d.day] { s.lines += l } }
+            for r in records where mine(r.districts) { s.lines += r.ground.only(area.near) }
             s.places = places.filter { area.name(lat: $0.lat, lon: $0.lon) != nil }.map { (id: $0.id, name: $0.name, seconds: $0.seconds(), count: $0.count()) }.sorted { $0.seconds > $1.seconds }.prefix(5).map { $0 }
             let seen = s.city?.districts ?? []
             s.missing = Set(area.all.map(\.key)).subtracting(seen).sorted(by: Self.order)

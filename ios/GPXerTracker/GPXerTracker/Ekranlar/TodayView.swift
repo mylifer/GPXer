@@ -331,7 +331,7 @@ struct OnThisDay: View {
         let start: Double
         let meters: Double
         let route: Route
-        let lines: [[Double]]
+        let lines: PackedLines
         var summary: DaySummary?
         var record: ArchiveRecord?
     }
@@ -341,13 +341,13 @@ struct OnThisDay: View {
         var out: [Found] = [], own = Set<String>()
         for d in History.shared.days where d.day.hasSuffix(tail) && d.day != today {
             own.insert(d.day)
-            out.append(Found(id: d.day, day: d.day, start: 0, meters: PeriodStats([d]).ground, route: .day(d.day), lines: History.shared.lines[d.day] ?? [], summary: d))
+            out.append(Found(id: d.day, day: d.day, start: 0, meters: PeriodStats([d]).ground, route: .day(d.day), lines: History.shared.lines[d.day] ?? PackedLines([]), summary: d))
         }
         // Binlerce günün hepsine değil, yalnızca bu güne bakılır.
         for y in 1990..<(Int(today.prefix(4)) ?? 1990) {
             let day = "\(y)\(tail)"
             guard !own.contains(day), let list = byDay[day] else { continue }
-            out += list.prefix(5).map { Found(id: $0.id, day: day, start: $0.start ?? 0, meters: $0.daily(day)[day] ?? 0, route: Route.piece($0, on: day), lines: $0.lines, record: $0) }
+            out += list.prefix(5).map { Found(id: $0.id, day: day, start: $0.start ?? 0, meters: $0.daily(day)[day] ?? 0, route: Route.piece($0, on: day), lines: $0.packed, record: $0) }
         }
         // Yeni yıl üstte, günün içinde sabahtan akşama.
         return out.sorted { $0.day != $1.day ? $0.day > $1.day : ($0.start, $0.id) < ($1.start, $1.id) }
@@ -374,8 +374,8 @@ private struct PastRow: View {
 
     private var title: String {
         guard let r = found.record else { return DayRow.route(found.summary) }
-        if let part { return RouteName.of(r.id + "#" + found.day, part.lines) ?? r.name }
-        return RouteName.of(r.id, r.lines) ?? r.name
+        if let part { return RouteName.of(r.id + "#" + found.day, PackedLines(part.lines)) ?? r.name }
+        return RouteName.of(r.id, r.packed) ?? r.name
     }
 
     private var hours: String? {
@@ -396,7 +396,7 @@ private struct PastRow: View {
 
     var body: some View {
         ItemRow(icon: "mappin", color: found.record == nil ? .blue : .indigo, title: title, subtitle: subtitle, value: Fmt.distance(found.meters),
-                thumb: Thumbs.of(found.id + (part == nil ? "" : "#" + found.day), part?.lines ?? found.lines), slot: true, tall: true)
+                thumb: Thumbs.of(found.id + (part == nil ? "" : "#" + found.day), part.map { PackedLines($0.lines) } ?? found.lines), slot: true, tall: true)
             .task(id: found.id) {
                 // Aylar süren dosya bir ad için okunmaz.
                 if let l = long, (l.days?.count ?? 0) <= 31 { part = await Archive.shared.part(l.id, days: [found.day]) }
