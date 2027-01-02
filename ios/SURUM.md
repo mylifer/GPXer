@@ -1,5 +1,8 @@
 Bu dosya değişip gönderilince yeni sürüm TestFlight'a yüklenir.
 
+0.24.3
+- Bilgisayardan gelen uzun kayıtlar çok daha hızlı ve daha az bellekle okunur.
+
 0.24.2
 - Bilgisayardan gelen kayıtlar ve geçmiş günler bellekte çok daha az yer tutar.
 - Yoldayken gün değişince çizgi gece yarısında kopmaz, yol iki güne eksiksiz bölünür.
