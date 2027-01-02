@@ -6,7 +6,7 @@
 
 - **Kullanıcı (2 Ocak): "Günün akışında 24 saatlik zamanda aktiviteler çok sınırlı bir alanda kalıyor, basılı tutarak haritada canlı izlemek çok zor."** → **0.24.1** (derleme 78),
   kodu gönderildi: kaydırıcıda yolculuklar geniş, duruşlar dar (`ScrubScale`); yolculuğa dokununca bütün eni kaplar, harita yakınlaşır. Basılı tutma ve yana kaydırma UIKit tanıyıcılarıdır
-  (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). **Sıradaki adım:** `Derleme` geçince SURUM.md'ye 0.24.1 notu; sonra ekranlara ve `testSaat`e bak.
+  (`HoldScrub`, `SlideScrub`), gerçek dokunuş denemesi `testSaat` (`+saat`). Derleme geçti, sürüm notu gönderildi. **Sıradaki adım:** ekranlara ve `testSaat`e bak (iş 53228706693).
 - **Kullanıcının bellek özeti geldi (2 Ocak, 0.23.0):** en çok 843 MB (Yolculuklar ekranı), arkada 344; yığın 386 (boş 168), çizim 193; bölge 2 (küçük yığın parçaları) 398, 100: 134, 3: 87. Yani
   yük çizim değil **bizim verimiz**: arşivin çizgileri bellekte `[[Double]]` durur. **Karar:** çizgiler bellekte de sıkı (`PackedLines`) tutulacak; haritaya da sıkı verilecek. 0.24.1'den sonra.
 - **Kayıt karnesi (aynı metin):** 9 günün 5'i düzgün. Bakılacak: 25 Aralık 00.00.00 "kayma 68 m" (gece yarısı sınırı, denetimin yanılması olabilir), 28 Aralık "kopuk 885 sn 275 m",
