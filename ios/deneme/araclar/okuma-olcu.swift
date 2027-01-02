@@ -1,5 +1,5 @@
 // GPX okumanın belleği ve süresi (Mac'te): uydurma, uzun bir dosya okunur.
-// Çekirdekle birlikte derlenir: swiftc -O -parse-as-library okuma-olcu.swift TrackerCore/Sources/TrackerCore/*.swift
+// Çekirdekle birlikte derlenir: swiftc -O -module-name TrackerCore -parse-as-library okuma-olcu.swift TrackerCore/Sources/TrackerCore/*.swift
 import Foundation
 
 @main enum Olcu {
