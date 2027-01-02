@@ -339,15 +339,18 @@ struct PassportView: View {
     }
 
     @ViewBuilder private func modes(_ s: Sums) -> some View {
-        let list = TravelMode.allCases.filter { (s.modes.modes[$0]?.meters ?? 0) > 0 }.sorted { s.modes.modes[$0]!.meters > s.modes.modes[$1]!.meters }
-        let total = list.reduce(0) { $0 + s.modes.modes[$1]!.meters }
+        let way: [TravelMode: Double] = s.modes.modes.mapValues(\.meters).filter { $0.value > 0 }
+        let list: [TravelMode] = TravelMode.allCases.filter { way[$0] != nil }.sorted { way[$0]! > way[$1]! }
+        let total: Double = way.values.reduce(0, +)
         if !list.isEmpty {
             ArtCard(color: .slate, title: "Ulaşım", subtitle: s.phoneOnly ? nil : "iPhone ile kaydedilen günler", trailing: { EmptyView() }) {
                 VStack(spacing: 16) {
                     Drawn { p in GeometryReader { g in
                         HStack(spacing: 3) {
+                            let room: Double = Double(g.size.width) - 3 * Double(list.count - 1)
                             ForEach(list, id: \.self) { m in
-                                Capsule().fill(m.color).frame(width: max(6, (g.size.width - 3 * Double(list.count - 1)) * s.modes.modes[m]!.meters / total))
+                                let share: Double = way[m]! / total
+                                Capsule().fill(m.color).frame(width: max(6, room * share))
                             }
                         }
                         .frame(width: g.size.width, alignment: .leading).clipped()
